@@ -18,8 +18,8 @@ use mouse::Mouse;
 use ocypus::{Lcd, OcypusLcdAdapter};
 use profiles::ProfileStore;
 use rgb::{
-    msi_board::MsiBoardAdapter, msi_memory::MsiMemoryAdapter, nuphy::NuphyAdapter,
-    openrgb::OpenRgbAdapter,
+    gigabyte_gpu::GigabyteGpuAdapter, msi_board::MsiBoardAdapter, msi_memory::MsiMemoryAdapter,
+    nuphy::NuphyAdapter, openrgb::OpenRgbAdapter,
 };
 
 pub fn run() {
@@ -48,10 +48,11 @@ pub fn run() {
             let board = MsiBoardAdapter::start(&store.led_counts().unwrap_or_default());
             app.manage(store);
             app.manage(AdapterRegistry::new(vec![
-                Box::new(OpenRgbAdapter::default()),
+                Box::new(GigabyteGpuAdapter::start()),
                 Box::new(board),
                 Box::new(mouse.adapter()),
                 Box::new(NuphyAdapter::default()),
+                Box::new(OpenRgbAdapter::default()),
                 // Can take seconds, so the others go first.
                 Box::new(MsiMemoryAdapter::default()),
                 Box::new(OcypusLcdAdapter::new(lcd.clone())),

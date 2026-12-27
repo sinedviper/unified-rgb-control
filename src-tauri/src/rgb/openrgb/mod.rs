@@ -8,9 +8,10 @@ use std::{
     net::{Ipv4Addr, SocketAddr},
     ops::Range,
     sync::{Mutex, MutexGuard},
+    time::{Duration, Instant},
 };
 
-use super::msi_board;
+use super::{gigabyte_gpu, msi_board};
 use crate::{
     devices::{
         AdapterSnapshot, Device, DeviceKind, DeviceZone, Integration, IntegrationState, LedCount,
@@ -29,6 +30,9 @@ use protocol::{
 
 const ID: &str = "openrgb";
 const DEFAULT_PORT: u16 = 6742;
+/// Windows takes half a second to find out that nothing answers, and OpenRGB is
+/// optional. So do not try every time the devices are listed.
+const RETRY_AFTER: Duration = Duration::from_secs(20);
 
 /// The OpenRGB driver of newer Logitech devices. It drops changes while a
 /// device sleeps but still reports them as active, so what it reports is no
@@ -71,6 +75,8 @@ impl Dimmed {
 pub struct OpenRgbAdapter {
     address: SocketAddr,
     client: Mutex<Option<Client>>,
+    /// When the last attempt to connect failed.
+    failed: Mutex<Option<Instant>>,
     dimmed: Mutex<Dimmed>,
     /// Names of devices this app controls itself.
     own_devices: Vec<&'static str>,
@@ -88,8 +94,12 @@ impl OpenRgbAdapter {
         Self {
             address,
             client: Mutex::new(None),
+            failed: Mutex::new(None),
             dimmed: Mutex::default(),
-            own_devices: board.into_iter().chain([mouse::MODEL]).collect(),
+            own_devices: board
+                .into_iter()
+                .chain([mouse::MODEL, gigabyte_gpu::NAME])
+                .collect(),
         }
     }
 
@@ -132,7 +142,14 @@ impl OpenRgbAdapter {
         let mut client = match slot.take() {
             Some(client) => client,
             None => {
-                let client = Client::connect(self.address)?;
+                let mut failed = self.failed.lock().unwrap_or_else(|e| e.into_inner());
+                if failed.is_some_and(|time| time.elapsed() < RETRY_AFTER) {
+                    return Err(Error::Io(std::io::ErrorKind::NotConnected.into()));
+                }
+                let client = Client::connect(self.address).inspect_err(|error| {
+                    *failed = matches!(error, Error::Io(_)).then(Instant::now);
+                })?;
+                *failed = None;
                 log::info!("connected to OpenRGB at {}", self.address);
                 client
             }
@@ -172,10 +189,7 @@ impl DeviceAdapter for OpenRgbAdapter {
             Ok(devices) => (IntegrationState::Connected, None, devices),
             Err(Error::Io(_)) => (
                 IntegrationState::Disconnected,
-                Some(format!(
-                    "No OpenRGB SDK server at {}. Open OpenRGB and start its SDK server.",
-                    self.address
-                )),
+                Some("Optional. Only for devices this app cannot control itself.".into()),
                 vec![],
             ),
             Err(error) => (IntegrationState::Error, Some(error.to_string()), vec![]),

@@ -3,7 +3,7 @@
 A Windows desktop app that aims to control PC RGB lighting and the Ocypus cooler
 LCD from one place. Built with Tauri 2, React, TypeScript and Rust.
 
-**Status: early prototype.** The app lists the devices OpenRGB finds, sets their
+**Status: early prototype.** The app finds the supported devices, sets their
 color and brightness, and switches between profiles. A profile can include a picture
 for the Ocypus display, and lighting effects for all devices or each one. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) for the
 research, risks and milestones, and [PROJECT_SPEC.md](PROJECT_SPEC.md) for the goals.
@@ -14,9 +14,8 @@ research, risks and milestones, and [PROJECT_SPEC.md](PROJECT_SPEC.md) for the g
 - Node.js 22.22 or newer
 - Rust stable, MSVC toolchain ([rustup.rs](https://rustup.rs))
 - Visual Studio or Build Tools with **Desktop development with C++**
-
-- [OpenRGB](https://openrgb.org/releases.html) 1.0 or newer, running with its SDK
-  server started
+- Optional: [OpenRGB](https://openrgb.org/releases.html) 1.0 or newer with its SDK server
+  started, for devices this app cannot control itself
 
 Do not install the PawnIO driver before reading risk R2 in the development plan.
 
@@ -54,7 +53,7 @@ cargo test
 | `src/stores`, `src/services` | State and the single bridge to Rust |
 | `src-tauri/src/commands` | Commands the UI can call |
 | `src-tauri/src/devices` | Device model, adapter interface and registry |
-| `src-tauri/src/rgb` | MSI board, memory, keyboard, and the OpenRGB client |
+| `src-tauri/src/rgb` | MSI board, graphics card, memory, keyboard, and the OpenRGB client |
 | `src-tauri/src/ocypus` | Ocypus display driver |
 | `src-tauri/src/mouse` | Lighting, DPI and buttons of the Logitech mouse |
 | `src-tauri/src/profiles` | Profile storage |
@@ -64,7 +63,8 @@ cargo test
 
 ## Known limitations
 
-- OpenRGB must keep running for the graphics card.
+- Of graphics cards, only the Gigabyte RTX 5070 Ti Eagle OC ICE is supported without
+  OpenRGB. OpenRGB is optional: if its SDK server runs, its other devices are listed too.
 - Of MSI boards, only the PRO B850M-A WIFI PZ is supported. Its headers cannot tell how
   many LEDs are connected, so enter that on the Devices page. The first time, the app
   takes the counts that are set in OpenRGB. Effects on the headers are drawn by this app

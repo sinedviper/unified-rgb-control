@@ -9,7 +9,7 @@ with read-only Windows queries and from the running OpenRGB 1.1 server.
 | Component | Identity on this PC | Route | Verdict |
 | --- | --- | --- | --- |
 | MSI PRO B850M-A WIFI PZ | MS-7E78, HID `0DB0:0076` | Own adapter (`src-tauri/src/rgb/msi_board.rs`) | 761-byte Mystic Light controller, see M4e |
-| Gigabyte RTX 5070 Ti EAGLE ICE | PCI `10DE:2C05`, subsystem `1458:4182` | OpenRGB, RGB Fusion 2 Blackwell, I2C `0x75` | Exact ID match, **confirmed working** |
+| Gigabyte RTX 5070 Ti EAGLE ICE | PCI `10DE:2C05`, subsystem `1458:4182` | Own adapter (`src-tauri/src/rgb/gigabyte_gpu.rs`) | RGB Fusion 2 Blackwell, I2C `0x75`, see M4e |
 | G.Skill Trident Z5 RGB | `F5-6000J3636F16G`, 2 modules | MSI Center service | Working, confirmed by the user |
 | Ocypus L24 Pro fans and pump | No identity of their own | Motherboard JARGB 1 and JARGB 3 (reported by the user) | **Confirmed working**, lit completely |
 | Logitech PRO 2 LIGHTSPEED mouse | USB `046D:C543` | Own HID++ client (`src-tauri/src/mouse`) | Lighting, DPI and buttons, see M4d and M4e; not in the original spec |
@@ -151,7 +151,8 @@ The alternative, not used, is OpenRGB:
 React pages → features → Zustand store → services/backend.ts
                                               │ Tauri IPC
 commands/ → devices/AdapterRegistry → DeviceAdapter
-                                        ├─ rgb/openrgb   → OpenRGB SDK server → GPU
+                                        ├─ rgb/gigabyte_gpu → NVIDIA driver → I2C
+                                        ├─ rgb/openrgb   → OpenRGB SDK server, optional
                                         ├─ rgb/msi_board → USB → fans and pump
                                         └─ ocypus        → serial port → LCD
 ```
@@ -202,7 +203,7 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
 
 - Each device offers the effects it has. "All devices" offers all of them and names
   the devices that lack the chosen one.
-- GPU and mouse: OpenRGB modes. The mouse stores every change, so it must never get
+- GPU and mouse: their own effects. The mouse stores every change, so it must never get
   streamed frames. Keyboard: NuPhy's own effects, speed 0-4. "Rainbow" is NuPhy's wave
   band; the side lights cycle colors instead. Memory: MSI Center styles, no speed.
 - MSI board: only `Direct`, so this app streams frames, which are not stored. OpenRGB
@@ -264,9 +265,9 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
 - The user confirmed that DPI and buttons work. Still open: which physical button has
   which number, so the page only shows numbers.
 
-### M4e: Replacing OpenRGB (mouse and MSI board done)
+### M4e: Replacing OpenRGB (done)
 
-One device at a time. OpenRGB stays installed until all work without it. Protocol facts
+OpenRGB is optional now and only used for devices this app does not know. Protocol facts
 come from its source code; no code was copied, because it is GPL.
 
 - Mouse: feature `0x8071`. Read from the real mouse: one zone with off, static,
@@ -286,7 +287,12 @@ come from its source code; no code was copied, because it is GPL.
 - LED counts are stored in `profiles.json`. The first time they are read from OpenRGB.
 - The OpenRGB adapter hides the mouse and this board. For other MSI boards it no longer
   offers effects drawn by this app.
-- To do: the graphics card (needs separate approval of the user).
+- Graphics card: the I2C functions of the NVIDIA driver, port 1, address `0x75`, 64
+  bytes per command. No administrator rights needed. The PCI and subsystem numbers have
+  to match, and the controller has to answer `01 01 01` to `0x10`, as in OpenRGB's
+  detection. Colors and effects use `0x12`. `0x13`, which stores them, is left out, so
+  the card shows its stored color again after it lost power.
+- The controller takes at most nine changes per second, so changes are spaced.
 
 ### M5: Ocypus LCD (picture implemented)
 
