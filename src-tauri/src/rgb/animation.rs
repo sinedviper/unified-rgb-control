@@ -2,17 +2,16 @@
 //!
 //! Frames are streamed, so this is only for devices that do not store them.
 
-use std::{collections::BTreeMap, ops::Range, time::Duration};
+use std::time::Duration;
 
-use super::{Controller, dim, pack};
+use super::openrgb::dim;
 use crate::devices::{
     Rgb,
     effects::{Effect, EffectInfo},
 };
 
-/// OpenRGB needs about 365 ms to write one frame to the MSI board. Sending them
-/// faster only makes everything else wait.
-pub const FRAME: Duration = Duration::from_millis(400);
+/// The MSI board needs about 92 ms for every header, and has up to three in use.
+pub const FRAME: Duration = Duration::from_millis(300);
 
 /// Seconds one round takes. Shorter ones would have too few frames.
 const SLOWEST: f32 = 40.0;
@@ -48,12 +47,12 @@ pub struct Settings {
 
 impl Settings {
     /// What is left on the device when the animation ends.
-    pub fn resting_color(&self) -> u32 {
-        pack(dim(self.color, self.brightness))
+    pub fn resting_color(&self) -> Rgb {
+        dim(self.color, self.brightness)
     }
 
     /// `position` is the place on the device, from 0 to 1.
-    fn color_at(&self, seconds: f32, position: f32) -> u32 {
+    pub fn color_at(&self, seconds: f32, position: f32) -> Rgb {
         let speed = f32::from(self.speed.min(100)) / 100.0;
         let period = SLOWEST * (FASTEST / SLOWEST).powf(speed);
         let phase = seconds / period;
@@ -74,7 +73,7 @@ impl Settings {
             }
             _ => self.color,
         };
-        pack(dim(color, self.brightness))
+        dim(color, self.brightness)
     }
 }
 
@@ -89,58 +88,6 @@ fn hue(turns: f32) -> Rgb {
         ((1.0 - k.min(4.0 - k).clamp(0.0, 1.0)) * 255.0).round() as u8
     };
     Rgb([channel(5.0), channel(3.0), channel(1.0)])
-}
-
-/// A device with at least one animated zone.
-#[derive(Debug, Clone)]
-pub struct Animated {
-    pub name: String,
-    /// The colors of all LEDs without the animation.
-    pub base: Vec<u32>,
-    pub zones: BTreeMap<usize, (Range<usize>, Settings)>,
-}
-
-impl Animated {
-    pub fn new(controller: &Controller) -> Self {
-        Self {
-            name: controller.name.clone(),
-            base: controller.colors.clone(),
-            zones: BTreeMap::new(),
-        }
-    }
-
-    /// Animates one zone or all of them.
-    pub fn start(&mut self, controller: &Controller, zone: Option<usize>, settings: Settings) {
-        for index in 0..controller.zones.len() {
-            if zone.is_some_and(|zone| zone != index) {
-                continue;
-            }
-            if let Some(range) = controller.zone_colors(index).filter(|r| !r.is_empty()) {
-                self.base[range.clone()].fill(settings.resting_color());
-                self.zones.insert(index, (range, settings));
-            }
-        }
-    }
-
-    /// Fits the animation to a device whose zones may have changed their size.
-    pub fn refit(&mut self, controller: &Controller) {
-        let zones = std::mem::take(&mut self.zones);
-        self.base = controller.colors.clone();
-        for (zone, (_, settings)) in zones {
-            self.start(controller, Some(zone), settings);
-        }
-    }
-
-    pub fn frame(&self, seconds: f32) -> Vec<u32> {
-        let mut colors = self.base.clone();
-        let count = colors.len().max(1) as f32;
-        for (range, settings) in self.zones.values() {
-            for led in range.clone() {
-                colors[led] = settings.color_at(seconds, led as f32 / count);
-            }
-        }
-        colors
-    }
 }
 
 #[cfg(test)]
@@ -167,15 +114,16 @@ mod tests {
     #[test]
     fn breathing_goes_from_the_dimmed_color_to_black() {
         let breathing = settings(Effect::Breathing);
-        assert_eq!(breathing.color_at(0.0, 0.0), 100);
-        assert_eq!(breathing.color_at(FASTEST / 2.0, 0.0), 0);
-        assert_eq!(breathing.resting_color(), 100);
+        assert_eq!(breathing.color_at(0.0, 0.0), Rgb([100, 0, 0]));
+        assert_eq!(breathing.color_at(FASTEST / 2.0, 0.0), Rgb([0; 3]));
+        assert_eq!(breathing.resting_color(), Rgb([100, 0, 0]));
     }
 
     #[test]
     fn flashing_is_on_as_long_as_it_is_off() {
         let flashing = settings(Effect::Flashing);
-        let lit = |frame: u32| flashing.color_at(frame as f32 * FRAME.as_secs_f32(), 0.0) != 0;
+        let lit =
+            |frame: u32| flashing.color_at(frame as f32 * FRAME.as_secs_f32(), 0.0) != Rgb([0; 3]);
         let frames: Vec<_> = (0..8).map(lit).collect();
         assert_eq!(frames, [true, true, false, false, true, true, false, false]);
     }

@@ -66,6 +66,8 @@ export interface DeviceZone {
   name: string;
   /** Null if the device does not tell. */
   ledCount: number | null;
+  /** Set if the user has to tell how many LEDs are connected. */
+  maxLedCount: number | null;
   color: Rgb | null;
   /** Percent. */
   brightness: number;
@@ -296,6 +298,19 @@ export async function applyLighting(
 ): Promise<void> {
   requireTauri();
   return invoke('apply_lighting', { ...target, lighting });
+}
+
+export async function setLedCount(
+  device: Device,
+  zone: number,
+  count: number,
+): Promise<void> {
+  return invoke('set_led_count', {
+    integrationId: device.integrationId,
+    deviceId: device.id,
+    zone,
+    count,
+  });
 }
 
 /** Shows the administrator prompt of Windows. */

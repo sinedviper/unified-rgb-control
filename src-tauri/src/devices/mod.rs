@@ -52,6 +52,8 @@ pub struct DeviceZone {
     pub name: String,
     /// `None` if the device does not tell.
     pub led_count: Option<u32>,
+    /// Set if the user has to tell how many LEDs are connected.
+    pub max_led_count: Option<u32>,
     pub color: Option<Rgb>,
     /// Percent.
     pub brightness: u8,
@@ -155,15 +157,31 @@ impl AdapterRegistry {
         zone: Option<usize>,
         lighting: Lighting,
     ) -> Result<(), String> {
+        self.adapter(integration_id)?
+            .apply(device_id, zone, lighting)
+    }
+
+    fn adapter(&self, id: &str) -> Result<&dyn DeviceAdapter, String> {
         self.adapters
             .iter()
-            .find(|adapter| adapter.id() == integration_id)
-            .ok_or_else(|| format!("Unknown integration {integration_id}"))?
-            .apply(device_id, zone, lighting)
+            .find(|adapter| adapter.id() == id)
+            .map(|adapter| &**adapter)
+            .ok_or_else(|| format!("Unknown integration {id}"))
     }
 
     pub fn led_counts(&self) -> Vec<LedCount> {
         self.adapters.iter().flat_map(|a| a.led_counts()).collect()
+    }
+
+    pub fn set_led_count(
+        &self,
+        integration_id: &str,
+        device_id: &str,
+        zone: usize,
+        count: u32,
+    ) -> Result<(), String> {
+        self.adapter(integration_id)?
+            .set_led_count(device_id, zone, count)
     }
 
     /// Returns what did not work.

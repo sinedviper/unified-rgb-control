@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     desktop::{self, Desktop, Mode, Wallpaper, engine, smooth},
     devices::{
-        AdapterRegistry, Device, Lighting, Rgb,
+        AdapterRegistry, Device, LedCount, Lighting, Rgb,
         effects::{ActiveEffect, Effect},
     },
     mouse,
@@ -75,6 +75,9 @@ struct Data {
     /// `None` leaves the mouse alone.
     #[serde(default)]
     mouse: Option<mouse::Settings>,
+    /// `None` until they are known.
+    #[serde(default)]
+    led_counts: Option<Vec<LedCount>>,
 }
 
 impl Default for Data {
@@ -107,6 +110,7 @@ impl Default for Data {
             apply_on_start: false,
             hidden_wallpapers: BTreeSet::new(),
             mouse: None,
+            led_counts: None,
         }
     }
 }
@@ -354,6 +358,17 @@ impl ProfileStore {
         }
         self.update(|data| {
             data.mouse = settings;
+            Ok(())
+        })
+    }
+
+    pub fn led_counts(&self) -> Option<Vec<LedCount>> {
+        self.lock().led_counts.clone()
+    }
+
+    pub fn set_led_counts(&self, counts: Vec<LedCount>) -> Result<(), String> {
+        self.update(|data| {
+            data.led_counts = Some(counts);
             Ok(())
         })
     }
@@ -888,7 +903,9 @@ fn capture(devices: &[Device]) -> Result<Vec<Entry>, String> {
         }
     }
     if entries.is_empty() {
-        return Err("There is no lighting to save. Check that OpenRGB is connected.".into());
+        return Err(
+            "There is no lighting to save. Check the connections on the Settings page.".into(),
+        );
     }
     Ok(entries)
 }
@@ -986,6 +1003,7 @@ mod tests {
                     index,
                     name: (*name).into(),
                     led_count: Some(index as u32),
+                    max_led_count: None,
                     color: Some(Rgb([index as u8, 0, 0])),
                     brightness: 50,
                     effect: None,

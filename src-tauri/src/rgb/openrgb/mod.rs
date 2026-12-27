@@ -1,6 +1,5 @@
 //! Adapter for devices controlled by a running OpenRGB SDK server.
 
-mod animation;
 mod client;
 mod protocol;
 
@@ -8,11 +7,10 @@ use std::{
     collections::HashMap,
     net::{Ipv4Addr, SocketAddr},
     ops::Range,
-    sync::{Arc, Mutex, MutexGuard},
-    thread,
-    time::{Duration, Instant},
+    sync::{Mutex, MutexGuard},
 };
 
+use super::msi_board;
 use crate::{
     devices::{
         AdapterSnapshot, Device, DeviceKind, DeviceZone, Integration, IntegrationState, LedCount,
@@ -22,7 +20,6 @@ use crate::{
     },
     mouse,
 };
-use animation::{Animated, Settings};
 use client::{Client, Error};
 use protocol::{
     Controller, MODE_COLORS_MODE_SPECIFIC, MODE_COLORS_NONE, MODE_COLORS_PER_LED,
@@ -33,24 +30,11 @@ use protocol::{
 const ID: &str = "openrgb";
 const DEFAULT_PORT: u16 = 6742;
 
-/// The OpenRGB driver of newer MSI boards. It prepares the board for colors
-/// only when it starts or a zone is resized. If MSI Center changes the board
-/// afterwards, colors are accepted but may stay invisible.
-const MSI_BOARD_DRIVER: &str = "MSI Mystic Light Device (761-byte)";
-/// Changes in quick succession, such as dragging a slider, prepare it once.
-const PREPARE_AFTER: Duration = Duration::from_secs(5);
-
 /// The OpenRGB driver of newer Logitech devices. It drops changes while a
 /// device sleeps but still reports them as active, so what it reports is no
 /// reason to skip sending a mode. Its Direct mode is not an alternative: a
 /// PRO 2 LIGHTSPEED accepts those colors without showing them.
 const LOGITECH_DRIVER: &str = "Logitech HID++ 2.0 Device";
-
-/// This app controls these devices itself.
-const OWN_DEVICES: [&str; 1] = [mouse::MODEL];
-
-/// Wait this long after OpenRGB failed before sending frames again.
-const RETRY_AFTER: Duration = Duration::from_secs(3);
 
 /// Effects of devices and the modes that show them.
 const EFFECT_MODES: [(Effect, &[&str]); 5] = [
@@ -84,26 +68,12 @@ impl Dimmed {
     }
 }
 
-/// The connection, shared with the thread that sends animations.
-struct Link {
+pub struct OpenRgbAdapter {
     address: SocketAddr,
     client: Mutex<Option<Client>>,
-    /// Devices this app animates. Only locked while `client` is.
-    animated: Mutex<Animations>,
-}
-
-#[derive(Default)]
-struct Animations {
-    devices: HashMap<u32, Animated>,
-    /// Whether the thread is running. It ends when there is nothing to do.
-    running: bool,
-}
-
-pub struct OpenRgbAdapter {
-    link: Arc<Link>,
     dimmed: Mutex<Dimmed>,
-    /// When each board that needs preparing was last changed.
-    prepared: Mutex<HashMap<u32, Instant>>,
+    /// Names of devices this app controls itself.
+    own_devices: Vec<&'static str>,
 }
 
 impl Default for OpenRgbAdapter {
@@ -114,25 +84,42 @@ impl Default for OpenRgbAdapter {
 
 impl OpenRgbAdapter {
     fn new(address: SocketAddr) -> Self {
+        let board = msi_board::is_supported().then_some(msi_board::NAME);
         Self {
-            link: Arc::new(Link {
-                address,
-                client: Mutex::new(None),
-                animated: Mutex::default(),
-            }),
+            address,
+            client: Mutex::new(None),
             dimmed: Mutex::default(),
-            prepared: Mutex::default(),
+            own_devices: board.into_iter().chain([mouse::MODEL]).collect(),
         }
+    }
+
+    /// How many LEDs the user has set in OpenRGB for the headers of a device.
+    /// Empty while OpenRGB does not answer.
+    pub fn led_counts_of(&self, device: &str) -> Vec<LedCount> {
+        self.read_led_counts(|name| name == device)
+    }
+
+    fn read_led_counts(&self, wanted: impl Fn(&str) -> bool) -> Vec<LedCount> {
+        let controllers = self.with_client(|client| {
+            let ids = client.controller_ids()?;
+            ids.into_iter().map(|id| client.controller(id)).collect()
+        });
+        let controllers: Vec<Controller> = controllers.unwrap_or_default();
+        let mut counts = vec![];
+        for controller in controllers.iter().filter(|c| wanted(&c.name)) {
+            for zone in controller.zones.iter().filter(|z| z.led_count > 0) {
+                counts.push(LedCount {
+                    device: controller.name.clone(),
+                    zone: zone.name.clone(),
+                    count: zone.led_count,
+                });
+            }
+        }
+        counts
     }
 
     fn dimmed(&self) -> MutexGuard<'_, Dimmed> {
         self.dimmed.lock().unwrap_or_else(|e| e.into_inner())
-    }
-}
-
-impl Link {
-    fn animated(&self) -> MutexGuard<'_, Animations> {
-        self.animated.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// Runs `action` on the current connection, connecting first if needed.
@@ -157,82 +144,6 @@ impl Link {
         }
         result
     }
-
-    fn start_animating(self: &Arc<Self>) {
-        let mut animated = self.animated();
-        if !animated.running {
-            animated.running = true;
-            let link = self.clone();
-            thread::spawn(move || link.animate());
-        }
-    }
-
-    fn animate(&self) {
-        let mut frame: u32 = 0;
-        let mut lost = false;
-        loop {
-            let frame_start = Instant::now();
-            let sent = self.with_client(|client| {
-                let mut animated = self.animated();
-                if lost {
-                    find_again(client, &mut animated.devices)?;
-                }
-                if animated.devices.is_empty() && !lost {
-                    animated.running = false;
-                    return Ok(false);
-                }
-                let seconds = frame as f32 * animation::FRAME.as_secs_f32();
-                for (id, device) in &animated.devices {
-                    client.update_leds(*id, &device.frame(seconds))?;
-                }
-                Ok(true)
-            });
-            match sent {
-                Ok(false) => return,
-                Ok(true) => {
-                    lost = false;
-                    frame = frame.wrapping_add(1);
-                    thread::sleep(animation::FRAME.saturating_sub(frame_start.elapsed()));
-                }
-                Err(error) => {
-                    let mut animated = self.animated();
-                    if animated.devices.is_empty() {
-                        animated.running = false;
-                        return;
-                    }
-                    drop(animated);
-                    if !lost {
-                        log::warn!("effects are paused: {error}");
-                    }
-                    lost = true;
-                    thread::sleep(RETRY_AFTER);
-                }
-            }
-        }
-    }
-}
-
-/// IDs change when OpenRGB restarts. Devices that are missing are dropped once
-/// OpenRGB lists others.
-fn find_again(client: &mut Client, devices: &mut HashMap<u32, Animated>) -> Result<(), Error> {
-    let mut found = HashMap::new();
-    let ids = client.controller_ids()?;
-    if ids.is_empty() {
-        return Err(Error::Io(std::io::Error::other(
-            "OpenRGB has no devices yet",
-        )));
-    }
-    for id in ids {
-        let controller = client.controller(id)?;
-        if let Some(device) = devices.values().find(|d| d.name == controller.name) {
-            let mut device = device.clone();
-            device.refit(&controller);
-            prepare_msi_board(client, id, &controller)?;
-            found.insert(id, device);
-        }
-    }
-    *devices = found;
-    Ok(())
 }
 
 impl DeviceAdapter for OpenRgbAdapter {
@@ -241,8 +152,7 @@ impl DeviceAdapter for OpenRgbAdapter {
     }
 
     fn snapshot(&self) -> AdapterSnapshot {
-        let result = self.link.with_client(|client| {
-            let animated = self.link.animated();
+        let result = self.with_client(|client| {
             client
                 .controller_ids()?
                 .into_iter()
@@ -251,14 +161,10 @@ impl DeviceAdapter for OpenRgbAdapter {
                         Ok(controller) => controller,
                         Err(error) => return Some(Err(error)),
                     };
-                    if OWN_DEVICES.contains(&&*controller.name) {
+                    if self.own_devices.contains(&&*controller.name) {
                         return None;
                     }
-                    let mut device = to_device(id, &controller, &self.dimmed());
-                    if let Some(animated) = animated.devices.get(&id) {
-                        show_animation(&mut device, animated);
-                    }
-                    Some(Ok(device))
+                    Some(Ok(to_device(id, &controller, &self.dimmed())))
                 })
                 .collect::<Result<Vec<_>, Error>>()
         });
@@ -268,7 +174,7 @@ impl DeviceAdapter for OpenRgbAdapter {
                 IntegrationState::Disconnected,
                 Some(format!(
                     "No OpenRGB SDK server at {}. Open OpenRGB and start its SDK server.",
-                    self.link.address
+                    self.address
                 )),
                 vec![],
             ),
@@ -294,93 +200,34 @@ impl DeviceAdapter for OpenRgbAdapter {
         let id: u32 = device_id
             .parse()
             .map_err(|_| format!("Unknown device {device_id}"))?;
-        self.link
-            .with_client(|client| {
-                let mut controller = client.controller(id)?;
-                let mut animated = self.link.animated();
-                if let Some(device) = animated.devices.get(&id) {
-                    if device.base.len() == controller.colors.len() {
-                        // Not the colors of the frame that is shown right now.
-                        controller.colors = device.base.clone();
-                    } else {
-                        animated.devices.remove(&id);
-                    }
-                }
-                let settings = match animation_settings(&controller, lighting) {
-                    Ok(settings) => settings,
-                    Err(message) => return Ok(Err(message)),
+        self.with_client(|client| {
+            let controller = client.controller(id)?;
+            let plan = match plan(&controller, zone, lighting) {
+                Ok(plan) => plan,
+                Err(message) => return Ok(Err(message)),
+            };
+            if let Err(message) = send(client, id, &controller, &plan)? {
+                return Ok(Err(message));
+            }
+            let mut dimmed = self.dimmed();
+            for led in plan.changed {
+                match plan.dimmed {
+                    Some(entry) => dimmed.0.insert((id, led), entry),
+                    None => dimmed.0.remove(&(id, led)),
                 };
-                // An animation starts with its color, in the mode for fixed colors.
-                let first = match settings {
-                    Some(Settings {
-                        color, brightness, ..
-                    }) => Lighting::Static { color, brightness },
-                    None => lighting,
-                };
-                let plan = match plan(&controller, zone, first) {
-                    Ok(plan) => plan,
-                    Err(message) => return Ok(Err(message)),
-                };
-                if controller.description == MSI_BOARD_DRIVER {
-                    let mut prepared = self.prepared.lock().unwrap_or_else(|e| e.into_inner());
-                    let recent = prepared
-                        .get(&id)
-                        .is_some_and(|time| time.elapsed() < PREPARE_AFTER);
-                    if !recent {
-                        prepare_msi_board(client, id, &controller)?;
-                    }
-                    prepared.insert(id, Instant::now());
-                }
-                if let Err(message) = send(client, id, &controller, &plan)? {
-                    return Ok(Err(message));
-                }
-                if let Some(settings) = settings {
-                    animated
-                        .devices
-                        .entry(id)
-                        .or_insert_with(|| Animated::new(&controller))
-                        .start(&controller, zone, settings);
-                    drop(animated);
-                    self.link.start_animating();
-                } else if let Some(device) = animated.devices.get_mut(&id) {
-                    device
-                        .zones
-                        .retain(|index, _| zone.is_some_and(|zone| zone != *index));
-                    if let Some(colors) = &plan.colors {
-                        device.base = colors.clone();
-                    }
-                    if device.zones.is_empty() {
-                        animated.devices.remove(&id);
-                    }
-                }
-                let mut dimmed = self.dimmed();
-                for led in plan.changed {
-                    match plan.dimmed {
-                        Some(entry) => dimmed.0.insert((id, led), entry),
-                        None => dimmed.0.remove(&(id, led)),
-                    };
-                }
-                Ok(Ok(()))
-            })
-            .map_err(|error| {
-                log::error!("device {id}: {error}");
-                error.to_string()
-            })
-            .and_then(|outcome| outcome)
+            }
+            Ok(Ok(()))
+        })
+        .map_err(|error| {
+            log::error!("device {id}: {error}");
+            error.to_string()
+        })
+        .and_then(|outcome| outcome)
     }
 
+    /// Those of the own board are kept by its adapter.
     fn led_counts(&self) -> Vec<LedCount> {
-        let snapshot = self.snapshot();
-        let zones = |device: Device| {
-            device.zones.into_iter().filter_map(move |zone| {
-                Some(LedCount {
-                    device: device.name.clone(),
-                    zone: zone.name,
-                    count: zone.led_count.filter(|count| *count > 0)?,
-                })
-            })
-        };
-        snapshot.devices.into_iter().flat_map(zones).collect()
+        self.read_led_counts(|name| !self.own_devices.contains(&name))
     }
 
     /// Only headers can have no LEDs, so nothing else is changed. OpenRGB saves
@@ -389,74 +236,29 @@ impl DeviceAdapter for OpenRgbAdapter {
         if counts.is_empty() {
             return Ok(());
         }
-        self.link
-            .with_client(|client| {
-                for id in client.controller_ids()? {
-                    let controller = client.controller(id)?;
-                    for (index, zone) in controller.zones.iter().enumerate() {
-                        let saved = counts
-                            .iter()
-                            .find(|c| c.device == controller.name && c.zone == zone.name);
-                        if let Some(saved) = saved.filter(|_| zone.led_count == 0) {
-                            client.resize_zone(id, index, saved.count)?;
-                        }
+        self.with_client(|client| {
+            for id in client.controller_ids()? {
+                let controller = client.controller(id)?;
+                if self.own_devices.contains(&&*controller.name) {
+                    continue;
+                }
+                for (index, zone) in controller.zones.iter().enumerate() {
+                    let saved = counts
+                        .iter()
+                        .find(|c| c.device == controller.name && c.zone == zone.name);
+                    if let Some(saved) = saved.filter(|_| zone.led_count == 0) {
+                        client.resize_zone(id, index, saved.count)?;
                     }
                 }
-                Ok(())
-            })
-            .map_err(|error| {
-                format!(
-                    "The LED counts could not be restored: {error}. Start OpenRGB and import again."
-                )
-            })
-    }
-
-    /// Effects drawn by this app end with it, so leave their color behind.
-    fn stop(&self) {
-        let is_animating = !self.link.animated().devices.is_empty();
-        if !is_animating {
-            return;
-        }
-        let stopped = self.link.with_client(|client| {
-            for (id, device) in std::mem::take(&mut self.link.animated().devices) {
-                client.update_leds(id, &device.base)?;
             }
             Ok(())
-        });
-        if let Err(error) = stopped {
-            log::warn!("could not end the effects: {error}");
-        }
+        })
+        .map_err(|error| {
+            format!(
+                "The LED counts could not be restored: {error}. Start OpenRGB and import again."
+            )
+        })
     }
-}
-
-/// The settings of an effect that this app has to draw itself.
-fn animation_settings(
-    controller: &Controller,
-    lighting: Lighting,
-) -> Result<Option<Settings>, String> {
-    let Lighting::Effect {
-        effect,
-        color,
-        brightness,
-        speed,
-    } = lighting
-    else {
-        return Ok(None);
-    };
-    if effect_mode(controller, effect).is_some() {
-        return Ok(None);
-    }
-    let info = effects(controller)
-        .into_iter()
-        .find(|info| info.effect == effect)
-        .ok_or_else(|| format!("{} has no {} effect", controller.name, effect.name()))?;
-    Ok(Some(Settings {
-        info,
-        // Shown when the effect ends, if it has no color of its own.
-        color,
-        brightness: brightness.min(100),
-        speed: speed.min(100),
-    }))
 }
 
 fn effect_mode(controller: &Controller, effect: Effect) -> Option<usize> {
@@ -480,13 +282,9 @@ fn mode_effect(effect: Effect, mode: &Mode) -> EffectInfo {
     }
 }
 
-/// The effects of the device itself. The MSI board has none, and its driver
-/// does not store colors, so this app can draw them. Other devices may store
-/// every color they get, as the Logitech mouse does, and would wear out.
+/// The effects of the device itself. They are never drawn by this app, because
+/// devices may store every color they get and would wear out.
 fn effects(controller: &Controller) -> Vec<EffectInfo> {
-    if controller.description == MSI_BOARD_DRIVER {
-        return animation::EFFECTS.into();
-    }
     EFFECT_MODES
         .iter()
         .filter_map(|(effect, _)| {
@@ -494,42 +292,6 @@ fn effects(controller: &Controller) -> Vec<EffectInfo> {
             Some(mode_effect(*effect, &controller.modes[index]))
         })
         .collect()
-}
-
-/// Shows the effects instead of the colors of the current frame.
-fn show_animation(device: &mut Device, animated: &Animated) {
-    let active = |s: &Settings| ActiveEffect::new(&s.info, s.color, s.speed);
-    for zone in &mut device.zones {
-        if let Some((_, settings)) = animated.zones.get(&zone.index) {
-            zone.color = None;
-            zone.brightness = settings.brightness;
-            zone.effect = Some(active(settings));
-        }
-    }
-    let mut lit = device.zones.iter().filter(|z| z.led_count != Some(0));
-    device.effect = lit
-        .next()
-        .and_then(|zone| zone.effect)
-        .filter(|effect| lit.all(|zone| zone.effect == Some(*effect)));
-    if let Some((_, settings)) = animated.zones.values().next() {
-        device.color = None;
-        if device.effect.is_some() {
-            device.brightness = settings.brightness;
-        }
-    }
-}
-
-/// Makes OpenRGB send the board's setup again, by changing the LED count of a
-/// zone and changing it back. Colors have to be sent afterwards.
-fn prepare_msi_board(client: &mut Client, id: u32, controller: &Controller) -> Result<(), Error> {
-    let zone = controller.zones.iter().position(|z| z.led_count > 0);
-    if let Some(zone) = zone {
-        let count = controller.zones[zone].led_count;
-        let other = if count > 1 { count - 1 } else { count + 1 };
-        client.resize_zone(id, zone, other)?;
-        client.resize_zone(id, zone, count)?;
-    }
-    Ok(())
 }
 
 /// The outer error is a transport failure, the inner one a device limitation.
@@ -718,14 +480,11 @@ fn to_device(id: u32, controller: &Controller, dimmed: &Dimmed) -> Device {
                 index,
                 name: zone.name.clone(),
                 led_count: Some(zone.led_count),
+                max_led_count: None,
                 color,
                 brightness,
                 effect: None,
-                effects: if controller.description == MSI_BOARD_DRIVER {
-                    effects(controller)
-                } else {
-                    vec![]
-                },
+                effects: vec![],
             }
         })
         .collect();
@@ -937,62 +696,6 @@ mod tests {
     }
 
     #[test]
-    fn only_the_msi_board_is_animated() {
-        let mouse = controller(vec![direct()], 1);
-        assert!(effects(&mouse).is_empty());
-        assert!(animation_settings(&mouse, effect(Effect::Breathing)).is_err());
-        let mut board = mouse;
-        board.description = MSI_BOARD_DRIVER.into();
-        assert!(animation_settings(&board, RED).unwrap().is_none());
-        assert!(
-            animation_settings(&board, effect(Effect::Breathing))
-                .unwrap()
-                .is_some()
-        );
-        assert!(animation_settings(&board, effect(Effect::Meteor)).is_err());
-    }
-
-    #[test]
-    fn animates_one_zone_until_it_gets_a_color() {
-        let mut board = controller(vec![direct()], 1);
-        board.description = MSI_BOARD_DRIVER.into();
-        board.zones.push(Zone {
-            name: "JARGB 3".into(),
-            led_count: 2,
-            color_count: 2,
-        });
-        board.colors = vec![7, 8, 9];
-        let (address, server) = fake_server_with(6, board);
-        let adapter = OpenRgbAdapter::new(address);
-        adapter
-            .apply("7", Some(1), effect(Effect::Breathing))
-            .unwrap();
-        thread::sleep(animation::FRAME * 3);
-        let device = &adapter.snapshot().devices[0];
-        assert_eq!(device.effect, None);
-        assert_eq!(device.zones[0].effect, None);
-        assert_eq!(device.zones[0].color, Some(Rgb([7, 0, 0])));
-        assert_eq!(device.zones[1].brightness, 50);
-        assert_eq!(
-            device.zones[1].effect.unwrap().color,
-            Some(Rgb([255, 0, 0]))
-        );
-        adapter.apply("7", Some(1), RED).unwrap();
-        assert!(adapter.link.animated().devices.is_empty());
-        adapter.apply("7", None, effect(Effect::Rainbow)).unwrap();
-        assert!(adapter.snapshot().devices[0].effect.is_some());
-        adapter.stop();
-        assert!(adapter.link.animated().devices.is_empty());
-        // The thread notices that it is done and lets go of the connection.
-        thread::sleep(animation::FRAME * 2);
-        assert!(!adapter.link.animated().running);
-        drop(adapter);
-        let frames = server.join().unwrap();
-        let updates = frames.iter().filter(|id| **id == packet::UPDATE_LEDS);
-        assert!(updates.count() >= 4);
-    }
-
-    #[test]
     fn off_uses_the_off_mode_or_black() {
         let off = mode("Off", 0, 0, vec![]);
         let device = controller(vec![direct(), off], 1);
@@ -1068,26 +771,6 @@ mod tests {
     }
 
     #[test]
-    fn prepares_an_msi_board_once_for_changes_in_quick_succession() {
-        let mut board = controller(vec![direct()], 2);
-        board.description = MSI_BOARD_DRIVER.into();
-        let (address, server) = fake_server_with(6, board);
-        let adapter = OpenRgbAdapter::new(address);
-        adapter.apply("7", None, RED).unwrap();
-        adapter.apply("7", None, RED).unwrap();
-        drop(adapter);
-        assert_eq!(
-            server.join().unwrap(),
-            [
-                packet::RESIZE_ZONE,
-                packet::RESIZE_ZONE,
-                packet::UPDATE_LEDS,
-                packet::UPDATE_LEDS,
-            ]
-        );
-    }
-
-    #[test]
     fn restores_led_counts_of_empty_headers_only() {
         for (leds, expected) in [(0, vec![packet::RESIZE_ZONE]), (2, vec![])] {
             let mut board = controller(vec![direct()], leds);
@@ -1145,7 +828,7 @@ mod tests {
         });
         assert!(adapter.apply("7", None, RED).is_err());
         dead.join().unwrap();
-        assert!(adapter.link.client.lock().unwrap().is_none());
+        assert!(adapter.client.lock().unwrap().is_none());
     }
 
     #[test]

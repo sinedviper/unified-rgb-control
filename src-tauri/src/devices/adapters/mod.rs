@@ -14,7 +14,11 @@ pub trait DeviceAdapter: Send + Sync {
     fn led_counts(&self) -> Vec<LedCount> {
         vec![]
     }
-    /// Sets the counts of headers that have none.
+    /// Sets how many LEDs are connected to a header.
+    fn set_led_count(&self, _device_id: &str, _zone: usize, _count: u32) -> Result<(), String> {
+        Err("The LEDs of this device cannot be changed".into())
+    }
+    /// Restores counts that `led_counts` returned earlier.
     fn restore_led_counts(&self, _counts: &[LedCount]) -> Result<(), String> {
         Ok(())
     }

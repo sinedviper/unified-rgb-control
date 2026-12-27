@@ -8,7 +8,7 @@ with read-only Windows queries and from the running OpenRGB 1.1 server.
 
 | Component | Identity on this PC | Route | Verdict |
 | --- | --- | --- | --- |
-| MSI PRO B850M-A WIFI PZ | MS-7E78, HID `0DB0:0076` | OpenRGB, 761-byte Mystic Light controller | Listed by exact name, **confirmed working** by the user in OpenRGB |
+| MSI PRO B850M-A WIFI PZ | MS-7E78, HID `0DB0:0076` | Own adapter (`src-tauri/src/rgb/msi_board.rs`) | 761-byte Mystic Light controller, see M4e |
 | Gigabyte RTX 5070 Ti EAGLE ICE | PCI `10DE:2C05`, subsystem `1458:4182` | OpenRGB, RGB Fusion 2 Blackwell, I2C `0x75` | Exact ID match, **confirmed working** |
 | G.Skill Trident Z5 RGB | `F5-6000J3636F16G`, 2 modules | MSI Center service | Working, confirmed by the user |
 | Ocypus L24 Pro fans and pump | No identity of their own | Motherboard JARGB 1 and JARGB 3 (reported by the user) | **Confirmed working**, lit completely |
@@ -151,7 +151,8 @@ The alternative, not used, is OpenRGB:
 React pages → features → Zustand store → services/backend.ts
                                               │ Tauri IPC
 commands/ → devices/AdapterRegistry → DeviceAdapter
-                                        ├─ rgb/openrgb   → OpenRGB SDK server → MSI, GPU, RAM
+                                        ├─ rgb/openrgb   → OpenRGB SDK server → GPU
+                                        ├─ rgb/msi_board → USB → fans and pump
                                         └─ ocypus        → serial port → LCD
 ```
 
@@ -167,7 +168,7 @@ commands/ → devices/AdapterRegistry → DeviceAdapter
   Tried on this PC except for the lock screen, which awaits the user.
 - `mouse` talks HID++ to the Logitech receiver on its own thread, next to OpenRGB.
 - `overlay` draws layers on display frames, `system` reads load and temperature.
-- `rgb/openrgb/animation` draws effects for the MSI board, see M3.
+- `rgb/msi_board` sends colors on its own thread. `rgb/animation` draws its effects.
 - Folders are created when they get code, not in advance.
 
 ## 5. Milestones
@@ -205,8 +206,8 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
   streamed frames. Keyboard: NuPhy's own effects, speed 0-4. "Rainbow" is NuPhy's wave
   band; the side lights cycle colors instead. Memory: MSI Center styles, no speed.
 - MSI board: only `Direct`, so this app streams frames, which are not stored. OpenRGB
-  needs about 365 ms per frame (four reports of about 90 ms), measured on this PC.
-  Hence 2.5 frames per second and slow effects. MSI Center has effects for the board,
+  needed about 365 ms per frame (four reports of about 90 ms). This app now sends only
+  headers in use, about 3 frames per second, hence slow effects. MSI Center has effects for the board,
   but how it selects them is undocumented, so they are not used.
 - Verified on this PC: every device accepted every effect it offers and got its color
   back. How the effects look has not been confirmed.
@@ -241,8 +242,8 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
 - One ZIP file: `backup.json` (palette, autostart, LED counts), `profiles.json` and the
   pictures. Import checks everything first, then saves the current state as
   `before-import.zip` in the app data folder, so it can be undone.
-- LED counts are only set for headers that have none. OpenRGB saves them itself
-  (`ProcessRequest_RGBController_ResizeZone` in its source).
+- LED counts of the MSI board are replaced. In OpenRGB they are only set for headers that
+  have none; it saves them itself (`ProcessRequest_RGBController_ResizeZone`).
 - Verified with a copy of the user's data in a separate test app. The file dialogs and
   restoring LED counts on the real board have not been tried.
 
@@ -263,7 +264,7 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
 - The user confirmed that DPI and buttons work. Still open: which physical button has
   which number, so the page only shows numbers.
 
-### M4e: Replacing OpenRGB (mouse done)
+### M4e: Replacing OpenRGB (mouse and MSI board done)
 
 One device at a time. OpenRGB stays installed until all work without it. Protocol facts
 come from its source code; no code was copied, because it is GPL.
@@ -277,7 +278,15 @@ come from its source code; no code was copied, because it is GPL.
 - The mouse stores each effect it is sent, as with OpenRGB and G HUB, so nothing is
   streamed to it.
 - Not supported: the mouse on its USB cable, which has another address.
-- To do: MSI board, then the graphics card (needs separate approval of the user).
+- MSI board: a setup report `0x50` with a row for each light, whose last byte is the LED
+  count, then a report `0x51` with the colors for each header. Measured: 38 ms for the
+  setup, 92 ms per header. Only headers that changed are sent. The controller stores
+  nothing. Many boards share its USB ID, so the name of the board is checked first.
+- The setup is sent again before a change, because of R4a, and after the PC slept.
+- LED counts are stored in `profiles.json`. The first time they are read from OpenRGB.
+- The OpenRGB adapter hides the mouse and this board. For other MSI boards it no longer
+  offers effects drawn by this app.
+- To do: the graphics card (needs separate approval of the user).
 
 ### M5: Ocypus LCD (picture implemented)
 

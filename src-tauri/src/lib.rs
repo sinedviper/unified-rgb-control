@@ -17,7 +17,10 @@ use devices::AdapterRegistry;
 use mouse::Mouse;
 use ocypus::{Lcd, OcypusLcdAdapter};
 use profiles::ProfileStore;
-use rgb::{msi_memory::MsiMemoryAdapter, nuphy::NuphyAdapter, openrgb::OpenRgbAdapter};
+use rgb::{
+    msi_board::MsiBoardAdapter, msi_memory::MsiMemoryAdapter, nuphy::NuphyAdapter,
+    openrgb::OpenRgbAdapter,
+};
 
 pub fn run() {
     tauri::Builder::default()
@@ -42,9 +45,11 @@ pub fn run() {
             let store = ProfileStore::load(app.path().app_data_dir()?);
             let handle = app.handle().clone();
             let mouse = Mouse::start(store.mouse(), move || commands::color_late_mouse(&handle));
+            let board = MsiBoardAdapter::start(&store.led_counts().unwrap_or_default());
             app.manage(store);
             app.manage(AdapterRegistry::new(vec![
                 Box::new(OpenRgbAdapter::default()),
+                Box::new(board),
                 Box::new(mouse.adapter()),
                 Box::new(NuphyAdapter::default()),
                 // Can take seconds, so the others go first.
@@ -53,6 +58,7 @@ pub fn run() {
             ]));
             app.manage(lcd);
             app.manage(mouse);
+            commands::adopt_led_counts(app.handle().clone());
             commands::apply_start_profile(app.handle().clone());
             background::set_up(app)?;
             Ok(())
@@ -60,6 +66,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_device_snapshot,
             commands::apply_lighting,
+            commands::set_led_count,
             commands::set_memory_access,
             commands::get_profiles,
             commands::apply_profile,

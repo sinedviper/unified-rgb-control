@@ -41,7 +41,7 @@ export function DeviceList() {
         {problems.length > 0 ? (
           problems.map((i) => <p key={i.id}>{i.message}</p>)
         ) : (
-          <p>OpenRGB is connected but reports no devices.</p>
+          <p>No device with lights was found.</p>
         )}
       </EmptyState>
     );

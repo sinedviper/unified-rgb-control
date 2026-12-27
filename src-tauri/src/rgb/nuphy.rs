@@ -219,6 +219,7 @@ impl Part {
             index,
             name: self.name.into(),
             led_count: None,
+            max_led_count: None,
             color: has_color.then(|| Rgb([color[0], color[1], color[2]])),
             brightness: lights[self.brightness()].min(100),
             effect: self.active(lights),

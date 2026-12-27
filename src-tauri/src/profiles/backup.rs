@@ -30,7 +30,6 @@ pub struct Settings {
     /// Colors as "#rrggbb".
     pub palette: Vec<String>,
     pub autostart: bool,
-    /// Set in OpenRGB, which forgets them with Windows.
     pub led_counts: Vec<LedCount>,
 }
 

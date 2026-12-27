@@ -54,7 +54,8 @@ cargo test
 | `src/stores`, `src/services` | State and the single bridge to Rust |
 | `src-tauri/src/commands` | Commands the UI can call |
 | `src-tauri/src/devices` | Device model, adapter interface and registry |
-| `src-tauri/src/rgb/openrgb`, `src-tauri/src/ocypus` | OpenRGB client and Ocypus display driver |
+| `src-tauri/src/rgb` | MSI board, memory, keyboard, and the OpenRGB client |
+| `src-tauri/src/ocypus` | Ocypus display driver |
 | `src-tauri/src/mouse` | Lighting, DPI and buttons of the Logitech mouse |
 | `src-tauri/src/profiles` | Profile storage |
 | `src-tauri/src/desktop` | Wallpaper, lock screen and colors of Windows |
@@ -63,8 +64,11 @@ cargo test
 
 ## Known limitations
 
-- OpenRGB must keep running for the motherboard and the graphics card.
-- ARGB headers light only as many LEDs as are configured for them in OpenRGB.
+- OpenRGB must keep running for the graphics card.
+- Of MSI boards, only the PRO B850M-A WIFI PZ is supported. Its headers cannot tell how
+  many LEDs are connected, so enter that on the Devices page. The first time, the app
+  takes the counts that are set in OpenRGB. Effects on the headers are drawn by this app
+  and end with it.
 - Memory lighting goes through MSI Center, which has to be installed. Allow it once on
   the dashboard.
 - The NuPhy Air75 V3 changes its light only on the USB cable in wired mode. It keeps the

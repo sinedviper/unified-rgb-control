@@ -26,7 +26,7 @@ use crate::{
         self, CropSource, DesktopView, EngineWallpaper, ProfileStore, ProfilesView, SavedWallpaper,
         Screen, WindowsColors,
     },
-    rgb::msi_memory,
+    rgb::{msi_board, msi_memory, openrgb::OpenRgbAdapter},
     system::{self, Readings, SystemInfo},
     wallpapers::{Page, wallhaven, workshop},
 };
@@ -76,6 +76,34 @@ pub fn apply_start_profile(app: AppHandle) {
     });
 }
 
+/// The first time, takes over the LED counts that were set in OpenRGB.
+pub fn adopt_led_counts(app: AppHandle) {
+    let store = app.state::<ProfileStore>();
+    if !msi_board::is_supported() || store.led_counts().is_some() {
+        return;
+    }
+    thread::spawn(move || {
+        let store = app.state::<ProfileStore>();
+        let openrgb = OpenRgbAdapter::default();
+        let start = Instant::now();
+        // Stops when the user enters them.
+        while store.led_counts().is_none() && start.elapsed() < START_TIMEOUT {
+            let counts = openrgb.led_counts_of(msi_board::NAME);
+            if counts.is_empty() {
+                thread::sleep(START_INTERVAL);
+                continue;
+            }
+            let registry = app.state::<AdapterRegistry>();
+            let mut problems = registry.restore_led_counts(&counts);
+            problems.extend(store.set_led_counts(registry.led_counts()).err());
+            log::info!("board: took {} LED counts from OpenRGB", counts.len());
+            for problem in problems {
+                log::warn!("board: {problem}");
+            }
+        }
+    });
+}
+
 /// The start profile only waits a while for devices, but a mouse can sleep longer.
 pub fn color_late_mouse(app: &AppHandle) {
     let (Some(store), Some(registry)) = (
@@ -115,6 +143,19 @@ pub fn apply_lighting(
     lighting: Lighting,
 ) -> Result<(), String> {
     registry.apply(&integration_id, &device_id, zone, lighting)
+}
+
+#[tauri::command(async)]
+pub fn set_led_count(
+    registry: State<'_, AdapterRegistry>,
+    store: State<'_, ProfileStore>,
+    integration_id: String,
+    device_id: String,
+    zone: usize,
+    count: u32,
+) -> Result<(), String> {
+    registry.set_led_count(&integration_id, &device_id, zone, count)?;
+    store.set_led_counts(registry.led_counts())
 }
 
 /// Shows the administrator prompt of Windows.
@@ -606,6 +647,7 @@ pub fn import_backup(
     let restored = store.import(&path, current)?;
     mouse.set(store.mouse());
     let mut problems = registry.restore_led_counts(&restored.led_counts);
+    problems.extend(store.set_led_counts(registry.led_counts()).err());
     if restored.autostart != had_autostart
         && let Err(problem) = background::set_autostart(&app, restored.autostart)
     {

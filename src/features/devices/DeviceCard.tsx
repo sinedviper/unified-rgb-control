@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Swatch } from '@/features/lighting/Swatch';
 import type { Device, DeviceKind } from '@/services/backend';
+import { LedCountInput } from './LedCountInput';
 
 export const KIND_ICONS: Record<DeviceKind, LucideIcon> = {
   motherboard: CircuitBoard,
@@ -23,7 +24,9 @@ export const KIND_ICONS: Record<DeviceKind, LucideIcon> = {
 
 export function DeviceCard({ device }: { device: Device }) {
   const Icon = KIND_ICONS[device.kind];
-  const zones = device.zones.filter((zone) => zone.ledCount !== 0);
+  const zones = device.zones.filter(
+    (zone) => zone.ledCount !== 0 || zone.maxLedCount !== null,
+  );
 
   return (
     <li className="flex flex-col rounded-xl border bg-card p-5">
@@ -41,12 +44,24 @@ export function DeviceCard({ device }: { device: Device }) {
           <dd>{device.effect?.name ?? device.activeMode ?? 'Unknown'}</dd>
         </div>
         {zones.map((zone) => (
-          <div key={zone.name} className="flex justify-between gap-4">
+          <div
+            key={zone.name}
+            className="flex items-center justify-between gap-4"
+          >
             <dt className="text-muted-foreground">{zone.name}</dt>
             <dd className="flex items-center gap-2.5 tabular-nums">
-              {zone.ledCount !== null &&
-                `${zone.ledCount} ${zone.ledCount === 1 ? 'LED' : 'LEDs'}`}
-              {device.supportsZones && zone.color && (
+              {zone.maxLedCount !== null ? (
+                <LedCountInput
+                  key={zone.ledCount}
+                  device={device}
+                  zone={zone}
+                  max={zone.maxLedCount}
+                />
+              ) : (
+                zone.ledCount !== null &&
+                `${zone.ledCount} ${zone.ledCount === 1 ? 'LED' : 'LEDs'}`
+              )}
+              {device.supportsZones && zone.color && zone.ledCount !== 0 && (
                 <Swatch color={zone.color} />
               )}
             </dd>
