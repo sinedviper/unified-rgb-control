@@ -18,6 +18,7 @@ use hidapi::{HidApi, HidDevice};
 use crate::devices::{
     AdapterSnapshot, Device, DeviceKind, DeviceZone, Integration, IntegrationState, Lighting, Rgb,
     adapters::DeviceAdapter,
+    effects::{ActiveEffect, Effect, EffectInfo},
 };
 
 const ID: &str = "nuphy";
@@ -53,7 +54,12 @@ struct Part {
     static_effect: u8,
     /// Names in NuPhy's web app and the number of the first one.
     effects: (u8, &'static [&'static str]),
+    /// The effects offered here: number, whether it has a color and a speed.
+    offered: &'static [(Effect, u8, bool, bool)],
 }
+
+/// Speeds are gears from 0 to this.
+const MAX_SPEED: u8 = 4;
 
 const PARTS: [Part; 2] = [
     Part {
@@ -68,12 +74,37 @@ const PARTS: [Part; 2] = [
                 "Identify", "Windmill", "Diagonal",
             ],
         ),
+        // Settings as in NuPhy's web app. "Rainbow" is its wave band.
+        offered: &[
+            (Effect::Breathing, 4, true, true),
+            (Effect::ColorCycle, 1, false, true),
+            (Effect::Rainbow, 16, false, true),
+            (Effect::Wave, 6, true, true),
+            (Effect::VerticalWave, 7, true, true),
+            (Effect::Ripple, 11, true, true),
+            (Effect::Fountain, 8, true, true),
+            (Effect::Galaxy, 9, true, true),
+            (Effect::Rotation, 10, true, true),
+            (Effect::Rain, 15, true, true),
+            (Effect::Flowers, 5, false, true),
+            (Effect::Diagonal, 20, false, true),
+            (Effect::Windmill, 19, true, true),
+            (Effect::Staircase, 2, true, false),
+            (Effect::SinglePoint, 12, true, true),
+            (Effect::Grid, 13, true, true),
+            (Effect::FlowingLight, 14, true, true),
+        ],
     },
     Part {
         name: "Side lights",
         range: 9..17,
         static_effect: 2,
         effects: (0, &["Time", "Neon", "Static", "Breathe", "Rhythm"]),
+        offered: &[
+            (Effect::Breathing, 3, true, false),
+            (Effect::ColorCycle, 1, false, true),
+            (Effect::FlowingLight, 0, true, true),
+        ],
     },
 ];
 
@@ -94,12 +125,77 @@ impl Part {
         self.range.end - 5
     }
 
+    fn speed(&self) -> usize {
+        self.range.start + 2
+    }
+
+    fn offered(&self) -> impl Iterator<Item = (u8, EffectInfo)> {
+        self.offered
+            .iter()
+            .map(|&(effect, number, has_color, has_speed)| {
+                let info = EffectInfo {
+                    effect,
+                    name: effect.name(),
+                    has_color,
+                    has_speed,
+                    has_brightness: true,
+                    drawn_by_app: false,
+                };
+                (number, info)
+            })
+    }
+
+    /// The number of an effect. The side lights have no rainbow, their closest
+    /// effect goes through the same colors.
+    fn number(&self, effect: Effect) -> Option<u8> {
+        let find = |effect| {
+            self.offered()
+                .find(|(_, info)| info.effect == effect)
+                .map(|(number, _)| number)
+        };
+        find(effect).or_else(|| {
+            (effect == Effect::Rainbow)
+                .then(|| find(Effect::ColorCycle))
+                .flatten()
+        })
+    }
+
+    fn active(&self, lights: &Lights) -> Option<ActiveEffect> {
+        let (_, info) = self
+            .offered()
+            .find(|(number, _)| *number == lights[self.range.start])?;
+        let color = &lights[self.color()];
+        Some(ActiveEffect::new(
+            &info,
+            Rgb([color[0], color[1], color[2]]),
+            lights[self.speed()].min(MAX_SPEED) * (100 / MAX_SPEED),
+        ))
+    }
+
+    /// Leaves the light as it is if it does not have the effect.
     fn change(&self, lights: &mut Lights, lighting: Lighting) {
         match lighting {
             Lighting::Off => lights[self.brightness()] = 0,
             Lighting::Static { color, brightness } => {
                 lights[self.range.start] = self.static_effect;
                 lights[self.brightness()] = brightness.min(100);
+                lights[self.multicolor()] = 0;
+                lights[self.palette()] = 0;
+                lights[self.color()].copy_from_slice(&color.0);
+            }
+            Lighting::Effect {
+                effect,
+                color,
+                brightness,
+                speed,
+            } => {
+                let Some(number) = self.number(effect) else {
+                    return;
+                };
+                let gear = (u16::from(speed.min(100)) * u16::from(MAX_SPEED) + 50) / 100;
+                lights[self.range.start] = number;
+                lights[self.brightness()] = brightness.min(100);
+                lights[self.speed()] = gear as u8;
                 lights[self.multicolor()] = 0;
                 lights[self.palette()] = 0;
                 lights[self.color()].copy_from_slice(&color.0);
@@ -125,6 +221,8 @@ impl Part {
             led_count: None,
             color: has_color.then(|| Rgb([color[0], color[1], color[2]])),
             brightness: lights[self.brightness()].min(100),
+            effect: self.active(lights),
+            effects: self.offered().map(|(_, info)| info).collect(),
         }
     }
 }
@@ -246,6 +344,14 @@ impl<L: Link> Session<L> {
 
     /// Changes both lights, or only the one with the given index.
     fn apply(&self, zone: Option<usize>, lighting: Lighting) -> Result<(), String> {
+        if let Lighting::Effect { effect, .. } = lighting
+            && PARTS[zone.unwrap_or(0)].number(effect).is_none()
+        {
+            return Err(format!(
+                "This keyboard light has no {} effect",
+                effect.name()
+            ));
+        }
         let (slot, current) = self.lights()?;
         let mut lights = current;
         for (index, part) in PARTS.iter().enumerate() {
@@ -332,6 +438,8 @@ fn to_device(lights: &Lights) -> Device {
         supports_color: true,
         supports_zones: true,
         brightness: keys.brightness,
+        effect: keys.effect.filter(|_| !is_off),
+        effects: keys.effects.clone(),
         zones,
     }
 }
@@ -539,6 +647,32 @@ mod tests {
         session.apply(None, color([4, 5, 6], 50)).unwrap();
         let expected = [3, 50, 2, 0, 0, 0, 4, 5, 6, 2, 50, 2, 0, 0, 4, 5, 6];
         assert_eq!(*session.link.slots.borrow(), [expected, RED]);
+    }
+
+    #[test]
+    fn effects_change_the_lights_that_have_them() {
+        let effect = |effect| Lighting::Effect {
+            effect,
+            color: Rgb([1, 2, 3]),
+            brightness: 80,
+            speed: 75,
+        };
+        let session = keyboard(1, false);
+        session.apply(None, effect(Effect::Rainbow)).unwrap();
+        let rainbow = [16, 80, 3, 0, 0, 0, 1, 2, 3, 1, 80, 3, 0, 0, 1, 2, 3];
+        assert_eq!(session.lights(), Ok((1, rainbow)));
+
+        session.apply(None, effect(Effect::Wave)).unwrap();
+        let lights = session.lights().unwrap().1;
+        assert_eq!((lights[0], &lights[9..]), (6, &rainbow[9..]));
+        assert!(session.apply(Some(1), effect(Effect::Wave)).is_err());
+
+        let device = to_device(&lights);
+        assert_eq!(device.color, None);
+        let wave = device.effect.unwrap();
+        assert_eq!((wave.effect, wave.speed), (Effect::Wave, 75));
+        assert_eq!(device.zones[1].effect.unwrap().effect, Effect::ColorCycle);
+        assert_eq!(to_device(&RED).effect, None);
     }
 
     #[test]

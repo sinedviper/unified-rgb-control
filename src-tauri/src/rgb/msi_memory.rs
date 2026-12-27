@@ -26,6 +26,7 @@ use super::openrgb::dim;
 use crate::devices::{
     AdapterSnapshot, Device, DeviceKind, Integration, IntegrationState, Lighting, Rgb,
     adapters::DeviceAdapter,
+    effects::{ActiveEffect, Effect, EffectInfo},
 };
 
 const ID: &str = "msi-memory";
@@ -36,9 +37,10 @@ const APPLY: &str = "ML_UI_Apply";
 const SELECTED: &str = "SyncStatus";
 const SERVICE: &str = "LEDKeeper2.exe";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-/// The service needs about 100 ms to apply a change.
+/// The service usually needs about 100 ms to apply a change, but it has taken
+/// more than 6 s after several effects in a row.
 const MIN_INTERVAL: Duration = Duration::from_millis(400);
-const APPLY_TIMEOUT: Duration = Duration::from_secs(3);
+const APPLY_TIMEOUT: Duration = Duration::from_secs(12);
 
 /// Numbers of the styles, in the order MSI Center lists them for memory.
 const STYLES: [&str; 7] = [
@@ -51,7 +53,27 @@ const STYLES: [&str; 7] = [
     STEADY,
 ];
 const STEADY: &str = "Steady";
-const STEADY_NUMBER: &str = "6";
+
+/// MSI Center has no speed for memory in its settings.
+const EFFECTS: [(Effect, bool); 5] = [
+    (Effect::Breathing, true),
+    (Effect::Rainbow, false),
+    (Effect::Flashing, true),
+    (Effect::Marquee, true),
+    (Effect::Meteor, true),
+];
+
+fn effects() -> impl Iterator<Item = EffectInfo> {
+    EFFECTS.iter().map(|&(effect, has_color)| EffectInfo {
+        effect,
+        name: effect.name(),
+        has_color,
+        has_speed: false,
+        // Dimming is done with a darker color.
+        has_brightness: has_color,
+        drawn_by_app: false,
+    })
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Memory {
@@ -91,10 +113,11 @@ fn read(data: &str) -> Option<Memory> {
 }
 
 /// Changes only the style and color of the memory.
-fn with_color(data: &str, Rgb(color): Rgb) -> Option<String> {
+fn with_style(data: &str, style: &str, Rgb(color): Rgb) -> Option<String> {
     let (index, mut fields) = find(data)?;
+    let number = STYLES.iter().position(|s| *s == style)?.to_string();
     let color = color.map(|c| c.to_string());
-    fields[4] = STEADY_NUMBER;
+    fields[4] = &number;
     for (field, channel) in fields[5..8].iter_mut().zip(&color) {
         *field = channel;
     }
@@ -113,7 +136,12 @@ fn select_memory(data: &str, selected: &str) -> Option<String> {
 
 /// Lets the service apply `changed` and waits until it has done so. Without an
 /// answer the previous settings are put back.
-fn apply_settings(key: &RegKey, data: &str, changed: &str) -> Result<(), String> {
+fn apply_settings(
+    key: &RegKey,
+    data: &str,
+    changed: &str,
+    timeout: Duration,
+) -> Result<(), String> {
     let failed = |e: io::Error| format!("Could not change the memory color: {e}");
     let is_applying = || {
         key.get_value::<String, _>(APPLY)
@@ -134,7 +162,7 @@ fn apply_settings(key: &RegKey, data: &str, changed: &str) -> Result<(), String>
         key.set_value(APPLY, &"True").map_err(failed)?;
         key.set_value(VALUE, &changed).map_err(failed)?;
         let start = Instant::now();
-        while start.elapsed() < APPLY_TIMEOUT {
+        while start.elapsed() < timeout {
             if !is_applying()? {
                 return Ok(true);
             }
@@ -244,6 +272,10 @@ impl MsiMemoryAdapter {
             vendor: "via MSI Center".into(),
             kind: DeviceKind::Memory,
             color: (memory.style == STEADY).then_some(color),
+            effect: effects()
+                .find(|info| info.name == memory.style)
+                .map(|info| ActiveEffect::new(&info, color, 0)),
+            effects: effects().collect(),
             active_mode: Some(memory.style),
             supports_color,
             supports_zones: false,
@@ -311,9 +343,20 @@ impl DeviceAdapter for MsiMemoryAdapter {
         if !service_is_running() {
             return Err("The MSI Center lighting service is not running".into());
         }
-        let (color, brightness) = match lighting {
-            Lighting::Static { color, brightness } => (color, brightness.min(100)),
-            Lighting::Off => (Rgb([0, 0, 0]), 100),
+        let (style, color, brightness) = match lighting {
+            Lighting::Static { color, brightness } => (STEADY, color, brightness.min(100)),
+            Lighting::Off => (STEADY, Rgb([0, 0, 0]), 100),
+            Lighting::Effect {
+                effect,
+                color,
+                brightness,
+                ..
+            } => {
+                let info = effects()
+                    .find(|info| info.effect == effect)
+                    .ok_or_else(|| format!("The memory has no {} effect", effect.name()))?;
+                (info.name, color, brightness.min(100))
+            }
         };
         let sent = dim(color, brightness);
 
@@ -324,10 +367,10 @@ impl DeviceAdapter for MsiMemoryAdapter {
         let failed = |e: io::Error| format!("Could not change the memory color: {e}");
         let key = open(KEY_READ | KEY_SET_VALUE).map_err(failed)?;
         let data: String = key.get_value(VALUE).map_err(failed)?;
-        let changed =
-            with_color(&data, sent).ok_or("MSI Center stores its settings in an unknown format")?;
+        let changed = with_style(&data, style, sent)
+            .ok_or("MSI Center stores its settings in an unknown format")?;
         if changed != data {
-            apply_settings(&key, &data, &changed)?;
+            apply_settings(&key, &data, &changed, APPLY_TIMEOUT)?;
             state.last_change = Some(Instant::now());
         }
         state.sent = Some(Sent {
@@ -360,14 +403,24 @@ mod tests {
         // What MSI Center itself wrote for this color.
         let expected = DATA.replace("6,27,27,255", "6,255,38,41");
         assert_eq!(
-            with_color(DATA, Rgb([255, 38, 41])).as_deref(),
+            with_style(DATA, STEADY, Rgb([255, 38, 41])).as_deref(),
             Some(&*expected)
         );
         let effect = DATA.replace("T,6,27", "T,1,27");
         assert_eq!(
-            with_color(&effect, Rgb([255, 38, 41])).as_deref(),
+            with_style(&effect, STEADY, Rgb([255, 38, 41])).as_deref(),
             Some(&*expected)
         );
+    }
+
+    #[test]
+    fn every_effect_has_a_style() {
+        for info in effects() {
+            let changed = with_style(DATA, info.name, Rgb([1, 2, 3])).unwrap();
+            assert_eq!(read(&changed).unwrap().style, info.name);
+        }
+        let breathing = with_style(DATA, "Breathing", Rgb([27, 27, 255])).unwrap();
+        assert_eq!(breathing, DATA.replace("T,6,27", "T,4,27"));
     }
 
     #[test]
@@ -388,9 +441,9 @@ mod tests {
         key.set_value(VALUE, &DATA).unwrap();
         key.set_value(APPLY, &"False").unwrap();
         key.set_value(SELECTED, &"0,1|M0110").unwrap();
-        let changed = with_color(DATA, Rgb([1, 2, 3])).unwrap();
+        let changed = with_style(DATA, STEADY, Rgb([1, 2, 3])).unwrap();
 
-        let ignored = apply_settings(&key, DATA, &changed);
+        let ignored = apply_settings(&key, DATA, &changed, Duration::from_secs(1));
         let after_ignored = [get(VALUE), get(APPLY), get(SELECTED)];
 
         let service = thread::spawn({
@@ -409,7 +462,7 @@ mod tests {
                 seen
             }
         });
-        let applied = apply_settings(&key, DATA, &changed);
+        let applied = apply_settings(&key, DATA, &changed, Duration::from_secs(1));
         let seen = service.join().unwrap();
         let after_applied = [get(VALUE), get(SELECTED)];
         user.delete_subkey_all(&path).unwrap();
@@ -432,7 +485,7 @@ mod tests {
         ];
         for data in refused {
             assert_eq!(read(&data), None);
-            assert_eq!(with_color(&data, Rgb([1, 2, 3])), None);
+            assert_eq!(with_style(&data, STEADY, Rgb([1, 2, 3])), None);
         }
     }
 }

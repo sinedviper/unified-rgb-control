@@ -2,12 +2,14 @@
 //! They wait for I/O, so they are marked async to stay off the UI thread.
 
 use std::{
-    collections::HashSet,
-    path::PathBuf,
+    collections::{HashMap, HashSet},
+    fs,
+    path::{Path, PathBuf},
     thread,
     time::{Duration, Instant},
 };
 
+use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -18,12 +20,14 @@ use crate::{
     ocypus::Lcd,
     overlay::Layer,
     picture::Crop,
+    profiles::backup::{self, Settings, Summary},
     profiles::{
-        self, CropSource, DesktopView, EngineWallpaper, ProfileStore, ProfilesView, Screen,
-        WindowsColors,
+        self, CropSource, DesktopView, EngineWallpaper, ProfileStore, ProfilesView, SavedWallpaper,
+        Screen, WindowsColors,
     },
     rgb::msi_memory,
     system::{self, Readings, SystemInfo},
+    wallpapers::{Page, wallhaven, workshop},
 };
 
 /// After Windows starts, OpenRGB and MSI Center can take a while to get ready.
@@ -277,7 +281,52 @@ pub fn choose_profile_wallpaper(
         return Ok(false);
     };
     let path = file.into_path().map_err(|e| e.to_string())?;
-    store.set_wallpaper(id, screen, Some(&path))?;
+    let file = add_to_library(&store, &path)?;
+    set_saved_wallpaper(store, id, screen, file)?;
+    Ok(true)
+}
+
+fn add_to_library(store: &ProfileStore, path: &Path) -> Result<String, String> {
+    let data = fs::read(path).map_err(|e| format!("Could not read the picture: {e}"))?;
+    store.library().add(&data)
+}
+
+#[tauri::command(async)]
+pub fn get_saved_wallpapers(store: State<'_, ProfileStore>) -> Vec<SavedWallpaper> {
+    store.saved_wallpapers()
+}
+
+/// Lets the user pick files. Returns what went wrong with some of them.
+#[tauri::command(async)]
+pub fn add_wallpapers(app: AppHandle, store: State<'_, ProfileStore>) -> Vec<String> {
+    app.dialog()
+        .file()
+        .add_filter("Pictures", &["png", "jpg", "jpeg", "webp", "bmp"])
+        .blocking_pick_files()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|file| {
+            let path = file.into_path().ok()?;
+            let error = add_to_library(&store, &path).err()?;
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            Some(format!("{name}: {error}"))
+        })
+        .collect()
+}
+
+#[tauri::command(async)]
+pub fn delete_wallpaper(store: State<'_, ProfileStore>, file: String) -> Result<(), String> {
+    store.delete_wallpaper(&file)
+}
+
+#[tauri::command(async)]
+pub fn set_saved_wallpaper(
+    store: State<'_, ProfileStore>,
+    id: u32,
+    screen: Screen,
+    file: String,
+) -> Result<(), String> {
+    store.set_wallpaper(id, screen, Some(file))?;
     show_changed_desktop(&store, id, |desktop| match screen {
         Screen::Desktop => Desktop {
             wallpaper: desktop.wallpaper,
@@ -287,8 +336,35 @@ pub fn choose_profile_wallpaper(
             lock_screen: desktop.lock_screen,
             ..Desktop::default()
         },
-    })?;
-    Ok(true)
+    })
+}
+
+#[tauri::command(async)]
+pub fn search_workshop(query: workshop::Query) -> Result<Page<workshop::Found>, String> {
+    workshop::search(&query)
+}
+
+/// Installed Workshop wallpapers by their number. Empty if Wallpaper Engine is
+/// not running.
+#[tauri::command(async)]
+pub fn get_workshop_files() -> HashMap<String, PathBuf> {
+    engine::workshop_files()
+}
+
+#[tauri::command(async)]
+pub fn open_in_steam(id: String) -> Result<(), String> {
+    workshop::open_in_steam(&id)
+}
+
+#[tauri::command(async)]
+pub fn search_pictures(query: wallhaven::Query) -> Result<Page<wallhaven::Found>, String> {
+    wallhaven::search(&query)
+}
+
+/// Downloads a picture into the library and returns its name there.
+#[tauri::command(async)]
+pub fn save_picture(store: State<'_, ProfileStore>, id: String) -> Result<String, String> {
+    store.library().add(&wallhaven::download(&id)?)
 }
 
 /// Windows keeps showing the picture until another one is applied.
@@ -312,8 +388,17 @@ pub fn use_wallpaper_on_lock_screen(store: State<'_, ProfileStore>, id: u32) -> 
 
 /// `None` if Wallpaper Engine is not running.
 #[tauri::command(async)]
-pub fn get_engine_wallpapers() -> Option<Vec<EngineWallpaper>> {
-    profiles::engine_wallpapers()
+pub fn get_engine_wallpapers(store: State<'_, ProfileStore>) -> Option<Vec<EngineWallpaper>> {
+    store.engine_wallpapers()
+}
+
+#[tauri::command(async)]
+pub fn hide_engine_wallpaper(
+    store: State<'_, ProfileStore>,
+    file: PathBuf,
+    hidden: bool,
+) -> Result<(), String> {
+    store.hide_engine_wallpaper(file, hidden)
 }
 
 #[tauri::command(async)]
@@ -383,6 +468,88 @@ fn show_changed_desktop(
     } else {
         Err(problems.join(" "))
     }
+}
+
+fn settings(
+    app: &AppHandle,
+    registry: &AdapterRegistry,
+    palette: Vec<String>,
+) -> Result<Settings, String> {
+    Ok(Settings {
+        palette,
+        autostart: background::autostart(app)?.enabled,
+        led_counts: registry.led_counts(),
+    })
+}
+
+/// Lets the user choose where to save. Returns the path, or `None` if they
+/// cancel.
+#[tauri::command(async)]
+pub fn export_backup(
+    app: AppHandle,
+    registry: State<'_, AdapterRegistry>,
+    store: State<'_, ProfileStore>,
+    palette: Vec<String>,
+    file_name: String,
+) -> Result<Option<PathBuf>, String> {
+    let Some(file) = app
+        .dialog()
+        .file()
+        .add_filter("Backup", &["zip"])
+        .set_file_name(file_name)
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    store.export(&path, settings(&app, &registry, palette)?)?;
+    Ok(Some(path))
+}
+
+/// Lets the user pick a backup and tells what is in it. Changes nothing.
+#[tauri::command(async)]
+pub fn choose_backup(app: AppHandle) -> Result<Option<Summary>, String> {
+    app.dialog()
+        .file()
+        .add_filter("Backup", &["zip"])
+        .blocking_pick_file()
+        .map(|file| backup::summary(file.into_path().map_err(|e| e.to_string())?))
+        .transpose()
+}
+
+#[derive(Serialize)]
+pub struct Imported {
+    palette: Vec<String>,
+    problems: Vec<String>,
+    /// A backup of what was replaced.
+    previous: PathBuf,
+}
+
+/// `palette` is the current one, for the backup of what gets replaced.
+#[tauri::command(async)]
+pub fn import_backup(
+    app: AppHandle,
+    registry: State<'_, AdapterRegistry>,
+    store: State<'_, ProfileStore>,
+    path: PathBuf,
+    palette: Vec<String>,
+) -> Result<Imported, String> {
+    let current = settings(&app, &registry, palette)?;
+    let had_autostart = current.autostart;
+    let restored = store.import(&path, current)?;
+    let mut problems = registry.restore_led_counts(&restored.led_counts);
+    if restored.autostart != had_autostart
+        && let Err(problem) = background::set_autostart(&app, restored.autostart)
+    {
+        problems.push(format!(
+            "Start with Windows could not be changed: {problem}"
+        ));
+    }
+    Ok(Imported {
+        palette: restored.palette,
+        problems,
+        previous: store.previous_backup(),
+    })
 }
 
 #[tauri::command(async)]

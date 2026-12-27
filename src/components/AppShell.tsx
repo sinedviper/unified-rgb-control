@@ -1,6 +1,7 @@
 import {
   AppWindow,
   CircuitBoard,
+  Images,
   LayoutDashboard,
   Monitor,
   Palette,
@@ -16,6 +17,7 @@ const NAV_ITEMS = [
   { to: '/devices', label: 'Devices', icon: CircuitBoard },
   { to: '/lcd', label: 'LCD Display', icon: Monitor },
   { to: '/windows', label: 'Windows', icon: AppWindow },
+  { to: '/wallpapers', label: 'Wallpapers', icon: Images },
   { to: '/profiles', label: 'Profiles', icon: SwatchBook },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];

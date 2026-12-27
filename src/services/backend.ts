@@ -19,6 +19,26 @@ export interface Integration {
 export type DeviceKind =
   'motherboard' | 'memory' | 'gpu' | 'cooler' | 'keyboard' | 'mouse' | 'other';
 
+/** An effect a device offers, and which settings change it. */
+export interface EffectInfo {
+  effect: string;
+  name: string;
+  hasColor: boolean;
+  hasSpeed: boolean;
+  hasBrightness: boolean;
+  /** Only runs while this app does, and in visible steps. */
+  drawnByApp: boolean;
+}
+
+export interface ActiveEffect {
+  effect: string;
+  name: string;
+  /** Null if the effect chooses its own colors. */
+  color: Rgb | null;
+  /** Percent. */
+  speed: number;
+}
+
 export interface Device {
   /** Unique within its integration. */
   id: string;
@@ -33,6 +53,10 @@ export interface Device {
   supportsZones: boolean;
   /** Percent. */
   brightness: number;
+  /** Set if the whole device shows one effect. */
+  effect: ActiveEffect | null;
+  /** Effects for the whole device. Zones can have others. */
+  effects: EffectInfo[];
   zones: DeviceZone[];
 }
 
@@ -45,6 +69,8 @@ export interface DeviceZone {
   color: Rgb | null;
   /** Percent. */
   brightness: number;
+  effect: ActiveEffect | null;
+  effects: EffectInfo[];
 }
 
 /** A device, or one of its zones. */
@@ -60,12 +86,22 @@ export interface DeviceSnapshot {
 }
 
 export type Lighting =
-  { type: 'off' } | { type: 'static'; color: Rgb; brightness: number };
+  | { type: 'off' }
+  | { type: 'static'; color: Rgb; brightness: number }
+  | {
+      type: 'effect';
+      effect: string;
+      color: Rgb;
+      brightness: number;
+      speed: number;
+    };
 
 export interface Profile {
   id: number;
   name: string;
   colors: Rgb[];
+  /** Names of the effects of the profile. */
+  effects: string[];
   /** Data URL of a thumbnail of the display, with the layers. */
   picture: string | null;
   hasPicture: boolean;
@@ -143,6 +179,62 @@ export interface EngineWallpaper {
   title: string;
   file: string;
   preview: string | null;
+  kind: 'video' | 'scene' | 'web';
+  /** Only for those of the Steam Workshop. */
+  workshopId: string | null;
+  /** Left out of the lists by the user. */
+  hidden: boolean;
+}
+
+/** A picture that this app keeps a copy of. */
+export interface SavedWallpaper {
+  file: string;
+  preview: string | null;
+  width: number;
+  height: number;
+  /** Names of the profiles that show it. */
+  usedBy: string[];
+}
+
+export type SearchSort = 'best' | 'popular' | 'newest';
+
+export interface SearchPage<T> {
+  items: T[];
+  more: boolean;
+}
+
+export interface WorkshopQuery {
+  text: string;
+  tags: string[];
+  sort: SearchSort;
+  page: number;
+}
+
+export interface WorkshopWallpaper {
+  id: string;
+  title: string;
+  preview: string | null;
+  tags: string[];
+  subscriptions: number;
+}
+
+export interface PictureQuery {
+  text: string;
+  category: string | null;
+  /** A tag that all results have. */
+  topic: string | null;
+  /** Such as "1920x1080". */
+  atLeast: string | null;
+  /** Such as "16x9". */
+  ratio: string | null;
+  sort: SearchSort;
+  page: number;
+}
+
+export interface FoundPicture {
+  id: string;
+  preview: string;
+  resolution: string;
 }
 
 /** Percent and degrees Celsius. Null if it cannot be read on this PC. */
@@ -289,11 +381,65 @@ export async function getEngineWallpapers(): Promise<EngineWallpaper[] | null> {
   return invoke<EngineWallpaper[] | null>('get_engine_wallpapers');
 }
 
+export async function hideEngineWallpaper(
+  file: string,
+  hidden: boolean,
+): Promise<void> {
+  return invoke('hide_engine_wallpaper', { file, hidden });
+}
+
 export async function setEngineWallpaper(
   id: number,
   file: string,
 ): Promise<void> {
   return invoke('set_engine_wallpaper', { id, file });
+}
+
+export async function getSavedWallpapers(): Promise<SavedWallpaper[]> {
+  return invoke<SavedWallpaper[]>('get_saved_wallpapers');
+}
+
+/** Opens a file dialog. Resolves to what went wrong. */
+export async function addWallpapers(): Promise<string[]> {
+  return invoke<string[]>('add_wallpapers');
+}
+
+export async function deleteWallpaper(file: string): Promise<void> {
+  return invoke('delete_wallpaper', { file });
+}
+
+export async function setSavedWallpaper(
+  id: number,
+  screen: WindowsScreen,
+  file: string,
+): Promise<void> {
+  return invoke('set_saved_wallpaper', { id, screen, file });
+}
+
+export async function searchWorkshop(
+  query: WorkshopQuery,
+): Promise<SearchPage<WorkshopWallpaper>> {
+  return invoke('search_workshop', { query });
+}
+
+/** Files of installed Workshop wallpapers by their number. */
+export async function getWorkshopFiles(): Promise<Record<string, string>> {
+  return invoke('get_workshop_files');
+}
+
+export async function openInSteam(id: string): Promise<void> {
+  return invoke('open_in_steam', { id });
+}
+
+export async function searchPictures(
+  query: PictureQuery,
+): Promise<SearchPage<FoundPicture>> {
+  return invoke('search_pictures', { query });
+}
+
+/** Downloads a picture and resolves to its file in the library. */
+export async function savePicture(id: string): Promise<string> {
+  return invoke<string>('save_picture', { id });
 }
 
 export async function setProfileWindowsColors(
@@ -361,4 +507,43 @@ export async function isWindowVisible(): Promise<boolean> {
 export async function getAppVersion(): Promise<string> {
   requireTauri();
   return getVersion();
+}
+
+/** What is in a backup file. */
+export interface BackupSummary {
+  path: string;
+  appVersion: string;
+  profiles: string[];
+  pictures: number;
+  colors: number;
+}
+
+export interface Imported {
+  palette: string[];
+  problems: string[];
+  /** Path of a backup of what was replaced. */
+  previous: string;
+}
+
+/** Opens a file dialog. Resolves to the path, or null if it is cancelled. */
+export async function exportBackup(palette: string[]): Promise<string | null> {
+  const now = new Date();
+  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join('-');
+  const fileName = `Unified RGB Control ${date}.zip`;
+  return invoke<string | null>('export_backup', { palette, fileName });
+}
+
+/** Opens a file dialog. Resolves to null if it is cancelled. */
+export async function chooseBackup(): Promise<BackupSummary | null> {
+  return invoke<BackupSummary | null>('choose_backup');
+}
+
+/** `palette` is the current one, which is kept in a backup. */
+export async function importBackup(
+  path: string,
+  palette: string[],
+): Promise<Imported> {
+  return invoke<Imported>('import_backup', { path, palette });
 }

@@ -121,6 +121,12 @@ export function ProfileCard({
           </form>
         )}
 
+        {profile.effects.length > 0 && (
+          <p className="-mt-2 text-sm text-muted-foreground">
+            {profile.effects.join(', ')}
+          </p>
+        )}
+
         {confirmDelete ? (
           <div className="mt-auto flex items-center gap-2">
             <span className="flex-1 text-sm">Delete this profile?</span>

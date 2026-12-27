@@ -1,5 +1,6 @@
 import { ImageOff } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { parseHex, toHex } from '@/features/lighting/color';
 import {
@@ -109,6 +110,9 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
             onClick={() => setChoosingEngine(true)}
           >
             Wallpaper Engine
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/wallpapers?profile=${id}`}>Find more</Link>
           </Button>
           {wallpaper && (
             <Button

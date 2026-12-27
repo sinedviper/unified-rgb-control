@@ -123,10 +123,22 @@ impl Picture {
 }
 
 /// The first frame, and the format of the file.
-pub fn open_with_format(path: &Path) -> ImageResult<(RgbImage, Option<ImageFormat>)> {
-    let reader = open_reader(path)?;
+pub fn read(data: &[u8]) -> ImageResult<(RgbImage, Option<ImageFormat>)> {
+    let reader = ImageReader::new(Cursor::new(data)).with_guessed_format()?;
     let format = reader.format();
     Ok((on_black(reader.decode()?), format))
+}
+
+/// A small JPEG of a picture for a wide screen.
+pub fn thumbnail(path: &Path) -> Option<Vec<u8>> {
+    let picture = open_first_frame(path)
+        .inspect_err(|error| log::warn!("{}: {error}", path.display()))
+        .ok()?;
+    let mut jpeg = Cursor::new(Vec::new());
+    fit(picture, None, 480, 270)
+        .write_to(&mut jpeg, ImageFormat::Jpeg)
+        .ok()?;
+    Some(jpeg.into_inner())
 }
 
 /// Only the first frame of an animation.

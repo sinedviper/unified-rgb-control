@@ -3,12 +3,13 @@
 //! Stored in the app data folder as `profiles.json` and `pictures/<id>.png`,
 //! or `.gif` and `.webp` for animations.
 
+pub mod backup;
+
 use std::{
-    collections::HashSet,
+    collections::{BTreeSet, HashSet},
     fs, io,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -17,11 +18,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     desktop::{self, Desktop, Mode, Wallpaper, engine, smooth},
-    devices::{AdapterRegistry, Device, Lighting, Rgb},
+    devices::{
+        AdapterRegistry, Device, Lighting, Rgb,
+        effects::{ActiveEffect, Effect},
+    },
     ocypus::{Content, DisplaySize},
     overlay::{self, Layer},
     picture::{self, Crop, Picture},
     system::Readings,
+    wallpapers::library::Library,
 };
 
 /// Larger pictures are scaled down when added.
@@ -29,7 +34,6 @@ const MAX_PICTURE_SIDE: u32 = 2560;
 const MAX_PREVIEW_SIDE: u32 = 1024;
 /// Larger animations are previewed as a still picture.
 const MAX_ANIMATED_PREVIEW_BYTES: usize = 8 * 1024 * 1024;
-const WALLPAPER_PREFIX: &str = "wallpaper-";
 const PICTURE_EXTENSIONS: [&str; 3] = ["png", "gif", "webp"];
 
 /// Devices and zones are stored by name because their IDs change whenever
@@ -64,6 +68,9 @@ struct Data {
     profiles: Vec<Profile>,
     active: Option<u32>,
     apply_on_start: bool,
+    /// Wallpaper Engine wallpapers the user does not want to see in lists.
+    #[serde(default)]
+    hidden_wallpapers: BTreeSet<PathBuf>,
 }
 
 impl Default for Data {
@@ -94,6 +101,7 @@ impl Default for Data {
             ],
             active: None,
             apply_on_start: false,
+            hidden_wallpapers: BTreeSet::new(),
         }
     }
 }
@@ -105,6 +113,8 @@ pub struct ProfileView {
     name: String,
     /// The distinct colors of the profile, without dimming.
     colors: Vec<Rgb>,
+    /// Names of the effects of the profile.
+    effects: Vec<&'static str>,
     /// Data URL of a thumbnail of the display, with the layers.
     picture: Option<String>,
     has_picture: bool,
@@ -173,6 +183,22 @@ pub struct EngineWallpaper {
     title: String,
     file: PathBuf,
     preview: Option<String>,
+    kind: String,
+    /// Only for those of the Steam Workshop.
+    workshop_id: Option<String>,
+    hidden: bool,
+}
+
+/// A picture in the library.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedWallpaper {
+    file: String,
+    preview: Option<String>,
+    width: u32,
+    height: u32,
+    /// Names of the profiles that show it.
+    used_by: Vec<String>,
 }
 
 pub struct ProfileStore {
@@ -222,11 +248,20 @@ impl ProfileStore {
         readings: &Readings,
     ) -> ProfileView {
         let mut colors = vec![];
+        let mut effects = vec![];
         for entry in &profile.entries {
-            if let Lighting::Static { color, .. } = entry.lighting
-                && !colors.contains(&color)
-            {
-                colors.push(color);
+            match entry.lighting {
+                Lighting::Static { color, .. } if !colors.contains(&color) => colors.push(color),
+                Lighting::Effect { effect, color, .. } => {
+                    if !effects.contains(&effect.name()) {
+                        effects.push(effect.name());
+                    }
+                    let own_colors = matches!(effect, Effect::ColorCycle | Effect::Rainbow);
+                    if !own_colors && !colors.contains(&color) {
+                        colors.push(color);
+                    }
+                }
+                _ => {}
             }
         }
         let path = profile
@@ -237,6 +272,7 @@ impl ProfileStore {
             id: profile.id,
             name: profile.name.clone(),
             colors,
+            effects,
             animated: path
                 .as_ref()
                 .is_some_and(|p| p.extension().is_some_and(|e| e != "png")),
@@ -292,7 +328,6 @@ impl ProfileStore {
             Ok(())
         })?;
         self.remove_pictures(id, None);
-        self.remove_unused_wallpapers();
         Ok(())
     }
 
@@ -384,14 +419,14 @@ impl ProfileStore {
     pub fn desktop_view(&self, id: u32) -> Result<DesktopView, String> {
         let desktop = self.desktop(id)?;
         let picture = |file: &String| WallpaperView {
-            preview: wallpaper_thumbnail(&self.pictures().join(file)),
+            preview: self.saved_preview(file),
             engine_title: None,
         };
         Ok(DesktopView {
             wallpaper: desktop.wallpaper.map(|wallpaper| match wallpaper {
                 Wallpaper::Picture { file } => picture(&file),
                 Wallpaper::Engine { file } => {
-                    let project = engine::read_project(&file);
+                    let project = engine::read_project(&engine::locate(&file));
                     WallpaperView {
                         preview: project
                             .as_ref()
@@ -416,16 +451,20 @@ impl ProfileStore {
         Ok(find(&mut self.lock(), id)?.desktop.clone())
     }
 
-    /// Copies the picture at `source` into the profile, or removes it.
+    /// `file` is the name of a picture in the library. `None` removes it from
+    /// the profile, but not from the library.
     pub fn set_wallpaper(
         &self,
         id: u32,
         screen: Screen,
-        source: Option<&Path>,
+        file: Option<String>,
     ) -> Result<(), String> {
-        let file = source
-            .map(|source| self.import_wallpaper(id, source))
-            .transpose()?;
+        if file
+            .as_ref()
+            .is_some_and(|file| !self.library().contains(file))
+        {
+            return Err("This picture is no longer saved".into());
+        }
         self.change_desktop(id, |desktop| match screen {
             Screen::Desktop => {
                 desktop.wallpaper = file.map(|file| Wallpaper::Picture { file });
@@ -438,7 +477,97 @@ impl ProfileStore {
         let Some(Wallpaper::Picture { file }) = self.desktop(id)?.wallpaper else {
             return Err("Choose a desktop picture first".into());
         };
-        self.set_wallpaper(id, Screen::Lock, Some(&self.pictures().join(file)))
+        self.set_wallpaper(id, Screen::Lock, Some(file))
+    }
+
+    pub fn library(&self) -> Library {
+        Library::new(self.pictures())
+    }
+
+    pub fn saved_wallpapers(&self) -> Vec<SavedWallpaper> {
+        let library = self.library();
+        library.clean_up(desktop::current_wallpaper().as_deref());
+        library
+            .files()
+            .into_iter()
+            .map(|file| {
+                let (width, height) =
+                    image::image_dimensions(library.path(&file)).unwrap_or_default();
+                SavedWallpaper {
+                    preview: self.saved_preview(&file),
+                    width,
+                    height,
+                    used_by: self.profiles_with(&file),
+                    file,
+                }
+            })
+            .collect()
+    }
+
+    /// Also takes the picture out of all profiles.
+    pub fn delete_wallpaper(&self, file: &str) -> Result<(), String> {
+        let library = self.library();
+        let shown = desktop::current_wallpaper();
+        library.clean_up(shown.as_deref());
+        library.remove(file, shown.as_deref())?;
+        self.update(|data| {
+            for Profile { desktop, .. } in &mut data.profiles {
+                if matches!(&desktop.wallpaper, Some(Wallpaper::Picture { file: f }) if f == file) {
+                    desktop.wallpaper = None;
+                }
+                desktop.lock_screen.take_if(|f| f == file);
+            }
+            Ok(())
+        })
+    }
+
+    /// `None` if Wallpaper Engine is not running.
+    pub fn engine_wallpapers(&self) -> Option<Vec<EngineWallpaper>> {
+        let installed = engine::installed()?;
+        let hidden = self.lock().hidden_wallpapers.clone();
+        Some(
+            installed
+                .into_iter()
+                .map(|wallpaper| EngineWallpaper {
+                    preview: wallpaper.preview.as_deref().and_then(wallpaper_thumbnail),
+                    workshop_id: wallpaper.workshop_id().map(Into::into),
+                    hidden: hidden.contains(&wallpaper.file),
+                    title: wallpaper.title,
+                    file: wallpaper.file,
+                    kind: wallpaper.kind,
+                })
+                .collect(),
+        )
+    }
+
+    /// Only changes the lists of this app, not Wallpaper Engine.
+    pub fn hide_engine_wallpaper(&self, file: PathBuf, hidden: bool) -> Result<(), String> {
+        self.update(|data| {
+            if hidden {
+                data.hidden_wallpapers.insert(file);
+            } else {
+                data.hidden_wallpapers.remove(&file);
+            }
+            Ok(())
+        })
+    }
+
+    fn profiles_with(&self, file: &str) -> Vec<String> {
+        let shows = |desktop: &Desktop| {
+            desktop.lock_screen.as_deref() == Some(file)
+                || matches!(&desktop.wallpaper, Some(Wallpaper::Picture { file: f }) if f == file)
+        };
+        self.lock()
+            .profiles
+            .iter()
+            .filter(|profile| shows(&profile.desktop))
+            .map(|profile| profile.name.clone())
+            .collect()
+    }
+
+    fn saved_preview(&self, file: &str) -> Option<String> {
+        let jpeg = self.library().thumbnail(file)?;
+        Some(data_url(ImageFormat::Jpeg, &jpeg))
     }
 
     /// `file` has to be one of the installed wallpapers.
@@ -447,6 +576,7 @@ impl ProfileStore {
         if !installed.iter().any(|wallpaper| wallpaper.file == file) {
             return Err("This wallpaper is not installed".into());
         }
+        self.hide_engine_wallpaper(file.clone(), false)?;
         self.change_desktop(id, |desktop| {
             desktop.wallpaper = Some(Wallpaper::Engine { file });
         })
@@ -472,71 +602,7 @@ impl ProfileStore {
     }
 
     fn change_desktop(&self, id: u32, change: impl FnOnce(&mut Desktop)) -> Result<(), String> {
-        self.update_profile(id, |profile| change(&mut profile.desktop))?;
-        self.remove_unused_wallpapers();
-        Ok(())
-    }
-
-    /// Windows reads JPEG and PNG best, so everything else is converted. Every
-    /// file gets a new name, because Windows can keep showing an old picture if
-    /// only the content of a file changes.
-    fn import_wallpaper(&self, id: u32, source: &Path) -> Result<String, String> {
-        let failed = |e: &dyn std::fmt::Display| format!("Could not save the picture: {e}");
-        let (image, format) = picture::open_with_format(source)
-            .map_err(|e| format!("Could not read the picture: {e}"))?;
-        fs::create_dir_all(self.pictures()).map_err(|e| failed(&e))?;
-        let extension = if format == Some(ImageFormat::Jpeg) {
-            "jpg"
-        } else {
-            "png"
-        };
-        let time = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |time| time.as_nanos());
-        let name = format!("{WALLPAPER_PREFIX}{id}-{time}.{extension}");
-        let target = self.pictures().join(&name);
-        if matches!(format, Some(ImageFormat::Jpeg | ImageFormat::Png)) {
-            fs::copy(source, target).map_err(|e| failed(&e))?;
-        } else {
-            image
-                .save_with_format(target, ImageFormat::Png)
-                .map_err(|e| failed(&e))?;
-        }
-        Ok(name)
-    }
-
-    /// Keeps the file Windows is showing, even if no profile needs it any more.
-    fn remove_unused_wallpapers(&self) {
-        let mut used: HashSet<PathBuf> = HashSet::new();
-        for profile in &self.lock().profiles {
-            if let Some(Wallpaper::Picture { file }) = &profile.desktop.wallpaper {
-                used.insert(self.pictures().join(file));
-            }
-            used.extend(
-                profile
-                    .desktop
-                    .lock_screen
-                    .iter()
-                    .map(|f| self.pictures().join(f)),
-            );
-        }
-        let current = desktop::current_wallpaper();
-        for entry in fs::read_dir(self.pictures())
-            .into_iter()
-            .flatten()
-            .flatten()
-        {
-            let is_wallpaper = entry
-                .file_name()
-                .to_string_lossy()
-                .starts_with(WALLPAPER_PREFIX);
-            let is_current = current
-                .as_ref()
-                .is_some_and(|path| path.file_name() == Some(&entry.file_name()));
-            if is_wallpaper && !is_current && !used.contains(&entry.path()) {
-                let _ = fs::remove_file(entry.path());
-            }
-        }
+        self.update_profile(id, |profile| change(&mut profile.desktop))
     }
 
     fn pictures(&self) -> PathBuf {
@@ -744,11 +810,19 @@ fn capture(devices: &[Device]) -> Result<Vec<Entry>, String> {
         let same_name =
             |others: &[&Device]| others.iter().filter(|d| d.name == device.name).count();
         let position = (same_name(&devices) > 1).then(|| same_name(&devices[..index]));
-        let mut add = |zone: Option<&str>, color: Option<Rgb>, brightness| {
-            let lighting = match color {
-                Some(color) => Lighting::Static { color, brightness },
-                None if device.active_mode.as_deref() == Some("Off") => Lighting::Off,
-                None => return, // An effect, which profiles cannot store yet.
+        let mut add = |zone: Option<&str>, color: Option<Rgb>, brightness, effect| {
+            let is_off = device.active_mode.as_deref() == Some("Off");
+            let effect: Option<ActiveEffect> = effect;
+            let lighting = match (effect, color) {
+                _ if is_off && color.is_none() => Lighting::Off,
+                (Some(active), _) => Lighting::Effect {
+                    effect: active.effect,
+                    color: active.color.unwrap_or(Rgb([255, 255, 255])),
+                    brightness,
+                    speed: active.speed,
+                },
+                (None, Some(color)) => Lighting::Static { color, brightness },
+                (None, None) => return, // An effect this app does not know.
             };
             entries.push(Entry {
                 device: Some(device.name.clone()),
@@ -759,10 +833,10 @@ fn capture(devices: &[Device]) -> Result<Vec<Entry>, String> {
         };
         if device.supports_zones {
             for zone in device.zones.iter().filter(|z| z.led_count != Some(0)) {
-                add(Some(&zone.name), zone.color, zone.brightness);
+                add(Some(&zone.name), zone.color, zone.brightness, zone.effect);
             }
         } else {
-            add(None, device.color, device.brightness);
+            add(None, device.color, device.brightness, device.effect);
         }
     }
     if entries.is_empty() {
@@ -807,26 +881,8 @@ fn thumbnail(
     jpeg_url(&image).ok()
 }
 
-/// `None` if Wallpaper Engine is not running.
-pub fn engine_wallpapers() -> Option<Vec<EngineWallpaper>> {
-    let installed = engine::installed()?;
-    Some(
-        installed
-            .into_iter()
-            .map(|wallpaper| EngineWallpaper {
-                preview: wallpaper.preview.as_deref().and_then(wallpaper_thumbnail),
-                title: wallpaper.title,
-                file: wallpaper.file,
-            })
-            .collect(),
-    )
-}
-
 fn wallpaper_thumbnail(path: &Path) -> Option<String> {
-    let picture = picture::open_first_frame(path)
-        .inspect_err(|error| log::warn!("{}: {error}", path.display()))
-        .ok()?;
-    jpeg_url(&picture::fit(picture, None, 480, 270)).ok()
+    Some(data_url(ImageFormat::Jpeg, &picture::thumbnail(path)?))
 }
 
 fn jpeg_url(image: &RgbImage) -> Result<String, String> {
@@ -855,7 +911,7 @@ mod tests {
         adapters::DeviceAdapter,
     };
 
-    const DISPLAY: DisplaySize = DisplaySize {
+    pub const DISPLAY: DisplaySize = DisplaySize {
         width: 640,
         height: 480,
         confirmed: true,
@@ -873,6 +929,8 @@ mod tests {
             supports_color: true,
             supports_zones: zones.len() > 1,
             brightness: 60,
+            effect: None,
+            effects: vec![],
             zones: zones
                 .iter()
                 .enumerate()
@@ -882,6 +940,8 @@ mod tests {
                     led_count: Some(index as u32),
                     color: Some(Rgb([index as u8, 0, 0])),
                     brightness: 50,
+                    effect: None,
+                    effects: vec![],
                 })
                 .collect(),
         }
@@ -1085,15 +1145,16 @@ mod tests {
     }
 
     #[test]
-    fn wallpapers_are_saved_and_cleaned_up() {
+    fn wallpapers_stay_saved_until_they_are_deleted() {
         let folder = tempfile::tempdir().unwrap();
         let store = ProfileStore::load(folder.path().into());
         let source = folder.path().join("source.bmp");
         image::RgbImage::new(40, 30).save(&source).unwrap();
-        let files = || fs::read_dir(store.pictures()).unwrap().count();
+        let file = store.library().add(&fs::read(&source).unwrap()).unwrap();
+        fs::remove_file(source).unwrap();
 
         store
-            .set_wallpaper(1, Screen::Desktop, Some(&source))
+            .set_wallpaper(1, Screen::Desktop, Some(file.clone()))
             .unwrap();
         store.use_wallpaper_on_lock_screen(1).unwrap();
         store
@@ -1106,12 +1167,8 @@ mod tests {
                 },
             )
             .unwrap();
-        assert_eq!(files(), 2);
-        // Changing one replaces its file and keeps the rest.
-        store
-            .set_wallpaper(1, Screen::Desktop, Some(&source))
-            .unwrap();
-        assert_eq!(files(), 2);
+        let missing = Some("wallpaper-1.png".into());
+        assert!(store.set_wallpaper(1, Screen::Desktop, missing).is_err());
 
         let loaded = ProfileStore::load(folder.path().into());
         assert_eq!(loaded.desktop(1).unwrap(), store.desktop(1).unwrap());
@@ -1122,9 +1179,26 @@ mod tests {
 
         store.set_wallpaper(1, Screen::Desktop, None).unwrap();
         assert!(store.use_wallpaper_on_lock_screen(1).is_err());
-        assert_eq!(files(), 1);
-        store.delete(1).unwrap();
-        assert_eq!(files(), 0);
+        let saved = store.saved_wallpapers();
+        assert_eq!((saved.len(), saved[0].width, saved[0].height), (1, 40, 30));
+        assert!(saved[0].preview.is_some() && saved[0].used_by.len() == 1);
+        store.delete_wallpaper(&file).unwrap();
+        assert!(store.saved_wallpapers().is_empty());
+        assert_eq!(store.desktop(1).unwrap().lock_screen, None);
+    }
+
+    #[test]
+    fn hidden_wallpapers_are_remembered() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = ProfileStore::load(folder.path().into());
+        let hidden = || {
+            let store = ProfileStore::load(folder.path().into());
+            store.lock().hidden_wallpapers.len()
+        };
+        store.hide_engine_wallpaper("a".into(), true).unwrap();
+        assert_eq!(hidden(), 1);
+        store.hide_engine_wallpaper("a".into(), false).unwrap();
+        assert_eq!(hidden(), 0);
     }
 
     #[test]

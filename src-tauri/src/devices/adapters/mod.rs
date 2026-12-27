@@ -1,4 +1,4 @@
-use super::{AdapterSnapshot, Lighting};
+use super::{AdapterSnapshot, LedCount, Lighting};
 
 /// A source of controllable devices, such as an OpenRGB server.
 ///
@@ -10,4 +10,14 @@ pub trait DeviceAdapter: Send + Sync {
     /// Changes the whole device, or only the zone with the given index.
     fn apply(&self, device_id: &str, zone: Option<usize>, lighting: Lighting)
     -> Result<(), String>;
+    /// The LED counts that the user has set for headers.
+    fn led_counts(&self) -> Vec<LedCount> {
+        vec![]
+    }
+    /// Sets the counts of headers that have none.
+    fn restore_led_counts(&self, _counts: &[LedCount]) -> Result<(), String> {
+        Ok(())
+    }
+    /// Leaves the devices in a lasting state. Called once before the app ends.
+    fn stop(&self) {}
 }

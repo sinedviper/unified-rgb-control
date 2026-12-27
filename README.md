@@ -5,7 +5,7 @@ LCD from one place. Built with Tauri 2, React, TypeScript and Rust.
 
 **Status: early prototype.** The app lists the devices OpenRGB finds, sets their
 color and brightness, and switches between profiles. A profile can include a picture
-for the Ocypus display. Lighting effects are not implemented yet. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) for the
+for the Ocypus display, and lighting effects for all devices or each one. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) for the
 research, risks and milestones, and [PROJECT_SPEC.md](PROJECT_SPEC.md) for the goals.
 
 ## Requirements
@@ -57,6 +57,7 @@ cargo test
 | `src-tauri/src/rgb/openrgb`, `src-tauri/src/ocypus` | OpenRGB client and Ocypus display driver |
 | `src-tauri/src/profiles` | Profile storage |
 | `src-tauri/src/desktop` | Wallpaper, lock screen and colors of Windows |
+| `src-tauri/src/wallpapers` | Saved wallpapers, Steam Workshop and Wallhaven search |
 | `src-tauri/src/overlay.rs`, `src-tauri/src/system.rs` | Text on the display, system readings |
 
 ## Known limitations
@@ -79,8 +80,15 @@ cargo test
   Engine wallpaper, the lock screen picture, the accent color, dark or light mode, and
   transparency. Windows offers no official way to set the last three, so they are
   written where its Settings app keeps them.
+- The Wallpapers page keeps a copy of every picture you choose, so the originals can
+  be deleted. It also searches the Steam Workshop and wallhaven.cc; these sites are
+  only contacted when you open their tab, and only results without adult content are
+  requested. Workshop wallpapers need Wallpaper Engine and a subscription in Steam.
 - For the taskbar replacement [Smooth](https://github.com/fursonek/smooth), a profile
   can set theme, accent color and transparency. Smooth reads its settings only when it
   starts, so it is restarted when they differ.
 
-Profiles are stored in `%APPDATA%\io.github.unified-rgb-control`.
+Profiles are stored in `%APPDATA%\io.github.unified-rgb-control`. Settings has Export and
+Import for everything the app stores, for example to move to a new Windows. OpenRGB, MSI
+Center, Wallpaper Engine and Smooth and their own settings are not included, except for
+the LED counts of headers.

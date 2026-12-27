@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
+import { BackupSettings } from '@/features/settings/BackupSettings';
 import {
   getAppVersion,
   getAutostart,
@@ -14,10 +15,14 @@ export function SettingsPage() {
 
   useEffect(() => {
     getAppVersion().then(setVersion, () => setVersion('Unavailable'));
+    loadAutostart();
+  }, []);
+
+  function loadAutostart() {
     getAutostart().then(setAutostartState, (reason) =>
       setError(String(reason)),
     );
-  }, []);
+  }
 
   async function changeAutostart(enabled: boolean) {
     setError(null);
@@ -65,6 +70,7 @@ export function SettingsPage() {
           <dd className="text-muted-foreground">{version}</dd>
         </dl>
       </div>
+      <BackupSettings onImported={loadAutostart} />
     </>
   );
 }

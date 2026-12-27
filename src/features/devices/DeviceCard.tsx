@@ -38,7 +38,7 @@ export function DeviceCard({ device }: { device: Device }) {
       <dl className="mt-4 space-y-1 border-t pt-4 text-sm">
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">Mode</dt>
-          <dd>{device.activeMode ?? 'Unknown'}</dd>
+          <dd>{device.effect?.name ?? device.activeMode ?? 'Unknown'}</dd>
         </div>
         {zones.map((zone) => (
           <div key={zone.name} className="flex justify-between gap-4">

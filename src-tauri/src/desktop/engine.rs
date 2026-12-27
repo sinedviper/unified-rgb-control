@@ -2,6 +2,7 @@
 //! https://help.wallpaperengine.io/en/functionality/cli.html
 
 use std::{
+    collections::HashMap,
     ffi::OsStr,
     fs,
     os::windows::process::CommandExt,
@@ -30,6 +31,34 @@ pub struct Installed {
     /// Its `project.json`.
     pub file: PathBuf,
     pub preview: Option<PathBuf>,
+    /// "video", "scene" or "web".
+    pub kind: String,
+}
+
+impl Installed {
+    /// Its number, if it comes from the Steam Workshop.
+    pub fn workshop_id(&self) -> Option<&str> {
+        workshop_id(&self.file)
+    }
+}
+
+fn workshop_id(file: &Path) -> Option<&str> {
+    let folder = file.parent()?;
+    folder
+        .parent()?
+        .ends_with(WORKSHOP)
+        .then(|| folder.file_name()?.to_str())?
+}
+
+/// Finds a Workshop wallpaper again if Steam has moved to another folder.
+pub fn locate(file: &Path) -> PathBuf {
+    if !file.exists()
+        && let Some(id) = workshop_id(file)
+        && let Some(moved) = workshop_files().remove(id)
+    {
+        return moved;
+    }
+    file.into()
 }
 
 #[derive(Deserialize)]
@@ -77,6 +106,15 @@ pub fn installed() -> Option<Vec<Installed>> {
     )
 }
 
+/// The files of installed Workshop wallpapers by their number.
+pub fn workshop_files() -> HashMap<String, PathBuf> {
+    installed()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|wallpaper| Some((wallpaper.workshop_id()?.to_owned(), wallpaper.file)))
+        .collect()
+}
+
 fn read_folder(folder: &Path) -> Vec<Installed> {
     let Ok(entries) = fs::read_dir(folder) else {
         return vec![];
@@ -105,10 +143,12 @@ pub fn read_project(file: &Path) -> Option<Installed> {
             .filter(|name| Path::new(name).file_name() == Some(OsStr::new(name)))
             .and_then(|name| Some(file.parent()?.join(name))),
         file: file.into(),
+        kind,
     })
 }
 
 pub fn open(file: &Path) -> Result<(), String> {
+    let file = locate(file);
     if !file.exists() {
         return Err("This Wallpaper Engine wallpaper is no longer installed".into());
     }
@@ -118,7 +158,7 @@ pub fn open(file: &Path) -> Result<(), String> {
     for monitor in 0..monitors {
         run(Command::new(&program)
             .args(["-control", "openWallpaper", "-file"])
-            .arg(file)
+            .arg(&file)
             .args(["-monitor", &monitor.to_string()]))?;
     }
     Ok(())

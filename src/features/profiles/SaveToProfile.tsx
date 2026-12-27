@@ -30,7 +30,7 @@ export function SaveToProfile() {
             <p>
               Active profile: <strong>{profile.name}</strong>
               <span className="mt-0.5 block text-muted-foreground">
-                Save your changes to keep these colors in it.
+                Save your changes to keep these colors and effects in it.
               </span>
             </p>
             <Button

@@ -2,10 +2,12 @@
 //! The serialized types are mirrored in `src/services/backend.ts`.
 
 pub mod adapters;
+pub mod effects;
 
 use serde::{Deserialize, Serialize};
 
 use adapters::DeviceAdapter;
+use effects::{ActiveEffect, Effect, EffectInfo};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -53,6 +55,18 @@ pub struct DeviceZone {
     pub color: Option<Rgb>,
     /// Percent.
     pub brightness: u8,
+    pub effect: Option<ActiveEffect>,
+    pub effects: Vec<EffectInfo>,
+}
+
+/// How many LEDs are connected to a header, which only the user knows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LedCount {
+    /// Name of the device.
+    pub device: String,
+    /// Name of the zone.
+    pub zone: String,
+    pub count: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -72,6 +86,10 @@ pub struct Device {
     pub supports_zones: bool,
     /// Percent.
     pub brightness: u8,
+    /// Set if the whole device shows one effect.
+    pub effect: Option<ActiveEffect>,
+    /// Effects for the whole device. Zones can have others.
+    pub effects: Vec<EffectInfo>,
     pub zones: Vec<DeviceZone>,
 }
 
@@ -83,6 +101,15 @@ pub enum Lighting {
         color: Rgb,
         /// Percent.
         brightness: u8,
+    },
+    /// Devices ignore the settings an effect does not have.
+    Effect {
+        effect: Effect,
+        color: Rgb,
+        /// Percent.
+        brightness: u8,
+        /// Percent.
+        speed: u8,
     },
 }
 
@@ -134,6 +161,25 @@ impl AdapterRegistry {
             .ok_or_else(|| format!("Unknown integration {integration_id}"))?
             .apply(device_id, zone, lighting)
     }
+
+    pub fn led_counts(&self) -> Vec<LedCount> {
+        self.adapters.iter().flat_map(|a| a.led_counts()).collect()
+    }
+
+    /// Returns what did not work.
+    pub fn restore_led_counts(&self, counts: &[LedCount]) -> Vec<String> {
+        self.adapters
+            .iter()
+            .filter_map(|adapter| adapter.restore_led_counts(counts).err())
+            .collect()
+    }
+
+    /// Called once before the app ends.
+    pub fn stop(&self) {
+        for adapter in &self.adapters {
+            adapter.stop();
+        }
+    }
 }
 
 #[cfg(test)]
@@ -166,6 +212,8 @@ mod tests {
                     supports_color: true,
                     supports_zones: false,
                     brightness: 100,
+                    effect: None,
+                    effects: vec![],
                     zones: vec![],
                 }],
             }
@@ -200,6 +248,24 @@ mod tests {
             Lighting::Static {
                 color: Rgb([1, 2, 3]),
                 brightness: 40
+            }
+        );
+    }
+
+    #[test]
+    fn effects_match_the_frontend_contract() {
+        let lighting: Lighting = serde_json::from_value(serde_json::json!({
+            "type": "effect", "effect": "colorCycle",
+            "color": [1, 2, 3], "brightness": 40, "speed": 60
+        }))
+        .unwrap();
+        assert_eq!(
+            lighting,
+            Lighting::Effect {
+                effect: Effect::ColorCycle,
+                color: Rgb([1, 2, 3]),
+                brightness: 40,
+                speed: 60
             }
         );
     }

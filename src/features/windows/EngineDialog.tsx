@@ -18,7 +18,8 @@ export function EngineDialog({
     if (!dialog.current?.open) dialog.current?.showModal();
     let ignore = false;
     getEngineWallpapers().then(
-      (found) => !ignore && setState(found ?? 'notRunning'),
+      (found) =>
+        !ignore && setState(found?.filter((w) => !w.hidden) ?? 'notRunning'),
       (reason: unknown) => !ignore && setState({ error: String(reason) }),
     );
     return () => {

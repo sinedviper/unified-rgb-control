@@ -2,7 +2,7 @@ import { KIND_ICONS } from '@/features/devices/DeviceCard';
 import { DeviceList } from '@/features/devices/DeviceList';
 import { toHex } from '@/features/lighting/color';
 import { Swatch } from '@/features/lighting/Swatch';
-import type { Device, Rgb } from '@/services/backend';
+import type { ActiveEffect, Device, Rgb } from '@/services/backend';
 import { deviceKey, useDeviceStore } from '@/stores/deviceStore';
 
 export function DeviceColors() {
@@ -46,10 +46,15 @@ function DeviceRow({ device }: { device: Device }) {
             label={zone.name}
             color={zone.color}
             brightness={zone.brightness}
+            effect={zone.effect}
           />
         ))
       ) : (
-        <Color color={device.color} brightness={device.brightness} />
+        <Color
+          color={device.color}
+          brightness={device.brightness}
+          effect={device.effect}
+        />
       )}
     </li>
   );
@@ -59,15 +64,22 @@ function Color({
   label,
   color,
   brightness,
+  effect,
 }: {
   label?: string;
   color: Rgb | null;
   brightness: number;
+  effect: ActiveEffect | null;
 }) {
   return (
     <span className="flex items-center gap-2">
       {label && <span className="text-muted-foreground">{label}</span>}
-      {color ? (
+      {effect ? (
+        <>
+          {effect.color && <Swatch color={effect.color} />}
+          <span>{effect.name}</span>
+        </>
+      ) : color ? (
         <>
           <Swatch color={color} />
           <span className="tabular-nums">

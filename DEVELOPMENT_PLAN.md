@@ -166,7 +166,7 @@ commands/ → devices/AdapterRegistry → DeviceAdapter
   Engine, and the settings file of Smooth 0.6.0.
   Tried on this PC except for the lock screen, which awaits the user.
 - `overlay` draws layers on display frames, `system` reads load and temperature.
-- To come: `rgb/effects` (software renderer).
+- `rgb/openrgb/animation` draws effects for the MSI board, see M3.
 - Folders are created when they get code, not in advance.
 
 ## 5. Milestones
@@ -196,18 +196,54 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
 - Open: LED count per header, opt-out per device.
 - RAM is controlled through the MSI Center service (section 1). Profiles include it.
 
-### M3: Effects
+### M3: Effects (done, looks to be confirmed by the user)
 
-- Hardware modes as reported by each device; software renderer for `Direct`.
-- Verify: colour maths unit tests; one hour of streaming with CPU use recorded.
+- Each device offers the effects it has. "All devices" offers all of them and names
+  the devices that lack the chosen one.
+- GPU and mouse: OpenRGB modes. The mouse stores every change, so it must never get
+  streamed frames. Keyboard: NuPhy's own effects, speed 0-4. "Rainbow" is NuPhy's wave
+  band; the side lights cycle colors instead. Memory: MSI Center styles, no speed.
+- MSI board: only `Direct`, so this app streams frames, which are not stored. OpenRGB
+  needs about 365 ms per frame (four reports of about 90 ms), measured on this PC.
+  Hence 2.5 frames per second and slow effects. MSI Center has effects for the board,
+  but how it selects them is undocumented, so they are not used.
+- Verified on this PC: every device accepted every effect it offers and got its color
+  back. How the effects look has not been confirmed.
+- After several effects in a row, the MSI Center service needed 6.3 s instead of 0.1 s
+  for each memory change, also for fixed colors. Cause unknown; the app waits up to 12 s.
 
-### M4: Profiles (done, except effects)
+### M4: Profiles (done)
 
 - Done: four starting themes, save current lighting, rename, delete, picture for the
   display, optional apply on start. A damaged file is set aside, not lost.
 - Verified on the hardware: saving the lighting, applying a theme and going back
   restored every device and zone exactly.
-- Open: profiles store fixed colours only until M3.
+- Profiles store effects too.
+
+### M4b: Wallpapers (done)
+
+- Library: `pictures/wallpaper-<hash>` in the app data folder. Files stay until the
+  user deletes them, which also takes them out of all profiles. The file that Windows
+  shows is deleted once it shows another one. Wallpaper Engine wallpapers can be taken
+  off the list; their files are left to Steam.
+- Static pictures: the documented Wallhaven API, `purity=100` only. It has three
+  categories, so the topics are searches for its tags.
+- Steam Workshop: `IPublishedFileService/QueryFiles` answers 403 without a key. So the
+  result numbers are read from the public search page and the details come from
+  `GetPublishedFileDetails`, which needs no key. If Valve changes the page, the search
+  reports an error; the way out is a Steam Web API key of the user.
+- Subscribing is left to Steam (`steam://url/CommunityFilePage/<id>`), because there is
+  no public API for it. Not yet tried: subscribing from the app until it is installed.
+
+### M4c: Backup (done)
+
+- One ZIP file: `backup.json` (palette, autostart, LED counts), `profiles.json` and the
+  pictures. Import checks everything first, then saves the current state as
+  `before-import.zip` in the app data folder, so it can be undone.
+- LED counts are only set for headers that have none. OpenRGB saves them itself
+  (`ProcessRequest_RGBController_ResizeZone` in its source).
+- Verified with a copy of the user's data in a separate test app. The file dialogs and
+  restoring LED counts on the real board have not been tried.
 
 ### M5: Ocypus LCD (picture implemented)
 

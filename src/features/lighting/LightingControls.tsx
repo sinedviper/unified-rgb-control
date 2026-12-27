@@ -1,10 +1,19 @@
 import { cn } from 'cn';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import type { Device, LightingTarget, Rgb } from '@/services/backend';
+import { useDelayed } from '@/features/windows/useDelayed';
+import type {
+  ActiveEffect,
+  Device,
+  EffectInfo,
+  LightingTarget,
+  Rgb,
+} from '@/services/backend';
 import { deviceKey, useDeviceStore } from '@/stores/deviceStore';
 import { parseHex, toHex } from './color';
+import { EffectPicker } from './EffectPicker';
 import { Palette } from './Palette';
+import { SliderRow } from './SliderRow';
 import { Swatch } from './Swatch';
 
 const focusRing =
@@ -14,7 +23,8 @@ interface Option {
   key: string;
   label: string;
   isZone: boolean;
-  targets: LightingTarget[];
+  targets: (LightingTarget & { name: string; effects: EffectInfo[] })[];
+  effect: ActiveEffect | null;
   color: Rgb | null;
   brightness: number;
 }
@@ -31,7 +41,10 @@ function buildOptions(devices: Device[]): Option[] {
         key,
         label: device.name,
         isZone: false,
-        targets: [{ ...target, zone: null }],
+        targets: [
+          { ...target, zone: null, name: device.name, effects: device.effects },
+        ],
+        effect: device.effect,
         color: device.color,
         brightness: device.brightness,
       },
@@ -39,7 +52,15 @@ function buildOptions(devices: Device[]): Option[] {
         key: `${key}/${zone.index}`,
         label: zone.name,
         isZone: true,
-        targets: [{ ...target, zone: zone.index }],
+        targets: [
+          {
+            ...target,
+            zone: zone.index,
+            name: zone.name,
+            effects: zone.effects,
+          },
+        ],
+        effect: zone.effect,
         color: zone.color,
         brightness: zone.brightness,
       })),
@@ -51,6 +72,9 @@ function buildOptions(devices: Device[]): Option[] {
     label: 'All devices',
     isZone: false,
     targets: whole.flatMap((option) => option.targets),
+    effect: whole.every((o) => o.effect?.effect === whole[0].effect?.effect)
+      ? whole[0]?.effect
+      : null,
     color: whole.find((option) => option.color)?.color ?? null,
     brightness: whole[0]?.brightness ?? 100,
   };
@@ -64,30 +88,85 @@ export function LightingControls({ devices }: { devices: Device[] }) {
   // Falls back to every device if the selected one has disappeared.
   const selected = options.find((o) => o.key === selectedKey) ?? options[0];
 
-  const [color, setColor] = useState<Rgb>(selected.color ?? [255, 255, 255]);
+  const [color, setColor] = useState<Rgb>(
+    selected.color ?? selected.effect?.color ?? [255, 255, 255],
+  );
   const [hexText, setHexText] = useState(() => toHex(color));
   const [brightness, setBrightness] = useState(selected.brightness);
+  const [speed, setSpeed] = useState(selected.effect?.speed ?? 50);
+  /** Null for a fixed color. */
+  const [effect, setEffect] = useState(selected.effect?.effect ?? null);
 
-  function applyStatic(nextColor: Rgb, nextBrightness: number) {
-    void apply(selected.targets, {
-      type: 'static',
-      color: nextColor,
-      brightness: nextBrightness,
+  const infos = selected.targets.flatMap((target) => target.effects);
+  // The same effect can have fewer settings on some devices.
+  const chosen = infos.filter((info) => info.effect === effect);
+  const isStatic = chosen.length === 0;
+  const hasColor = isStatic || chosen.some((info) => info.hasColor);
+  const hasBrightness = isStatic || chosen.some((info) => info.hasBrightness);
+  const hasSpeed = chosen.some((info) => info.hasSpeed);
+  const without = isStatic
+    ? []
+    : selected.targets
+        .filter((t) => t.effects.every((info) => info.effect !== effect))
+        .map((t) => t.name);
+
+  const [applyLater, applyNow] = useDelayed(show);
+
+  function show(
+    nextEffect: string | null,
+    nextColor: Rgb,
+    nextBrightness: number,
+    nextSpeed: number,
+  ) {
+    const look = { color: nextColor, brightness: nextBrightness };
+    if (nextEffect === null) {
+      void apply(selected.targets, { type: 'static', ...look });
+      return;
+    }
+    const able = selected.targets.filter((target) =>
+      target.effects.some((info) => info.effect === nextEffect),
+    );
+    void apply(able, {
+      type: 'effect',
+      effect: nextEffect,
+      ...look,
+      speed: nextSpeed,
     });
   }
 
+  function changeEffect(next: string | null) {
+    applyNow();
+    setEffect(next);
+    show(next, color, brightness, speed);
+  }
+
+  function change(next: { color?: Rgb; brightness?: number; speed?: number }) {
+    const nextColor = next.color ?? color;
+    const nextBrightness = next.brightness ?? brightness;
+    const nextSpeed = next.speed ?? speed;
+    setColor(nextColor);
+    setBrightness(nextBrightness);
+    setSpeed(nextSpeed);
+    // Every change restarts an effect, and some devices store it.
+    const run = isStatic ? show : applyLater;
+    run(isStatic ? null : effect, nextColor, nextBrightness, nextSpeed);
+  }
+
   function changeColor(next: Rgb) {
-    setColor(next);
     setHexText(toHex(next));
-    applyStatic(next, brightness);
+    change({ color: next });
   }
 
   function select(option: Option) {
+    applyNow();
     setSelectedKey(option.key);
     setBrightness(option.brightness);
-    if (option.color) {
-      setColor(option.color);
-      setHexText(toHex(option.color));
+    setEffect(option.effect?.effect ?? null);
+    if (option.effect) setSpeed(option.effect.speed);
+    const next = option.color ?? option.effect?.color;
+    if (next) {
+      setColor(next);
+      setHexText(toHex(next));
     }
   }
 
@@ -111,13 +190,31 @@ export function LightingControls({ devices }: { devices: Device[] }) {
               onChange={() => select(option)}
             />
             <span className="flex-1">{option.label}</span>
-            {option.isZone && option.color && <Swatch color={option.color} />}
+            {option.effect ? (
+              <span className="text-xs text-muted-foreground">
+                {option.effect.name}
+              </span>
+            ) : (
+              option.isZone && option.color && <Swatch color={option.color} />
+            )}
           </label>
         ))}
       </fieldset>
 
       <div className="flex flex-col gap-7 rounded-xl border bg-card p-6">
-        <div>
+        <EffectPicker
+          infos={infos}
+          value={isStatic ? null : effect}
+          without={without}
+          drawn={selected.targets
+            .filter((t) =>
+              t.effects.some((i) => i.effect === effect && i.drawnByApp),
+            )
+            .map((t) => t.name)}
+          onChange={changeEffect}
+        />
+
+        <div hidden={!hasColor}>
           <h2 className="text-sm font-medium">Color</h2>
           <div className="mt-3 flex items-center gap-3">
             <input
@@ -141,10 +238,7 @@ export function LightingControls({ devices }: { devices: Device[] }) {
               onChange={(e) => {
                 setHexText(e.target.value);
                 const next = parseHex(e.target.value);
-                if (next) {
-                  setColor(next);
-                  applyStatic(next, brightness);
-                }
+                if (next) change({ color: next });
               }}
               onBlur={() => setHexText(toHex(color))}
               className="h-10 w-28 rounded-md border bg-background px-3 text-sm tabular-nums outline-none focus-visible:border-ring aria-invalid:border-destructive"
@@ -153,34 +247,28 @@ export function LightingControls({ devices }: { devices: Device[] }) {
           <Palette current={color} onPick={changeColor} />
         </div>
 
-        <div>
-          <div className="flex justify-between text-sm">
-            <label htmlFor="brightness" className="font-medium">
-              Brightness
-            </label>
-            <span className="text-muted-foreground tabular-nums">
-              {brightness}%
-            </span>
-          </div>
-          <input
-            id="brightness"
-            type="range"
-            min={0}
-            max={100}
+        {hasBrightness && (
+          <SliderRow
+            label="Brightness"
             value={brightness}
-            onChange={(e) => {
-              const next = Number(e.target.value);
-              setBrightness(next);
-              applyStatic(color, next);
-            }}
-            className="mt-3 w-full cursor-pointer accent-primary"
+            onChange={(next) => change({ brightness: next })}
           />
-        </div>
+        )}
+        {hasSpeed && (
+          <SliderRow
+            label="Speed"
+            value={speed}
+            onChange={(next) => change({ speed: next })}
+          />
+        )}
 
         <div>
           <Button
             variant="outline"
-            onClick={() => void apply(selected.targets, { type: 'off' })}
+            onClick={() => {
+              applyNow();
+              void apply(selected.targets, { type: 'off' });
+            }}
           >
             Turn off
           </Button>

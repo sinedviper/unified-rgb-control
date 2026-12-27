@@ -24,6 +24,7 @@ pub mod packet {
     pub const UPDATE_MODE: u32 = 1101;
 }
 
+pub const MODE_FLAG_HAS_SPEED: u32 = 1 << 0;
 pub const MODE_FLAG_HAS_BRIGHTNESS: u32 = 1 << 4;
 pub const MODE_FLAG_HAS_PER_LED_COLOR: u32 = 1 << 5;
 pub const MODE_FLAG_HAS_MODE_SPECIFIC_COLOR: u32 = 1 << 6;
@@ -32,6 +33,7 @@ pub const MODE_FLAG_AUTOMATIC_SAVE: u32 = 1 << 9;
 /// The zone has one color no matter how many LEDs are configured.
 const ZONE_FLAG_SIZE_EFFECTS_ONLY: u32 = 1 << 0;
 
+pub const MODE_COLORS_NONE: u32 = 0;
 pub const MODE_COLORS_PER_LED: u32 = 1;
 pub const MODE_COLORS_MODE_SPECIFIC: u32 = 2;
 

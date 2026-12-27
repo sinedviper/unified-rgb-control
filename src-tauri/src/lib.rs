@@ -8,8 +8,9 @@ pub mod picture;
 pub mod profiles;
 pub mod rgb;
 pub mod system;
+pub mod wallpapers;
 
-use tauri::Manager;
+use tauri::{Manager, RunEvent};
 
 use devices::AdapterRegistry;
 use ocypus::{Lcd, OcypusLcdAdapter};
@@ -38,8 +39,9 @@ pub fn run() {
             let lcd = Lcd::start();
             app.manage(AdapterRegistry::new(vec![
                 Box::new(OpenRgbAdapter::default()),
-                Box::new(MsiMemoryAdapter::default()),
                 Box::new(NuphyAdapter::default()),
+                // Can take seconds, so the others go first.
+                Box::new(MsiMemoryAdapter::default()),
                 Box::new(OcypusLcdAdapter::new(lcd.clone())),
             ]));
             app.manage(lcd);
@@ -71,15 +73,33 @@ pub fn run() {
             commands::use_wallpaper_on_lock_screen,
             commands::get_engine_wallpapers,
             commands::set_engine_wallpaper,
+            commands::hide_engine_wallpaper,
+            commands::get_saved_wallpapers,
+            commands::add_wallpapers,
+            commands::delete_wallpaper,
+            commands::set_saved_wallpaper,
+            commands::search_workshop,
+            commands::get_workshop_files,
+            commands::open_in_steam,
+            commands::search_pictures,
+            commands::save_picture,
             commands::set_profile_windows_colors,
             commands::get_smooth_look,
             commands::set_profile_smooth,
             commands::apply_profile_smooth,
+            commands::export_backup,
+            commands::choose_backup,
+            commands::import_backup,
             commands::get_readings,
             commands::get_system_info,
             commands::get_autostart,
             commands::set_autostart,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                app.state::<AdapterRegistry>().stop();
+            }
+        });
 }

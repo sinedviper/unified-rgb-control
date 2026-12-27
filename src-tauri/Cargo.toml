@@ -31,6 +31,7 @@ tauri-plugin-dialog = "2"
 tauri-plugin-log = "2"
 tauri-plugin-single-instance = "2"
 toml_edit = "0.25"
+ureq = { version = "3", default-features = false, features = ["native-tls", "gzip", "json"] }
 windows = { version = "0.62", features = [
     "Storage_Streams",
     "System_UserProfile",
@@ -40,6 +41,7 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 winreg = "0.56"
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 tempfile = "3"

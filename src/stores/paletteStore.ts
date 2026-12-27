@@ -14,12 +14,21 @@ export const DEFAULT_COLORS = [
   '#00ff3c',
 ];
 
+function validColors(colors: unknown): string[] | null {
+  if (!Array.isArray(colors)) return null;
+  return colors.filter(
+    (c): c is string => typeof c === 'string' && parseHex(c) !== null,
+  );
+}
+
 interface PaletteStore {
   /** Lowercase "#rrggbb", each at most once. */
   colors: string[];
   add: (color: string) => void;
   remove: (color: string) => void;
   reset: () => void;
+  /** Leaves out what is not a color. */
+  replace: (colors: unknown) => void;
 }
 
 /** The user's palette, kept in the web view's local storage. */
@@ -36,17 +45,15 @@ export const usePaletteStore = create<PaletteStore>()(
       remove: (color) =>
         set(({ colors }) => ({ colors: colors.filter((c) => c !== color) })),
       reset: () => set({ colors: DEFAULT_COLORS }),
+      replace: (colors) =>
+        set((current) => ({ colors: validColors(colors) ?? current.colors })),
     }),
     {
       name: 'palette',
       partialize: ({ colors }) => ({ colors }),
       merge: (saved, current) => {
         const colors = (saved as { colors?: unknown } | undefined)?.colors;
-        if (!Array.isArray(colors)) return current;
-        const valid = colors.filter(
-          (c): c is string => typeof c === 'string' && parseHex(c) !== null,
-        );
-        return { ...current, colors: valid };
+        return { ...current, colors: validColors(colors) ?? current.colors };
       },
     },
   ),
