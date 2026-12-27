@@ -547,3 +547,54 @@ export async function importBackup(
 ): Promise<Imported> {
   return invoke<Imported>('import_backup', { path, palette });
 }
+
+export type MediaKey =
+  'playPause' | 'next' | 'previous' | 'volumeUp' | 'volumeDown' | 'mute';
+
+/** Keys held together. `key` is a `KeyboardEvent.code`. */
+export interface Shortcut {
+  ctrl: boolean;
+  shift: boolean;
+  alt: boolean;
+  win: boolean;
+  key: string | null;
+}
+
+export type MouseAction =
+  | {
+      type: 'factory' | 'nothing' | 'cycleDpi' | 'nextDpi' | 'previousDpi';
+    }
+  /** 1 left, 2 right, 3 middle, 4 back, 5 forward. */
+  | { type: 'click'; button: number }
+  | { type: 'keys'; shortcut: Shortcut }
+  | { type: 'media'; key: MediaKey };
+
+export interface MouseSettings {
+  levels: number[];
+  level: number;
+  /** For the buttons after left, right and middle. */
+  buttons: MouseAction[];
+}
+
+export interface MouseView {
+  connected: boolean;
+  dpi: number;
+  minDpi: number;
+  maxDpi: number;
+  storedLevels: number[];
+  level: number;
+  /** Indexes in `MouseSettings.buttons`. */
+  pressed: number[];
+  problem: string | null;
+  /** Null if the app leaves the mouse alone. */
+  settings: MouseSettings | null;
+}
+
+export async function getMouse(): Promise<MouseView> {
+  requireTauri();
+  return invoke<MouseView>('get_mouse');
+}
+
+export async function setMouse(settings: MouseSettings | null): Promise<void> {
+  return invoke('set_mouse', { settings });
+}

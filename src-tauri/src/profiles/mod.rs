@@ -22,6 +22,7 @@ use crate::{
         AdapterRegistry, Device, Lighting, Rgb,
         effects::{ActiveEffect, Effect},
     },
+    mouse,
     ocypus::{Content, DisplaySize},
     overlay::{self, Layer},
     picture::{self, Crop, Picture},
@@ -71,6 +72,9 @@ struct Data {
     /// Wallpaper Engine wallpapers the user does not want to see in lists.
     #[serde(default)]
     hidden_wallpapers: BTreeSet<PathBuf>,
+    /// `None` leaves the mouse alone.
+    #[serde(default)]
+    mouse: Option<mouse::Settings>,
 }
 
 impl Default for Data {
@@ -102,6 +106,7 @@ impl Default for Data {
             active: None,
             apply_on_start: false,
             hidden_wallpapers: BTreeSet::new(),
+            mouse: None,
         }
     }
 }
@@ -334,6 +339,21 @@ impl ProfileStore {
     pub fn set_apply_on_start(&self, enabled: bool) -> Result<(), String> {
         self.update(|data| {
             data.apply_on_start = enabled;
+            Ok(())
+        })
+    }
+
+    pub fn mouse(&self) -> Option<mouse::Settings> {
+        let settings = self.lock().mouse.clone();
+        settings.filter(|settings| settings.check().is_ok())
+    }
+
+    pub fn set_mouse(&self, settings: Option<mouse::Settings>) -> Result<(), String> {
+        if let Some(settings) = &settings {
+            settings.check()?;
+        }
+        self.update(|data| {
+            data.mouse = settings;
             Ok(())
         })
     }

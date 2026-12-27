@@ -199,6 +199,9 @@ fn read_json<T: DeserializeOwned>(archive: &mut Archive, name: &str) -> Result<T
 
 /// The same rules as for changes in the app.
 fn check(data: &Data) -> Result<(), String> {
+    if let Some(mouse) = &data.mouse {
+        mouse.check()?;
+    }
     let mut ids = HashSet::new();
     for profile in &data.profiles {
         valid_name(&profile.name)?;

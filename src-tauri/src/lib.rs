@@ -2,6 +2,7 @@ pub mod background;
 pub mod commands;
 pub mod desktop;
 pub mod devices;
+pub mod mouse;
 pub mod ocypus;
 pub mod overlay;
 pub mod picture;
@@ -13,6 +14,7 @@ pub mod wallpapers;
 use tauri::{Manager, RunEvent};
 
 use devices::AdapterRegistry;
+use mouse::Mouse;
 use ocypus::{Lcd, OcypusLcdAdapter};
 use profiles::ProfileStore;
 use rgb::{msi_memory::MsiMemoryAdapter, nuphy::NuphyAdapter, openrgb::OpenRgbAdapter};
@@ -45,7 +47,9 @@ pub fn run() {
                 Box::new(OcypusLcdAdapter::new(lcd.clone())),
             ]));
             app.manage(lcd);
-            app.manage(ProfileStore::load(app.path().app_data_dir()?));
+            let store = ProfileStore::load(app.path().app_data_dir()?);
+            app.manage(Mouse::start(store.mouse()));
+            app.manage(store);
             commands::apply_start_profile(app.handle().clone());
             background::set_up(app)?;
             Ok(())
@@ -87,6 +91,8 @@ pub fn run() {
             commands::get_smooth_look,
             commands::set_profile_smooth,
             commands::apply_profile_smooth,
+            commands::get_mouse,
+            commands::set_mouse,
             commands::export_backup,
             commands::choose_backup,
             commands::import_backup,
@@ -100,6 +106,7 @@ pub fn run() {
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 app.state::<AdapterRegistry>().stop();
+                app.state::<Mouse>().stop();
             }
         });
 }

@@ -12,7 +12,7 @@ with read-only Windows queries and from the running OpenRGB 1.1 server.
 | Gigabyte RTX 5070 Ti EAGLE ICE | PCI `10DE:2C05`, subsystem `1458:4182` | OpenRGB, RGB Fusion 2 Blackwell, I2C `0x75` | Exact ID match, **confirmed working** |
 | G.Skill Trident Z5 RGB | `F5-6000J3636F16G`, 2 modules | MSI Center service | Working, confirmed by the user |
 | Ocypus L24 Pro fans and pump | No identity of their own | Motherboard JARGB 1 and JARGB 3 (reported by the user) | **Confirmed working**, lit completely |
-| Logitech PRO 2 LIGHTSPEED mouse | USB `046D:C543` | OpenRGB | Detected; not in the original spec |
+| Logitech PRO 2 LIGHTSPEED mouse | USB `046D:C543` | OpenRGB | Lighting works; not in the original spec. DPI and buttons: own HID++ client (`src-tauri/src/mouse`), see M4d |
 | Ocypus L24 Pro LCD | USB serial `33C3:7789`, currently COM3 | Own adapter (`src-tauri/src/ocypus`) | Protocol known and implemented; pictures and animations confirmed on the display by the user |
 
 ### Motherboard and ARGB
@@ -165,6 +165,7 @@ commands/ → devices/AdapterRegistry → DeviceAdapter
   registry for accent color, mode and transparency, the command line of Wallpaper
   Engine, and the settings file of Smooth 0.6.0.
   Tried on this PC except for the lock screen, which awaits the user.
+- `mouse` talks HID++ to the Logitech receiver on its own thread, next to OpenRGB.
 - `overlay` draws layers on display frames, `system` reads load and temperature.
 - `rgb/openrgb/animation` draws effects for the MSI board, see M3.
 - Folders are created when they get code, not in advance.
@@ -244,6 +245,23 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
   (`ProcessRequest_RGBController_ResizeZone` in its source).
 - Verified with a copy of the user's data in a separate test app. The file dialogs and
   restoring LED counts on the real board have not been tried.
+
+### M4d: Mouse (done)
+
+- OpenRGB switches the mouse to host mode for the lighting. In this mode it ignores the
+  DPI and buttons of its onboard profile, so they are sent by this app: DPI with feature
+  `0x2202` (as in Solaar), buttons with `0x8110` (as in `cvuchener/hidpp`).
+- The mouse can map a button to another mouse button or hide it. For keyboard, media and
+  DPI actions the button is hidden and its events are read by the app.
+- Both are forgotten when the mouse is switched off, so they are sent again when it
+  reports back, and checked every minute.
+- The onboard memory is only read, never written. Its profile format 7 is not covered by
+  libratbag or Solaar.
+- Left, right and middle button cannot be changed.
+- Verified on this PC: the mouse accepts DPI and button map and reads them back. A
+  sleeping mouse gets the answer "resource error" from the receiver.
+- The user confirmed that DPI and buttons work. Still open: which physical button has
+  which number, so the page only shows numbers.
 
 ### M5: Ocypus LCD (picture implemented)
 

@@ -17,6 +17,7 @@ use crate::{
     background::{self, Autostart},
     desktop::{Desktop, Wallpaper, engine, smooth},
     devices::{AdapterRegistry, DeviceSnapshot, Lighting},
+    mouse::{self, Mouse},
     ocypus::Lcd,
     overlay::Layer,
     picture::Crop,
@@ -470,6 +471,23 @@ fn show_changed_desktop(
     }
 }
 
+#[tauri::command(async)]
+pub fn get_mouse(mouse: State<'_, Mouse>) -> mouse::View {
+    mouse.view()
+}
+
+/// `None` stops changing the mouse.
+#[tauri::command(async)]
+pub fn set_mouse(
+    store: State<'_, ProfileStore>,
+    mouse: State<'_, Mouse>,
+    settings: Option<mouse::Settings>,
+) -> Result<(), String> {
+    store.set_mouse(settings.clone())?;
+    mouse.set(settings);
+    Ok(())
+}
+
 fn settings(
     app: &AppHandle,
     registry: &AdapterRegistry,
@@ -531,12 +549,14 @@ pub fn import_backup(
     app: AppHandle,
     registry: State<'_, AdapterRegistry>,
     store: State<'_, ProfileStore>,
+    mouse: State<'_, Mouse>,
     path: PathBuf,
     palette: Vec<String>,
 ) -> Result<Imported, String> {
     let current = settings(&app, &registry, palette)?;
     let had_autostart = current.autostart;
     let restored = store.import(&path, current)?;
+    mouse.set(store.mouse());
     let mut problems = registry.restore_led_counts(&restored.led_counts);
     if restored.autostart != had_autostart
         && let Err(problem) = background::set_autostart(&app, restored.autostart)
