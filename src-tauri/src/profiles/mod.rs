@@ -759,6 +759,25 @@ pub fn apply_entries(registry: &AdapterRegistry, entries: &[Entry]) -> Vec<Strin
     problems
 }
 
+/// Only changes devices of one integration. Missing devices are no problem.
+pub fn apply_to_integration(
+    registry: &AdapterRegistry,
+    entries: &[Entry],
+    integration: &str,
+) -> Vec<String> {
+    let devices = registry.snapshot().devices;
+    let (targets, _) = resolve(entries, &devices);
+    targets
+        .into_iter()
+        .filter(|(device, ..)| device.integration_id == integration)
+        .filter_map(|(device, zone, lighting)| {
+            registry
+                .apply(integration, &device.id, zone, lighting)
+                .err()
+        })
+        .collect()
+}
+
 /// Integration, device and zone.
 pub type Changed = HashSet<(String, String, Option<usize>)>;
 

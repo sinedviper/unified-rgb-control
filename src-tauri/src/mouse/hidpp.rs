@@ -2,11 +2,11 @@
 //! functions. Only features the mouse reports are used. Sources:
 //! - Logitech's public documents, https://github.com/Logitech/cpg-docs
 //! - 0x2202 (DPI): Solaar, https://github.com/pwr-Solaar/Solaar
-//! - 0x8071 (lighting, only its events): `LogitechHIDPP20Controller.cpp` of OpenRGB
+//! - 0x8071 (lighting): `LogitechHIDPP20Controller.cpp` of OpenRGB
 //! - 0x8110 (buttons): `IMouseButtonSpy.h` in https://github.com/cvuchener/hidpp
 //!
-//! Everything sent here is forgotten when the mouse is switched off. Its
-//! permanent memory is never written.
+//! DPI and buttons are forgotten when the mouse is switched off, and its
+//! profiles are never written. It stores the last lighting effect.
 
 use std::{
     collections::VecDeque,
@@ -14,6 +14,8 @@ use std::{
 };
 
 use hidapi::{HidApi, HidDevice};
+
+use super::lights::{Command, Offered};
 
 const LOGITECH: u16 = 0x046d;
 /// The channel for long messages.
@@ -26,10 +28,20 @@ const ERROR: u8 = 0xff;
 const SOFTWARE: u8 = 0x0d;
 const ANSWER_TIMEOUT: Duration = Duration::from_millis(1000);
 /// The layout of the buttons is only known for this mouse.
-const MODEL: &str = "PRO 2 LIGHTSPEED";
+pub const MODEL: &str = "PRO 2 LIGHTSPEED";
 
 pub const BUTTONS: usize = 8;
 const HOST_MODE: u8 = 2;
+/// The lighting follows the PC.
+const PC_CONTROL: u8 = 3;
+/// Which parts of the lighting the PC controls, as OpenRGB does it. At first the
+/// mouse keeps showing its own effect, so that nothing flashes. The last two
+/// make it report when it is not used any more, and when it is used again.
+const CONTROL_STARTING: u8 = 6;
+const CONTROL_ACTIVE: u8 = 5;
+const CONTROL_IDLE: u8 = 3;
+/// All its lights are one zone.
+const ZONE: u8 = 0;
 /// Values above this are steps between the values around them.
 const STEP: u16 = 0xe000;
 
@@ -62,7 +74,11 @@ pub struct Mouse {
     buttons: u8,
     onboard: u8,
     status: Option<u8>,
-    lighting: Option<u8>,
+    lighting: u8,
+    /// Its effects.
+    pub offered: Offered,
+    /// How long after `Event::Idle` its lights should go off.
+    pub lights_off_after: Duration,
     /// Smallest value, largest value and step of each range.
     pub ranges: Vec<(u16, u16, u16)>,
     events: VecDeque<Event>,
@@ -86,7 +102,9 @@ impl Mouse {
             buttons: 0,
             onboard: 0,
             status: None,
-            lighting: None,
+            lighting: 0,
+            offered: vec![],
+            lights_off_after: Duration::ZERO,
             ranges: vec![],
             events: VecDeque::new(),
         };
@@ -97,7 +115,9 @@ impl Mouse {
         mouse.buttons = mouse.feature(0x8110)?;
         mouse.onboard = mouse.feature(0x8100)?;
         mouse.status = mouse.feature(0x1d4b);
-        mouse.lighting = mouse.feature(0x8071);
+        mouse.lighting = mouse.feature(0x8071)?;
+        mouse.offered = mouse.read_effects().ok()?;
+        mouse.lights_off_after = mouse.read_lights_off_after().ok()?;
         if usize::from(mouse.ask(mouse.buttons, 0, &[]).ok()?[0]) != BUTTONS {
             return None;
         }
@@ -132,6 +152,61 @@ impl Mouse {
             }
         }
         Ok(ranges(&words))
+    }
+
+    fn read_effects(&mut self) -> Result<Offered, String> {
+        let count = self.ask(self.lighting, 0, &[ZONE, 0xff])?[4];
+        (0..count)
+            .map(|index| {
+                let answer = self.ask(self.lighting, 0, &[ZONE, index, 0, 0])?;
+                Ok(u16::from_be_bytes([answer[2], answer[3]]))
+            })
+            .collect()
+    }
+
+    fn read_lights_off_after(&mut self) -> Result<Duration, String> {
+        let answer = self.ask(self.lighting, 7, &[0])?;
+        let seconds = |index| u16::from_be_bytes([answer[index], answer[index + 1]]);
+        let (idle, off) = (seconds(3), seconds(5));
+        Ok(Duration::from_secs(off.saturating_sub(idle).into()))
+    }
+
+    pub fn controls_lights(&mut self) -> Result<bool, String> {
+        Ok(self.ask(self.lighting, 5, &[0])?[1] == PC_CONTROL)
+    }
+
+    fn control_lights(&mut self, control: u8, parts: u8) -> Result<(), String> {
+        self.ask(self.lighting, 5, &[1, control, parts])?;
+        Ok(())
+    }
+
+    /// Takes control of the lights if needed, and shows an effect.
+    pub fn show(&mut self, command: &Command) -> Result<(), String> {
+        if !self.controls_lights()? {
+            self.control_lights(PC_CONTROL, CONTROL_STARTING)?;
+        }
+        self.light_power(true)?;
+        self.enter_host_mode()?;
+        let mut data = [0; 13];
+        data[0] = ZONE;
+        data[1..].copy_from_slice(command);
+        self.ask(self.lighting, 1, &data)?;
+        self.control_lights(PC_CONTROL, CONTROL_ACTIVE)
+    }
+
+    pub fn wait_for_activity(&mut self) -> Result<(), String> {
+        self.control_lights(PC_CONTROL, CONTROL_IDLE)
+    }
+
+    /// The mouse fades its lights out.
+    pub fn light_power(&mut self, on: bool) -> Result<(), String> {
+        self.ask(self.lighting, 8, &[1, if on { 1 } else { 3 }, 0])?;
+        Ok(())
+    }
+
+    pub fn release_lights(&mut self) -> Result<(), String> {
+        self.light_power(true)?;
+        self.control_lights(0, 0)
     }
 
     /// The levels in the memory of the mouse.
@@ -235,14 +310,9 @@ impl Mouse {
     }
 }
 
-fn to_event(
-    message: &[u8; 20],
-    buttons: u8,
-    status: Option<u8>,
-    lighting: Option<u8>,
-) -> Option<Event> {
+fn to_event(message: &[u8; 20], buttons: u8, status: Option<u8>, lighting: u8) -> Option<Event> {
     // The second event of the lighting tells about activity.
-    if Some(message[2]) == lighting && message[3] == 0x10 {
+    if message[2] == lighting && message[3] == 0x10 {
         return Some(if message[4] == 0 {
             Event::Idle
         } else {
@@ -301,7 +371,7 @@ mod tests {
     #[test]
     fn tells_events_from_answers() {
         let message = |start: [u8; 6]| std::array::from_fn(|i| *start.get(i).unwrap_or(&0));
-        let read = |start| to_event(&message(start), 16, Some(4), Some(9));
+        let read = |start| to_event(&message(start), 16, Some(4), 9);
         assert_eq!(
             read([LONG, DEVICE, 16, 0, 0, 0x18]),
             Some(Event::Buttons(0x18))

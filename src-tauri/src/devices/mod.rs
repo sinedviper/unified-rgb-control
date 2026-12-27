@@ -174,12 +174,6 @@ impl AdapterRegistry {
             .collect()
     }
 
-    pub fn restore_after_sleep(&self) {
-        for adapter in &self.adapters {
-            adapter.restore_after_sleep();
-        }
-    }
-
     /// Called once before the app ends.
     pub fn stop(&self) {
         for adapter in &self.adapters {

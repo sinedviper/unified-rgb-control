@@ -76,6 +76,21 @@ pub fn apply_start_profile(app: AppHandle) {
     });
 }
 
+/// The start profile only waits a while for devices, but a mouse can sleep longer.
+pub fn color_late_mouse(app: &AppHandle) {
+    let (Some(store), Some(registry)) = (
+        app.try_state::<ProfileStore>(),
+        app.try_state::<AdapterRegistry>(),
+    ) else {
+        return; // The app is still starting, so the start profile will do it.
+    };
+    if let Some((_, entries)) = store.start_profile() {
+        for problem in profiles::apply_to_integration(&registry, &entries, mouse::INTEGRATION) {
+            log::warn!("mouse: {problem}");
+        }
+    }
+}
+
 #[tauri::command(async)]
 pub fn get_autostart(app: AppHandle) -> Result<Autostart, String> {
     background::autostart(&app)

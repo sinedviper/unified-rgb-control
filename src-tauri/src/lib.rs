@@ -39,20 +39,20 @@ pub fn run() {
         .on_window_event(background::on_window_event)
         .setup(|app| {
             let lcd = Lcd::start();
+            let store = ProfileStore::load(app.path().app_data_dir()?);
+            let handle = app.handle().clone();
+            let mouse = Mouse::start(store.mouse(), move || commands::color_late_mouse(&handle));
+            app.manage(store);
             app.manage(AdapterRegistry::new(vec![
                 Box::new(OpenRgbAdapter::default()),
+                Box::new(mouse.adapter()),
                 Box::new(NuphyAdapter::default()),
                 // Can take seconds, so the others go first.
                 Box::new(MsiMemoryAdapter::default()),
                 Box::new(OcypusLcdAdapter::new(lcd.clone())),
             ]));
             app.manage(lcd);
-            let store = ProfileStore::load(app.path().app_data_dir()?);
-            let handle = app.handle().clone();
-            app.manage(Mouse::start(store.mouse(), move || {
-                handle.state::<AdapterRegistry>().restore_after_sleep();
-            }));
-            app.manage(store);
+            app.manage(mouse);
             commands::apply_start_profile(app.handle().clone());
             background::set_up(app)?;
             Ok(())

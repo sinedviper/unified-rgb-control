@@ -12,7 +12,7 @@ with read-only Windows queries and from the running OpenRGB 1.1 server.
 | Gigabyte RTX 5070 Ti EAGLE ICE | PCI `10DE:2C05`, subsystem `1458:4182` | OpenRGB, RGB Fusion 2 Blackwell, I2C `0x75` | Exact ID match, **confirmed working** |
 | G.Skill Trident Z5 RGB | `F5-6000J3636F16G`, 2 modules | MSI Center service | Working, confirmed by the user |
 | Ocypus L24 Pro fans and pump | No identity of their own | Motherboard JARGB 1 and JARGB 3 (reported by the user) | **Confirmed working**, lit completely |
-| Logitech PRO 2 LIGHTSPEED mouse | USB `046D:C543` | OpenRGB | Lighting works; not in the original spec. DPI and buttons: own HID++ client (`src-tauri/src/mouse`), see M4d |
+| Logitech PRO 2 LIGHTSPEED mouse | USB `046D:C543` | Own HID++ client (`src-tauri/src/mouse`) | Lighting, DPI and buttons, see M4d and M4e; not in the original spec |
 | Ocypus L24 Pro LCD | USB serial `33C3:7789`, currently COM3 | Own adapter (`src-tauri/src/ocypus`) | Protocol known and implemented; pictures and animations confirmed on the display by the user |
 
 ### Motherboard and ARGB
@@ -262,10 +262,22 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
   sleeping mouse gets the answer "resource error" from the receiver.
 - The user confirmed that DPI and buttons work. Still open: which physical button has
   which number, so the page only shows numbers.
-- OpenRGB drops colors while the mouse sleeps, and when it is used again it only repaints
-  Direct mode, not the Static mode used here. So this app listens for the mouse being
-  found, waking up (`0x1D4B`) or being used again (event 1 of `0x8071`), and has
-  OpenRGB send the current mode again after 1 and 4 seconds.
+
+### M4e: Replacing OpenRGB (mouse done)
+
+One device at a time. OpenRGB stays installed until all work without it. Protocol facts
+come from its source code; no code was copied, because it is GPL.
+
+- Mouse: feature `0x8071`. Read from the real mouse: one zone with off, static,
+  breathing and color cycle. The app takes control, sends the effect, and like OpenRGB
+  switches the lights off after the time set in the mouse (5 minutes) without use.
+- A sleeping mouse stays in the device list. It gets its color when it wakes up
+  (`0x1D4B`) or is used again (event 1 of `0x8071`). After waking up the color is sent
+  twice, because OpenRGB also sends the last one it knows.
+- The mouse stores each effect it is sent, as with OpenRGB and G HUB, so nothing is
+  streamed to it.
+- Not supported: the mouse on its USB cable, which has another address.
+- To do: MSI board, then the graphics card (needs separate approval of the user).
 
 ### M5: Ocypus LCD (picture implemented)
 

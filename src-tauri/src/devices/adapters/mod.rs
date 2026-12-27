@@ -18,8 +18,6 @@ pub trait DeviceAdapter: Send + Sync {
     fn restore_led_counts(&self, _counts: &[LedCount]) -> Result<(), String> {
         Ok(())
     }
-    /// Sends the current colors again to devices that lose them in their sleep.
-    fn restore_after_sleep(&self) {}
     /// Leaves the devices in a lasting state. Called once before the app ends.
     fn stop(&self) {}
 }

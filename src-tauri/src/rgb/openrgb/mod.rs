@@ -13,11 +13,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::devices::{
-    AdapterSnapshot, Device, DeviceKind, DeviceZone, Integration, IntegrationState, LedCount,
-    Lighting, Rgb,
-    adapters::DeviceAdapter,
-    effects::{ActiveEffect, Effect, EffectInfo},
+use crate::{
+    devices::{
+        AdapterSnapshot, Device, DeviceKind, DeviceZone, Integration, IntegrationState, LedCount,
+        Lighting, Rgb,
+        adapters::DeviceAdapter,
+        effects::{ActiveEffect, Effect, EffectInfo},
+    },
+    mouse,
 };
 use animation::{Animated, Settings};
 use client::{Client, Error};
@@ -42,6 +45,9 @@ const PREPARE_AFTER: Duration = Duration::from_secs(5);
 /// reason to skip sending a mode. Its Direct mode is not an alternative: a
 /// PRO 2 LIGHTSPEED accepts those colors without showing them.
 const LOGITECH_DRIVER: &str = "Logitech HID++ 2.0 Device";
+
+/// This app controls these devices itself.
+const OWN_DEVICES: [&str; 1] = [mouse::MODEL];
 
 /// Wait this long after OpenRGB failed before sending frames again.
 const RETRY_AFTER: Duration = Duration::from_secs(3);
@@ -240,13 +246,19 @@ impl DeviceAdapter for OpenRgbAdapter {
             client
                 .controller_ids()?
                 .into_iter()
-                .map(|id| {
-                    let controller = client.controller(id)?;
+                .filter_map(|id| {
+                    let controller = match client.controller(id) {
+                        Ok(controller) => controller,
+                        Err(error) => return Some(Err(error)),
+                    };
+                    if OWN_DEVICES.contains(&&*controller.name) {
+                        return None;
+                    }
                     let mut device = to_device(id, &controller, &self.dimmed());
                     if let Some(animated) = animated.devices.get(&id) {
                         show_animation(&mut device, animated);
                     }
-                    Ok(device)
+                    Some(Ok(device))
                 })
                 .collect::<Result<Vec<_>, Error>>()
         });
@@ -397,30 +409,6 @@ impl DeviceAdapter for OpenRgbAdapter {
                     "The LED counts could not be restored: {error}. Start OpenRGB and import again."
                 )
             })
-    }
-
-    /// OpenRGB remembers the mode it could not send to a sleeping Logitech
-    /// device, but when the device is used again it only repaints Direct mode.
-    fn restore_after_sleep(&self) {
-        let sent = self.link.with_client(|client| {
-            for id in client.controller_ids()? {
-                let controller = client.controller(id)?;
-                let index = controller.active_mode;
-                let Some(mode) = controller.modes.get(index) else {
-                    continue;
-                };
-                if controller.description == LOGITECH_DRIVER
-                    && mode.color_mode != MODE_COLORS_PER_LED
-                    && !mode.has(MODE_FLAG_AUTOMATIC_SAVE)
-                {
-                    client.update_mode(id, index, mode)?;
-                }
-            }
-            Ok(())
-        });
-        if let Err(error) = sent {
-            log::warn!("could not restore the colors: {error}");
-        }
     }
 
     /// Effects drawn by this app end with it, so leave their color behind.
@@ -1134,29 +1122,6 @@ mod tests {
             let (address, server) = fake_server_with(6, mouse);
             let adapter = OpenRgbAdapter::new(address);
             adapter.apply("7", None, RED).unwrap();
-            drop(adapter);
-            assert_eq!(server.join().unwrap(), expected);
-        }
-    }
-
-    #[test]
-    fn restores_only_modes_of_logitech_devices_after_sleep() {
-        let red = mode(
-            "Static",
-            MODE_FLAG_HAS_MODE_SPECIFIC_COLOR,
-            MODE_COLORS_MODE_SPECIFIC,
-            vec![128],
-        );
-        for (driver, first, expected) in [
-            (LOGITECH_DRIVER, red.clone(), vec![packet::UPDATE_MODE]),
-            (LOGITECH_DRIVER, direct(), vec![]),
-            ("Driver", red, vec![]),
-        ] {
-            let mut mouse = controller(vec![first], 1);
-            mouse.description = driver.into();
-            let (address, server) = fake_server_with(6, mouse);
-            let adapter = OpenRgbAdapter::new(address);
-            adapter.restore_after_sleep();
             drop(adapter);
             assert_eq!(server.join().unwrap(), expected);
         }

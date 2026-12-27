@@ -1,24 +1,27 @@
-//! DPI and extra buttons of the mouse.
+//! Lighting, DPI and extra buttons of the mouse.
 //!
 //! The mouse itself maps buttons to other mouse buttons. For everything else it
 //! hides the button from Windows and tells this app about it instead.
 
 mod hidpp;
 mod input;
+mod lights;
 
 use std::{
-    sync::{
-        Arc, Mutex, MutexGuard,
-        mpsc::{self, Receiver, Sender},
-    },
+    sync::{Arc, Mutex, MutexGuard},
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
 
 use serde::{Deserialize, Serialize};
 
+pub use hidpp::MODEL;
 use hidpp::{BUTTONS, ButtonMap, Event};
 use input::{Media, Shortcut};
+use lights::Offered;
+pub use lights::{ID as INTEGRATION, LogitechAdapter};
+
+use crate::devices::Lighting;
 
 pub const MAX_LEVELS: usize = 5;
 /// The left, right and middle button come first and cannot be changed, so that
@@ -42,9 +45,14 @@ const EVENT_TIMEOUT: Duration = Duration::from_millis(100);
 /// OpenRGB may prepare the mouse at the same time, so look again soon.
 const FIRST_CHECK: Duration = Duration::from_secs(3);
 const NEXT_CHECKS: Duration = Duration::from_secs(60);
-/// When to send the colors after the mouse woke up. OpenRGB takes control of the
-/// lighting at the same time and ignores colors until it has, so do it twice.
-const COLOR_DELAYS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
+/// OpenRGB still knows this mouse. When the mouse restarts, OpenRGB sends the last
+/// color it knows, so the right one has to come after it.
+const AFTER_OPENRGB: Duration = Duration::from_secs(3);
+/// The mouse repeats `Event::Idle`, also after it is used again. It only means
+/// that after a minute without use.
+const LATE_IDLE: Duration = Duration::from_secs(30);
+const LIGHT_ATTEMPTS: usize = 3;
+const LIGHT_RETRY: Duration = Duration::from_millis(150);
 /// Buttons are watched for the page of the app while it asks for them.
 const VIEWED: Duration = Duration::from_secs(2);
 const SHOW_PRESS: Duration = Duration::from_millis(400);
@@ -157,6 +165,12 @@ struct State {
     viewed: Option<Instant>,
     view: View,
     pressed: [Option<Instant>; CHANGEABLE],
+    /// The effects of the mouse, once it was found.
+    offered: Option<Offered>,
+    /// What the lights should show. `None` leaves them alone.
+    lighting: Option<Lighting>,
+    lighting_changed: bool,
+    lighting_problem: Option<String>,
 }
 
 /// Runs on a thread of its own.
@@ -166,20 +180,24 @@ pub struct Mouse {
 }
 
 impl Mouse {
-    /// `send_colors` is called when the mouse may have lost its colors.
-    pub fn start(settings: Option<Settings>, send_colors: impl Fn() + Send + 'static) -> Self {
+    /// `found` is called when the mouse is found for the first time and has no
+    /// color yet, on a thread of its own.
+    pub fn start(settings: Option<Settings>, found: impl FnOnce() + Send + 'static) -> Self {
         let state = Arc::new(Mutex::new(State {
             settings,
             ..State::default()
         }));
         let shared = state.clone();
-        let (woke_up, wakeups) = mpsc::channel();
-        // Sending can take a while, and buttons must not wait for it.
-        thread::spawn(move || send_after_wakeups(&wakeups, send_colors));
-        let thread = thread::spawn(move || run(&shared, &woke_up));
+        let thread = thread::spawn(move || run(&shared, found));
         Self {
             state,
             thread: Mutex::new(Some(thread)),
+        }
+    }
+
+    pub fn adapter(&self) -> LogitechAdapter {
+        LogitechAdapter {
+            state: self.state.clone(),
         }
     }
 
@@ -218,19 +236,8 @@ fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
     state.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Ends when the mouse thread has ended.
-fn send_after_wakeups(wakeups: &Receiver<()>, send_colors: impl Fn()) {
-    while wakeups.recv().is_ok() {
-        // One wake-up can cause several events.
-        while wakeups.try_recv().is_ok() {}
-        for delay in COLOR_DELAYS {
-            thread::sleep(delay);
-            send_colors();
-        }
-    }
-}
-
-fn run(state: &Mutex<State>, woke_up: &Sender<()>) {
+fn run(state: &Mutex<State>, found: impl FnOnce() + Send + 'static) {
+    let mut found = Some(found);
     let mut searched: Option<Instant> = None;
     loop {
         if lock(state).stopping {
@@ -240,7 +247,17 @@ fn run(state: &Mutex<State>, woke_up: &Sender<()>) {
             searched = Some(Instant::now());
             if let Some(mouse) = hidpp::Mouse::find() {
                 log::info!("mouse: connected");
-                if let Err(error) = Session::new(mouse, state, woke_up).run() {
+                let needs_color = {
+                    let mut state = lock(state);
+                    state.offered = Some(mouse.offered.clone());
+                    state.lighting.is_none()
+                };
+                if let Some(found) = found.take()
+                    && needs_color
+                {
+                    thread::spawn(found);
+                }
+                if let Err(error) = Session::new(mouse, state).run() {
                     log::info!("mouse: {error}");
                 }
                 lock(state).view.connected = false;
@@ -258,9 +275,11 @@ fn is_viewed(state: &State) -> bool {
 struct Session<'a> {
     mouse: hidpp::Mouse,
     state: &'a Mutex<State>,
-    woke_up: &'a Sender<()>,
     /// Whether nobody has used the mouse for a while.
     idle: bool,
+    used_at: Option<Instant>,
+    lights_off_at: Option<Instant>,
+    show_again_at: Option<Instant>,
     /// What the mouse has been told.
     settings: Option<Settings>,
     level: usize,
@@ -271,13 +290,14 @@ struct Session<'a> {
 }
 
 impl<'a> Session<'a> {
-    fn new(mouse: hidpp::Mouse, state: &'a Mutex<State>, woke_up: &'a Sender<()>) -> Self {
+    fn new(mouse: hidpp::Mouse, state: &'a Mutex<State>) -> Self {
         Self {
             mouse,
             state,
-            woke_up,
-            // It may have been idle before, unseen.
-            idle: true,
+            idle: false,
+            used_at: None,
+            lights_off_at: None,
+            show_again_at: None,
             settings: None,
             level: 0,
             watching: false,
@@ -307,19 +327,20 @@ impl<'a> Session<'a> {
                 ..View::default()
             };
         }
-        // Colors sent before were lost if the mouse was asleep.
-        self.restore_colors("found");
         self.level = self.settings.as_ref().map_or(0, |s| s.level);
         self.apply()?;
         self.read_dpi()?;
+        self.show();
+        self.show_again_at = Some(Instant::now() + AFTER_OPENRGB);
         let mut check = Instant::now() + FIRST_CHECK;
         loop {
-            let (stopping, changed, viewed) = {
+            let (stopping, changed, lighting_changed, viewed) = {
                 let mut state = lock(self.state);
                 let changed = std::mem::take(&mut state.changed);
                 (
                     state.stopping,
                     changed.then(|| state.settings.clone()),
+                    std::mem::take(&mut state.lighting_changed),
                     is_viewed(&state),
                 )
             };
@@ -328,27 +349,39 @@ impl<'a> Session<'a> {
                 if let Some(settings) = &self.settings {
                     self.mouse.set_button_map(&settings.map_without_app())?;
                 }
+                if lock(self.state).lighting.is_some() {
+                    // So that the mouse switches its lights off by itself.
+                    self.mouse.release_lights()?;
+                }
                 return self.watch(false);
             }
             if let Some(settings) = changed {
                 self.change(settings)?;
             }
+            if lighting_changed && !self.lights_are_off() {
+                self.show();
+            }
+            self.keep_time();
             let needs_events = self.settings.as_ref().is_some_and(Settings::needs_events);
             self.watch(needs_events || viewed)?;
             match self.mouse.next_event(EVENT_TIMEOUT)? {
                 Some(Event::Buttons(held)) => self.buttons(held)?,
-                Some(Event::Idle) => self.idle = true,
+                Some(Event::Idle) => self.rest(),
                 Some(Event::Active) => {
-                    if std::mem::take(&mut self.idle) {
-                        self.restore_colors("used again");
+                    self.used_at = Some(Instant::now());
+                    if self.idle {
+                        log::info!("mouse: used again");
+                        self.show();
                     }
                 }
                 Some(Event::Reconnected) => {
-                    self.restore_colors("woke up");
+                    log::info!("mouse: woke up");
                     self.release_keys();
                     self.watching = false;
                     self.apply()?;
                     self.read_dpi()?;
+                    self.show();
+                    self.show_again_at = Some(Instant::now() + AFTER_OPENRGB);
                     lock(self.state).view.connected = true;
                     check = Instant::now() + FIRST_CHECK;
                 }
@@ -368,9 +401,60 @@ impl<'a> Session<'a> {
         }
     }
 
-    fn restore_colors(&self, reason: &str) {
-        log::info!("mouse: {reason}, sending its colors again");
-        let _ = self.woke_up.send(());
+    /// Sends the lighting. A mouse that does not answer gets it when it wakes up.
+    fn show(&mut self) {
+        let Some(lighting) = lock(self.state).lighting else {
+            return;
+        };
+        let Some(command) = lights::command(&self.mouse.offered, lighting) else {
+            return;
+        };
+        let mut result = self.mouse.show(&command);
+        for _ in 1..LIGHT_ATTEMPTS {
+            if result.is_ok() {
+                break;
+            }
+            thread::sleep(LIGHT_RETRY);
+            result = self.mouse.show(&command);
+        }
+        if let Err(error) = &result {
+            log::warn!("mouse: lighting: {error}");
+        }
+        self.idle = result.is_err();
+        self.lights_off_at = None;
+    }
+
+    /// The mouse leaves it to the PC to switch its lights off.
+    fn rest(&mut self) {
+        let is_late = self.used_at.is_some_and(|time| time.elapsed() < LATE_IDLE);
+        if self.idle || is_late || lock(self.state).lighting.is_none() {
+            return;
+        }
+        log::info!("mouse: not used");
+        self.idle = true;
+        self.lights_off_at = Some(Instant::now() + self.mouse.lights_off_after);
+        if let Err(error) = self.mouse.wait_for_activity() {
+            log::warn!("mouse: lighting: {error}");
+        }
+    }
+
+    fn lights_are_off(&self) -> bool {
+        self.idle && self.lights_off_at.is_none()
+    }
+
+    fn keep_time(&mut self) {
+        let now = Instant::now();
+        if self.lights_off_at.is_some_and(|time| time < now) {
+            self.lights_off_at = None;
+            log::info!("mouse: lights off");
+            if let Err(error) = self.mouse.light_power(false) {
+                log::warn!("mouse: lighting: {error}");
+            }
+        }
+        if self.show_again_at.is_some_and(|time| time < now) {
+            self.show_again_at = None;
+            self.show();
+        }
     }
 
     fn change(&mut self, settings: Option<Settings>) -> Result<(), String> {
@@ -407,19 +491,21 @@ impl<'a> Session<'a> {
 
     /// Something else may have changed the mouse, or it has restarted unseen.
     fn check(&mut self) -> Result<(), String> {
-        let Some(settings) = &self.settings else {
-            return Ok(());
-        };
-        let map = settings.map();
-        let dpi = nearest(&self.mouse.ranges, settings.levels[self.level]);
-        if !self.mouse.is_in_host_mode()?
-            || self.mouse.button_map()? != map
-            || self.mouse.dpi()?.value != dpi
-        {
-            log::info!("mouse: settings were lost, sending them again");
-            self.watching = false;
-            self.restore_colors("restarted");
-            self.apply()?;
+        if lock(self.state).lighting.is_some() && !self.mouse.controls_lights()? {
+            log::info!("mouse: lighting was lost, sending it again");
+            self.show();
+        }
+        if let Some(settings) = &self.settings {
+            let map = settings.map();
+            let dpi = nearest(&self.mouse.ranges, settings.levels[self.level]);
+            if !self.mouse.is_in_host_mode()?
+                || self.mouse.button_map()? != map
+                || self.mouse.dpi()?.value != dpi
+            {
+                log::info!("mouse: settings were lost, sending them again");
+                self.watching = false;
+                self.apply()?;
+            }
         }
         self.read_dpi()
     }
@@ -599,5 +685,22 @@ mod tests {
             (mouse.dpi().unwrap(), mouse.button_map().unwrap()),
             (dpi, map)
         );
+    }
+
+    #[test]
+    #[ignore = "needs the mouse, and changes its color"]
+    fn real_mouse_shows_colors() {
+        let mut mouse = hidpp::Mouse::find().unwrap();
+        println!("{:x?} {:?}", mouse.offered, mouse.lights_off_after);
+        for color in [[255, 0, 0], [0, 255, 0], [0, 0, 255]] {
+            let lighting = Lighting::Static {
+                color: crate::devices::Rgb(color),
+                brightness: 100,
+            };
+            let command = lights::command(&mouse.offered, lighting).unwrap();
+            mouse.show(&command).unwrap();
+            assert!(mouse.controls_lights().unwrap());
+            thread::sleep(Duration::from_secs(3));
+        }
     }
 }

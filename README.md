@@ -55,7 +55,7 @@ cargo test
 | `src-tauri/src/commands` | Commands the UI can call |
 | `src-tauri/src/devices` | Device model, adapter interface and registry |
 | `src-tauri/src/rgb/openrgb`, `src-tauri/src/ocypus` | OpenRGB client and Ocypus display driver |
-| `src-tauri/src/mouse` | DPI and buttons of the Logitech mouse |
+| `src-tauri/src/mouse` | Lighting, DPI and buttons of the Logitech mouse |
 | `src-tauri/src/profiles` | Profile storage |
 | `src-tauri/src/desktop` | Wallpaper, lock screen and colors of Windows |
 | `src-tauri/src/wallpapers` | Saved wallpapers, Steam Workshop and Wallhaven search |
@@ -63,14 +63,14 @@ cargo test
 
 ## Known limitations
 
-- OpenRGB must keep running; the app controls devices through it.
+- OpenRGB must keep running for the motherboard and the graphics card.
 - ARGB headers light only as many LEDs as are configured for them in OpenRGB.
 - Memory lighting goes through MSI Center, which has to be installed. Allow it once on
   the dashboard.
 - The NuPhy Air75 V3 changes its light only on the USB cable in wired mode. It keeps the
   color afterwards, also on the wireless dongle.
-- DPI and buttons are only supported for the Logitech PRO 2 LIGHTSPEED on its receiver.
-  They are not stored in the mouse, so without this app it uses its own settings after
+- Of Logitech mice, only the PRO 2 LIGHTSPEED on its receiver is supported, not
+  on its cable. DPI and buttons are not stored in the mouse, so without this app it uses its own settings after
   it was switched off and on. If the app is killed instead of quit, buttons with a
   keyboard, media or DPI action do nothing until then. Windows does not pass keyboard
   actions on to programs that run as administrator. Quit G HUB, it changes the same
