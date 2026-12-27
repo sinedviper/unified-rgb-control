@@ -8,12 +8,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-use image::{DynamicImage, RgbImage, imageops::FilterType};
+use serde::Serialize;
 use serialport::{ClearBuffer, SerialPort, SerialPortType};
+
+use protocol::DisplayInfo;
 
 use crate::{
     devices::{AdapterSnapshot, Integration, IntegrationState, Lighting, adapters::DeviceAdapter},
-    picture::{FrameSource, Picture},
+    picture::{Crop, FrameSource, Picture, fit},
 };
 
 const ID: &str = "ocypus-lcd";
@@ -25,9 +27,25 @@ const RESEND_INTERVAL: Duration = Duration::from_millis(100);
 const KEEP_ALIVE_INTERVAL: Duration = Duration::from_millis(1500);
 const RETRY_INTERVAL: Duration = Duration::from_secs(3);
 
+/// Pixels of the display. Assumed until the display was asked once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct DisplaySize {
+    pub width: u32,
+    pub height: u32,
+    pub confirmed: bool,
+}
+
+/// The panel of the only display model known so far.
+const ASSUMED_SIZE: DisplaySize = DisplaySize {
+    width: 640,
+    height: 480,
+    confirmed: false,
+};
+
 #[derive(Default)]
 struct State {
-    picture: Option<Arc<Picture>>,
+    picture: Option<Arc<(Picture, Option<Crop>)>>,
+    size: Option<DisplaySize>,
     /// Increases whenever `picture` changes.
     revision: u64,
     error: Option<String>,
@@ -68,12 +86,33 @@ impl Lcd {
     }
 
     /// `None` releases the display for other programs.
-    pub fn set_picture(&self, picture: Option<Picture>) {
+    pub fn set_picture(&self, picture: Option<(Picture, Option<Crop>)>) {
         let mut state = self.shared.lock();
         state.picture = picture.map(Arc::new);
         state.revision += 1;
         state.error = None;
         self.shared.changed.notify_all();
+    }
+}
+
+impl Lcd {
+    pub fn size(&self) -> DisplaySize {
+        self.shared.lock().size.unwrap_or(ASSUMED_SIZE)
+    }
+
+    /// Asks the display for its size, unless it is known or the port is in use.
+    pub fn ask_size(&self) -> DisplaySize {
+        let (known, busy) = {
+            let state = self.shared.lock();
+            (state.size.is_some(), state.picture.is_some())
+        };
+        if !known
+            && !busy
+            && let Err(error) = connect(&self.shared)
+        {
+            log::info!("display size not confirmed: {error}");
+        }
+        self.size()
     }
 }
 
@@ -104,14 +143,16 @@ fn run(shared: &Shared) {
 /// Plays the frames of a picture in a loop. Frames are prepared during the first
 /// round, so that a long animation starts at once.
 struct Playback {
+    crop: Option<Crop>,
     source: Option<FrameSource>,
     prepared: Vec<(Vec<u8>, Duration)>,
     position: usize,
 }
 
 impl Playback {
-    fn new(picture: &Picture) -> Result<Self, String> {
+    fn new(picture: &Picture, crop: Option<Crop>) -> Result<Self, String> {
         Ok(Self {
+            crop,
             source: Some(picture.frames().map_err(|e| e.to_string())?),
             prepared: vec![],
             position: 0,
@@ -122,7 +163,7 @@ impl Playback {
     fn advance(&mut self, width: u32, height: u32) -> Result<Duration, String> {
         match self.source.as_mut().and_then(Iterator::next) {
             Some(Ok((image, delay))) => {
-                let frame = protocol::encode_frame(&fit(image, width, height))
+                let frame = protocol::encode_frame(&fit(image, self.crop, width, height))
                     .map_err(|e| e.to_string())?;
                 self.position = self.prepared.len();
                 self.prepared.push((frame, delay));
@@ -143,20 +184,13 @@ impl Playback {
     }
 }
 
-fn fit(image: RgbImage, width: u32, height: u32) -> RgbImage {
-    if image.dimensions() == (width, height) {
-        return image;
-    }
-    DynamicImage::from(image)
-        .resize_to_fill(width, height, FilterType::CatmullRom)
-        .into_rgb8()
+fn lost(error: std::io::Error) -> String {
+    format!("Lost the connection to the display: {error}")
 }
 
-/// Sends the current picture until it is removed.
-fn stream(shared: &Shared) -> Result<(), String> {
+/// Opens the display and checks that it is a supported model.
+fn connect(shared: &Shared) -> Result<(Box<dyn SerialPort>, DisplayInfo), String> {
     let mut port = open()?;
-    let lost = |error: std::io::Error| format!("Lost the connection to the display: {error}");
-
     thread::sleep(Duration::from_millis(500));
     protocol::reset(&mut port).map_err(lost)?;
     thread::sleep(Duration::from_millis(200));
@@ -166,6 +200,17 @@ fn stream(shared: &Shared) -> Result<(), String> {
     info.check_supported()?;
     port.set_timeout(Duration::from_secs(3))
         .map_err(|e| e.to_string())?;
+    shared.lock().size = Some(DisplaySize {
+        width: info.width,
+        height: info.height,
+        confirmed: true,
+    });
+    Ok((port, info))
+}
+
+/// Sends the current picture until it is removed.
+fn stream(shared: &Shared) -> Result<(), String> {
+    let (mut port, info) = connect(shared)?;
 
     let mut playing: Option<(u64, Playback)> = None;
     let mut next_frame = Instant::now();
@@ -179,7 +224,7 @@ fn stream(shared: &Shared) -> Result<(), String> {
             return protocol::stop_stream(&mut port).map_err(lost);
         };
         if playing.as_ref().is_none_or(|(r, _)| *r != revision) {
-            playing = Some((revision, Playback::new(&picture)?));
+            playing = Some((revision, Playback::new(&picture.0, picture.1)?));
             next_frame = Instant::now();
         }
         let Some((_, playback)) = &mut playing else {
@@ -274,7 +319,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("a.gif");
         crate::picture::tests::write_gif(&path, &[[255, 0, 0, 255], [0, 0, 255, 255]], 40);
-        let mut playback = Playback::new(&Picture::open(&path).unwrap()).unwrap();
+        let mut playback = Playback::new(&Picture::open(&path).unwrap(), None).unwrap();
         let mut shown = vec![];
         for _ in 0..5 {
             assert_eq!(playback.advance(64, 48), Ok(Duration::from_millis(40)));
@@ -311,20 +356,14 @@ mod tests {
         }
         drop(encoder);
 
-        let mut port = open().unwrap();
-        thread::sleep(Duration::from_millis(500));
-        protocol::reset(&mut port).unwrap();
-        thread::sleep(Duration::from_millis(200));
-        let info = protocol::read_info(&mut port).unwrap();
-        info.check_supported().unwrap();
+        let (mut port, _) = connect(&Shared::default()).unwrap();
         // Noise gives the largest frames the driver sends.
         let mut seed = 1u32;
-        let noise = RgbImage::from_fn(640, 480, |_, _| {
+        let noise = image::RgbImage::from_fn(640, 480, |_, _| {
             seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             image::Rgb([(seed >> 24) as u8, (seed >> 16) as u8, (seed >> 8) as u8])
         });
         let frame = protocol::encode_frame(&noise).unwrap();
-        port.set_timeout(Duration::from_secs(3)).unwrap();
         protocol::start_stream(&mut port).unwrap();
         let start = Instant::now();
         for _ in 0..50 {
@@ -342,7 +381,7 @@ mod tests {
         let lcd = Lcd {
             shared: shared.clone(),
         };
-        lcd.set_picture(Some(Picture::open(&path).unwrap()));
+        lcd.set_picture(Some((Picture::open(&path).unwrap(), None)));
         let worker = thread::spawn(move || stream(&shared));
         thread::sleep(Duration::from_secs(10));
         lcd.set_picture(None);
@@ -366,7 +405,7 @@ mod tests {
         let lcd = Lcd {
             shared: shared.clone(),
         };
-        lcd.set_picture(Some(Picture::Still(picture)));
+        lcd.set_picture(Some((Picture::Still(picture), None)));
         let worker = thread::spawn(move || stream(&shared));
         thread::sleep(Duration::from_secs(15));
         let stopped_early = worker.is_finished();

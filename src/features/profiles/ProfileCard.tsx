@@ -1,4 +1,12 @@
-import { Check, ImagePlus, Pencil, RefreshCw, Trash2, X } from 'lucide-react';
+import {
+  Check,
+  Crop,
+  ImagePlus,
+  Pencil,
+  RefreshCw,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { toHex } from '@/features/lighting/color';
@@ -8,26 +16,45 @@ import {
   removeProfilePicture,
   renameProfile,
   updateProfileLighting,
+  type DisplaySize,
   type Profile,
 } from '@/services/backend';
 import { useProfileStore } from '@/stores/profileStore';
+import { CropDialog } from './CropDialog';
 
 export function ProfileCard({
   profile,
   active,
+  display,
 }: {
   profile: Profile;
   active: boolean;
+  display: DisplaySize;
 }) {
   const { apply, run, busy } = useProfileStore();
   const [newName, setNewName] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [cropping, setCropping] = useState(false);
   const { id, name, picture, animated } = profile;
   const disabled = busy !== null;
 
+  async function choosePicture() {
+    let chosen = false;
+    const worked = await run(id, async () => {
+      chosen = await chooseProfilePicture(id);
+    });
+    if (worked && chosen) setCropping(true);
+  }
+
   return (
     <li className="flex flex-col overflow-hidden rounded-xl border bg-card">
-      <div className="relative aspect-4/3 bg-background">
+      {cropping && (
+        <CropDialog id={id} name={name} onClose={() => setCropping(false)} />
+      )}
+      <div
+        className="relative bg-background"
+        style={{ aspectRatio: `${display.width} / ${display.height}` }}
+      >
         {picture ? (
           <>
             <img
@@ -56,7 +83,7 @@ export function ProfileCard({
           <button
             type="button"
             disabled={disabled}
-            onClick={() => void run(id, () => chooseProfilePicture(id))}
+            onClick={() => void choosePicture()}
             className="flex size-full cursor-pointer flex-col items-center justify-center gap-2 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           >
             <ImagePlus className="size-6" strokeWidth={1.5} aria-hidden />
@@ -142,12 +169,20 @@ export function ProfileCard({
               {busy === id ? 'Working…' : 'Apply'}
             </Button>
             {picture && (
-              <IconAction
-                label="Change picture"
-                onClick={() => void run(id, () => chooseProfilePicture(id))}
-              >
-                <ImagePlus />
-              </IconAction>
+              <>
+                <IconAction
+                  label="Choose visible area"
+                  onClick={() => setCropping(true)}
+                >
+                  <Crop />
+                </IconAction>
+                <IconAction
+                  label="Change picture"
+                  onClick={() => void choosePicture()}
+                >
+                  <ImagePlus />
+                </IconAction>
+              </>
             )}
             <IconAction
               label="Replace colors with current lighting"

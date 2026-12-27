@@ -84,6 +84,11 @@ impl Client {
         self.command(id, packet::UPDATE_MODE, &data)
     }
 
+    pub fn resize_zone(&mut self, id: u32, zone: usize, led_count: u32) -> Result<(), Error> {
+        let data = protocol::resize_zone_data(zone, led_count);
+        self.command(id, packet::RESIZE_ZONE, &data)
+    }
+
     pub fn update_leds(&mut self, id: u32, colors: &[u32]) -> Result<(), Error> {
         self.command(id, packet::UPDATE_LEDS, &protocol::update_leds_data(colors))
     }

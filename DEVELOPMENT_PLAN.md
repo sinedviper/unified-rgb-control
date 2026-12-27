@@ -10,7 +10,7 @@ with read-only Windows queries and from the running OpenRGB 1.1 server.
 | --- | --- | --- | --- |
 | MSI PRO B850M-A WIFI PZ | MS-7E78, HID `0DB0:0076` | OpenRGB, 761-byte Mystic Light controller | Listed by exact name, **confirmed working** by the user in OpenRGB |
 | Gigabyte RTX 5070 Ti EAGLE ICE | PCI `10DE:2C05`, subsystem `1458:4182` | OpenRGB, RGB Fusion 2 Blackwell, I2C `0x75` | Exact ID match, **confirmed working** |
-| G.Skill Trident Z5 RGB | `F5-6000J3636F16G`, 2 modules | OpenRGB, "ENE SMBus DRAM" | Likely, but carries the **most serious risk** (R2) |
+| G.Skill Trident Z5 RGB | `F5-6000J3636F16G`, 2 modules | MSI Center service | Working, confirmed by the user |
 | Ocypus L24 Pro fans and pump | No identity of their own | Motherboard JARGB 1 and JARGB 3 (reported by the user) | **Confirmed working**, lit completely |
 | Logitech PRO 2 LIGHTSPEED mouse | USB `046D:C543` | OpenRGB | Detected; not in the original spec |
 | Ocypus L24 Pro LCD | USB serial `33C3:7789`, currently COM3 | Own adapter (`src-tauri/src/ocypus`) | Protocol known and implemented; pictures and animations confirmed on the display by the user |
@@ -34,7 +34,47 @@ with read-only Windows queries and from the running OpenRGB 1.1 server.
 - An earlier report of `Direct` misbehaving on the non-ICE Eagle OC is closed
   ([#4820](https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4820)); re-test it.
 
+### Keyboard
+
+NuPhy Air75 V3 (`src-tauri/src/rgb/nuphy.rs`), over the USB cable (`19F5:1028`).
+
+- Commands come from [nuphyctl](https://github.com/fldc/nuphyctl) and NuPhy's web app.
+  Used: session handshake `0xEE`, `GetBase` `0xA0`, `GetLightState` `0xD5`,
+  `SetLightState` `0xD6`. Never keymap, reset or firmware commands.
+- The header's last byte selects a set of settings. Set 1 is the one that is lit in
+  Windows mode, which `GetBase` reports as 1. Set 0 for Mac mode is an inference.
+- Confirmed on the hardware: the color changes, and stays on the dongle without cable.
+- The dongle (`19F5:2620`) answers the handshake but refuses all reads tried, and
+  NuPhy's web app lists it apart from keyboards. No writes were tried through it.
+- Writing all settings stores the brightness but shows the full color. The brightness
+  has to be written once more on its own (offset 1), about 100 ms later. Set 2 is what is shown now.
+- The session key is shared by all programs, so it is renewed before every operation.
+- The side lights are a zone of their own (offset 9, no direction byte). Reads ignore
+  the offset, so both lights are always read together.
+
 ### RAM
+
+**Chosen: through the MSI Center service** (`src-tauri/src/rgb/msi_memory.rs`).
+
+- MSI's public Mystic Light SDK 1.0.0.08 lists only the motherboard on this PC, not
+  the memory, and needs administrator rights.
+- MSI Center itself stores all lighting in `SettingData` under
+  `HKLM\SOFTWARE\WOW6432Node\MSI\MSI Center\Component\Mystic Light\LED`. Its service
+  `LEDKeeper2.exe` reacts when that value changes, but only if `ML_UI_Apply` is
+  `True`. It then applies the entries whose numbers `SyncStatus` lists before the
+  `|` and sets `ML_UI_Apply` to `False`. Read from the service's code and
+  confirmed here: it answered after 94 ms and its log names only the memory.
+- The adapter selects only the memory, waits for that answer, and puts the previous
+  settings back if there is none.
+- Entry: `T01,DRAM MSI,G Skill Intl,T,<style>,<r>,<g>,<b>,F,0,0`; style 6 is Steady.
+- Undocumented, so an MSI update can change it. The adapter refuses any other format.
+- Both modules share one color. MSI Center has to stay installed.
+- Writing needs a one-time permission: the user's account may set values in this one
+  key. It can be removed on the dashboard.
+- Open: first color change from this app on the real modules.
+
+The alternative, not used, is OpenRGB:
+
 
 - OpenRGB detects ENE memory by probing the bus, not by part number, so support
   can only be confirmed by running it. A Trident Z5 RGB kit is reported working
@@ -83,6 +123,7 @@ with read-only Windows queries and from the running OpenRGB 1.1 server.
 | R2 | **DDR5 SPD corruption.** An open thread ([#4934](https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4934)) collects reports of memory vanishing after a rescan or sleep, failed warm reboots and, at worst, a PC that will not boot. The reporter's kit had no problem on an MSI B850 board. ENE detection does write to the SMBus. | Leave RAM out until the rest works. Then follow the RAM procedure below. |
 | R3 | Rescanning is a trigger named in R2. | "Refresh" in this app re-reads the server's list. It must not send `REQUEST_RESCAN_DEVICES` without an explicit warning. |
 | R4 | MSI Center, `Mystic_Light_Service` and `LightKeeperService` are running here and may fight over the same controller. | Detect and warn. Never stop services without the user's consent. |
+| R4a | Colors sent through OpenRGB can stay invisible after MSI Center has changed the board: OpenRGB prepares the board only at its start or when a zone is resized. Likely cause of fans not changing once: they change again since the fix. The board does not answer reads of its setup, so the cause itself is unproven. | Before a change, the adapter changes the LED count of one zone and changes it back, which makes OpenRGB send the setup again. |
 | R5 | Software effects stop when the app closes, and `Direct` streaming adds bus traffic. | Run in the tray, limit the frame rate, measure per device. |
 | R6 | `SaveMode` writes to device memory. | Do not use it until there is a clear need. |
 | R7 | The LCD protocol comes from reading the vendor's software, not from documentation, and Ocypus Display holds the port while it runs. | Send only the three harmless commands listed in section 1, and only when a profile with a picture is active. |
@@ -90,13 +131,18 @@ with read-only Windows queries and from the running OpenRGB 1.1 server.
 
 ### RAM procedure (only with the user's explicit go-ahead)
 
-1. Save the SPD contents of both modules with a read-only tool and check whether
-   the BIOS offers SPD write protection.
-2. In OpenRGB, disable every DRAM detector except `ENE SMBus DRAM`. The Corsair,
-   HyperX, Kingston, Patriot and T-Force detectors go through a shared DDR5 path
-   that writes a page register in the SPD hub.
-3. Cold boot, detect once, then confirm the SPD is still readable in CPU-Z.
-4. Test a warm reboot, then sleep and wake, checking the SPD each time. Stop at
+1. Check whether the BIOS offers SPD write protection and turn it on. Save the SPD
+   contents of both modules with a read-only tool.
+2. Before PawnIO is installed, turn these detectors off in OpenRGB, under Supported
+   Devices: Corsair Vengeance RGB DRAM, HyperX DRAM, Kingston Fury DDR4 and DDR5
+   DRAM, Patriot Viper, Patriot Viper Steel, T-Force Xtreem DDR4 DRAM. OpenRGB
+   accesses the SPD hub if any one of them is on
+   (`DetectionManager::IsAnyDimmDetectorEnabled`). Also turn off Corsair DRAM and
+   Gigabyte RGB Fusion 2 DRAM, which probe other bus addresses. Keep ENE SMBus DRAM.
+3. Stop MSI Center's lighting services, which could use the bus at the same time.
+4. Install PawnIO, shut down fully and start again. OpenRGB detects once at start; do not
+   use its rescan. Confirm that the SPD is still readable.
+5. Test a warm reboot, then sleep and wake, checking the SPD each time. Stop at
    the first anomaly.
 
 ## 4. Architecture
@@ -143,7 +189,7 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
   The user confirmed that colours change. Needs the user's eyes: dimming and
   "Turn off".
 - Open: LED count per header, opt-out per device.
-- RAM joins here, through the procedure in section 3.
+- RAM is controlled through the MSI Center service (section 1). Profiles include it.
 
 ### M3: Effects
 
@@ -167,6 +213,7 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
   take 26 ms each, so animations can run at up to about 38 frames per second.
 - Animated GIF and WebP are implemented.
 - The user confirmed that it works on the real display.
+- The visible area of a picture can be chosen in the shape of the display.
 - Open: sensor values.
 
 ### M6: Integration and polish

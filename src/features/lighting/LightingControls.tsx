@@ -33,7 +33,7 @@ function buildOptions(devices: Device[]): Option[] {
     const key = deviceKey(device);
     const target = { integrationId: device.integrationId, deviceId: device.id };
     const zones = device.supportsZones
-      ? device.zones.filter((zone) => zone.ledCount > 0)
+      ? device.zones.filter((zone) => zone.ledCount !== 0)
       : [];
     return [
       {

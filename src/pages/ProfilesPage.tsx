@@ -87,6 +87,7 @@ export function ProfilesPage() {
             key={profile.id}
             profile={profile}
             active={profile.id === data.active}
+            display={data.display}
           />
         ))}
       </ul>

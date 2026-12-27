@@ -7,7 +7,9 @@ use tauri_plugin_dialog::DialogExt;
 use crate::{
     devices::{AdapterRegistry, DeviceSnapshot, Lighting},
     ocypus::Lcd,
-    profiles::{self, ProfileStore, ProfilesView},
+    picture::Crop,
+    profiles::{self, CropSource, ProfileStore, ProfilesView},
+    rgb::msi_memory,
 };
 
 #[tauri::command(async)]
@@ -26,9 +28,15 @@ pub fn apply_lighting(
     registry.apply(&integration_id, &device_id, zone, lighting)
 }
 
+/// Shows the administrator prompt of Windows.
 #[tauri::command(async)]
-pub fn get_profiles(store: State<'_, ProfileStore>) -> ProfilesView {
-    store.view()
+pub fn set_memory_access(allow: bool) -> Result<(), String> {
+    msi_memory::set_access(allow)
+}
+
+#[tauri::command(async)]
+pub fn get_profiles(store: State<'_, ProfileStore>, lcd: State<'_, Lcd>) -> ProfilesView {
+    store.view(lcd.size())
 }
 
 /// Returns a list of problems, for example devices that are not connected.
@@ -91,24 +99,48 @@ pub fn set_apply_on_start(store: State<'_, ProfileStore>, enabled: bool) -> Resu
     store.set_apply_on_start(enabled)
 }
 
-/// Lets the user pick a file. Does nothing if they cancel.
+/// Lets the user pick a file. Returns false if they cancel.
 #[tauri::command(async)]
 pub fn choose_profile_picture(
     app: AppHandle,
     store: State<'_, ProfileStore>,
     lcd: State<'_, Lcd>,
     id: u32,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let Some(file) = app
         .dialog()
         .file()
         .add_filter("Pictures", &["png", "jpg", "jpeg", "webp", "gif", "bmp"])
         .blocking_pick_file()
     else {
-        return Ok(());
+        return Ok(false);
     };
     let path = file.into_path().map_err(|e| e.to_string())?;
     store.set_picture(id, Some(&path))?;
+    if store.is_active(id) {
+        show_active_picture(&store, &lcd)?;
+    }
+    Ok(true)
+}
+
+/// The whole picture, to choose the visible area.
+#[tauri::command(async)]
+pub fn get_crop_source(
+    store: State<'_, ProfileStore>,
+    lcd: State<'_, Lcd>,
+    id: u32,
+) -> Result<CropSource, String> {
+    store.crop_source(id, lcd.ask_size())
+}
+
+#[tauri::command(async)]
+pub fn set_profile_crop(
+    store: State<'_, ProfileStore>,
+    lcd: State<'_, Lcd>,
+    id: u32,
+    crop: Crop,
+) -> Result<(), String> {
+    store.set_crop(id, crop)?;
     if store.is_active(id) {
         show_active_picture(&store, &lcd)?;
     }

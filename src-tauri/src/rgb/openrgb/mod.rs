@@ -8,6 +8,7 @@ use std::{
     net::{Ipv4Addr, SocketAddr},
     ops::Range,
     sync::{Mutex, MutexGuard},
+    time::{Duration, Instant},
 };
 
 use crate::devices::{
@@ -22,6 +23,13 @@ use protocol::{
 
 const ID: &str = "openrgb";
 const DEFAULT_PORT: u16 = 6742;
+
+/// The OpenRGB driver of newer MSI boards. It prepares the board for colors
+/// only when it starts or a zone is resized. If MSI Center changes the board
+/// afterwards, colors are accepted but may stay invisible.
+const MSI_BOARD_DRIVER: &str = "MSI Mystic Light Device (761-byte)";
+/// Changes in quick succession, such as dragging a slider, prepare it once.
+const PREPARE_AFTER: Duration = Duration::from_secs(5);
 
 /// Most devices have no brightness setting, so dimming is done by sending a
 /// darker color. This remembers what the user chose for each dimmed color.
@@ -50,6 +58,8 @@ pub struct OpenRgbAdapter {
     address: SocketAddr,
     client: Mutex<Option<Client>>,
     dimmed: Mutex<Dimmed>,
+    /// When each board that needs preparing was last changed.
+    prepared: Mutex<HashMap<u32, Instant>>,
 }
 
 impl Default for OpenRgbAdapter {
@@ -64,6 +74,7 @@ impl OpenRgbAdapter {
             address,
             client: Mutex::new(None),
             dimmed: Mutex::default(),
+            prepared: Mutex::default(),
         }
     }
 
@@ -149,6 +160,16 @@ impl DeviceAdapter for OpenRgbAdapter {
                 Ok(plan) => plan,
                 Err(message) => return Ok(Err(message)),
             };
+            if controller.description == MSI_BOARD_DRIVER {
+                let mut prepared = self.prepared.lock().unwrap_or_else(|e| e.into_inner());
+                let recent = prepared
+                    .get(&id)
+                    .is_some_and(|time| time.elapsed() < PREPARE_AFTER);
+                if !recent {
+                    prepare_msi_board(client, id, &controller)?;
+                }
+                prepared.insert(id, Instant::now());
+            }
             if let Err(message) = send(client, id, &controller, &plan)? {
                 return Ok(Err(message));
             }
@@ -167,6 +188,19 @@ impl DeviceAdapter for OpenRgbAdapter {
         })
         .and_then(|outcome| outcome)
     }
+}
+
+/// Makes OpenRGB send the board's setup again, by changing the LED count of a
+/// zone and changing it back. Colors have to be sent afterwards.
+fn prepare_msi_board(client: &mut Client, id: u32, controller: &Controller) -> Result<(), Error> {
+    let zone = controller.zones.iter().position(|z| z.led_count > 0);
+    if let Some(zone) = zone {
+        let count = controller.zones[zone].led_count;
+        let other = if count > 1 { count - 1 } else { count + 1 };
+        client.resize_zone(id, zone, other)?;
+        client.resize_zone(id, zone, count)?;
+    }
+    Ok(())
 }
 
 /// The outer error is a transport failure, the inner one a device limitation.
@@ -286,7 +320,7 @@ fn unpack(packed: u32) -> Rgb {
     Rgb([r, g, b])
 }
 
-fn dim(Rgb(channels): Rgb, percent: u8) -> Rgb {
+pub(super) fn dim(Rgb(channels): Rgb, percent: u8) -> Rgb {
     Rgb(channels.map(|c| ((u32::from(c) * u32::from(percent) + 50) / 100) as u8))
 }
 
@@ -337,7 +371,7 @@ fn to_device(id: u32, controller: &Controller, dimmed: &Dimmed) -> Device {
             DeviceZone {
                 index,
                 name: zone.name.clone(),
-                led_count: zone.led_count,
+                led_count: Some(zone.led_count),
                 color,
                 brightness,
             }
@@ -363,7 +397,11 @@ fn to_device(id: u32, controller: &Controller, dimmed: &Dimmed) -> Device {
         color,
         supports_color: fixed.is_some(),
         supports_zones: fixed.is_some_and(|mode| mode.has(MODE_FLAG_HAS_PER_LED_COLOR))
-            && zones.iter().filter(|zone| zone.led_count > 0).count() > 1,
+            && zones
+                .iter()
+                .filter(|zone| zone.led_count != Some(0))
+                .count()
+                > 1,
         brightness,
         zones,
     }
@@ -401,6 +439,7 @@ mod tests {
             kind: 0,
             name: "Board".into(),
             vendor: "Vendor".into(),
+            description: "Driver".into(),
             active_mode: 0,
             modes,
             zones: vec![Zone {
@@ -514,6 +553,13 @@ mod tests {
 
     /// Serves one client with one device and returns the write packets it got.
     fn fake_server(version: u32) -> (SocketAddr, thread::JoinHandle<Vec<u32>>) {
+        fake_server_with(version, controller(vec![direct()], 2))
+    }
+
+    fn fake_server_with(
+        version: u32,
+        device: Controller,
+    ) -> (SocketAddr, thread::JoinHandle<Vec<u32>>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let handle = thread::spawn(move || {
@@ -527,9 +573,7 @@ mod tests {
                     packet::REQUEST_CONTROLLER_COUNT => {
                         Some([1u32, 7].map(u32::to_le_bytes).concat())
                     }
-                    packet::REQUEST_CONTROLLER_DATA => {
-                        Some(encode_controller(&controller(vec![direct()], 2)))
-                    }
+                    packet::REQUEST_CONTROLLER_DATA => Some(encode_controller(&device)),
                     packet::SET_CLIENT_NAME => None,
                     id => {
                         writes.push(id);
@@ -559,6 +603,26 @@ mod tests {
         drop(adapter);
         // Direct is already active, so only the colors are sent.
         assert_eq!(server.join().unwrap(), [packet::UPDATE_LEDS]);
+    }
+
+    #[test]
+    fn prepares_an_msi_board_once_for_changes_in_quick_succession() {
+        let mut board = controller(vec![direct()], 2);
+        board.description = MSI_BOARD_DRIVER.into();
+        let (address, server) = fake_server_with(6, board);
+        let adapter = OpenRgbAdapter::new(address);
+        adapter.apply("7", None, RED).unwrap();
+        adapter.apply("7", None, RED).unwrap();
+        drop(adapter);
+        assert_eq!(
+            server.join().unwrap(),
+            [
+                packet::RESIZE_ZONE,
+                packet::RESIZE_ZONE,
+                packet::UPDATE_LEDS,
+                packet::UPDATE_LEDS,
+            ]
+        );
     }
 
     #[test]

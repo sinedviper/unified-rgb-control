@@ -10,16 +10,20 @@ use std::{
 };
 
 use base64::{Engine, prelude::BASE64_STANDARD};
-use image::{DynamicImage, ImageFormat};
+use image::{DynamicImage, ImageFormat, RgbImage};
 use serde::{Deserialize, Serialize};
 
 use crate::{
     devices::{AdapterRegistry, Device, Lighting, Rgb},
-    picture::{self, Picture},
+    ocypus::DisplaySize,
+    picture::{self, Crop, Picture},
 };
 
 /// Larger pictures are scaled down when added.
-const MAX_PICTURE_SIDE: u32 = 1280;
+const MAX_PICTURE_SIDE: u32 = 2560;
+const MAX_PREVIEW_SIDE: u32 = 1024;
+/// Larger animations are previewed as a still picture.
+const MAX_ANIMATED_PREVIEW_BYTES: usize = 8 * 1024 * 1024;
 const PICTURE_EXTENSIONS: [&str; 3] = ["png", "gif", "webp"];
 
 /// Devices and zones are stored by name because their IDs change whenever
@@ -28,19 +32,24 @@ const PICTURE_EXTENSIONS: [&str; 3] = ["png", "gif", "webp"];
 pub struct Entry {
     /// `None` stands for every device.
     device: Option<String>,
+    /// Tells devices with the same name apart, such as memory modules. `None`
+    /// stands for all of them.
+    position: Option<usize>,
     zone: Option<String>,
     lighting: Lighting,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Profile {
     id: u32,
     name: String,
     entries: Vec<Entry>,
     has_picture: bool,
+    /// `None` shows as much as possible of the middle.
+    crop: Option<Crop>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Data {
     profiles: Vec<Profile>,
     active: Option<u32>,
@@ -54,6 +63,7 @@ impl Default for Data {
             name: name.into(),
             entries: vec![Entry {
                 device: None,
+                position: None,
                 zone: None,
                 lighting: Lighting::Static {
                     color: Rgb(color),
@@ -61,6 +71,7 @@ impl Default for Data {
                 },
             }],
             has_picture: false,
+            crop: None,
         };
         Self {
             profiles: vec![
@@ -93,6 +104,19 @@ pub struct ProfilesView {
     profiles: Vec<ProfileView>,
     active: Option<u32>,
     apply_on_start: bool,
+    display: DisplaySize,
+}
+
+/// What the frontend needs to let the user choose an area.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CropSource {
+    /// Data URL of the whole picture.
+    picture: String,
+    width: u32,
+    height: u32,
+    crop: Option<Crop>,
+    display: DisplaySize,
 }
 
 pub struct ProfileStore {
@@ -121,16 +145,21 @@ impl ProfileStore {
         }
     }
 
-    pub fn view(&self) -> ProfilesView {
+    pub fn view(&self, display: DisplaySize) -> ProfilesView {
         let data = self.lock();
         ProfilesView {
-            profiles: data.profiles.iter().map(|p| self.view_profile(p)).collect(),
+            profiles: data
+                .profiles
+                .iter()
+                .map(|p| self.view_profile(p, display))
+                .collect(),
             active: data.active,
             apply_on_start: data.apply_on_start,
+            display,
         }
     }
 
-    fn view_profile(&self, profile: &Profile) -> ProfileView {
+    fn view_profile(&self, profile: &Profile, display: DisplaySize) -> ProfileView {
         let mut colors = vec![];
         for entry in &profile.entries {
             if let Lighting::Static { color, .. } = entry.lighting
@@ -150,7 +179,9 @@ impl ProfileStore {
             animated: path
                 .as_ref()
                 .is_some_and(|p| p.extension().is_some_and(|e| e != "png")),
-            picture: path.as_deref().and_then(thumbnail),
+            picture: path
+                .as_deref()
+                .and_then(|p| thumbnail(p, profile.crop, display)),
         }
     }
 
@@ -165,6 +196,7 @@ impl ProfileStore {
                 name,
                 entries,
                 has_picture: false,
+                crop: None,
             });
             data.active = Some(id);
             Ok(())
@@ -209,9 +241,44 @@ impl ProfileStore {
                     .map_err(|e| format!("Could not save the picture: {e}"))?,
             );
         }
-        self.update_profile(id, |profile| profile.has_picture = source.is_some())?;
+        self.update_profile(id, |profile| {
+            profile.has_picture = source.is_some();
+            profile.crop = None;
+        })?;
         self.remove_pictures(id, extension);
         Ok(())
+    }
+
+    pub fn set_crop(&self, id: u32, crop: Crop) -> Result<(), String> {
+        if !crop.is_valid() {
+            return Err("The chosen area is outside the picture".into());
+        }
+        self.update_profile(id, |profile| profile.crop = Some(crop))
+    }
+
+    pub fn crop_source(&self, id: u32, display: DisplaySize) -> Result<CropSource, String> {
+        let crop = find(&mut self.lock(), id)?.crop;
+        let path = self.find_picture(id).ok_or("The picture file is missing")?;
+        let first = picture::open_first_frame(&path).map_err(|e| e.to_string())?;
+        let (width, height) = first.dimensions();
+        let picture = match Picture::open(&path)? {
+            Picture::Animated { format, data } if data.len() <= MAX_ANIMATED_PREVIEW_BYTES => {
+                data_url(format, &data)
+            }
+            _ if width.max(height) > MAX_PREVIEW_SIDE => jpeg_url(
+                &DynamicImage::from(first)
+                    .thumbnail(MAX_PREVIEW_SIDE, MAX_PREVIEW_SIDE)
+                    .into_rgb8(),
+            )?,
+            _ => jpeg_url(&first)?,
+        };
+        Ok(CropSource {
+            picture,
+            width,
+            height,
+            crop,
+            display,
+        })
     }
 
     /// Returns the extension of the file.
@@ -242,18 +309,18 @@ impl ProfileStore {
     }
 
     /// Returns the picture of the active profile.
-    pub fn active_picture(&self) -> Result<Option<Picture>, String> {
+    pub fn active_picture(&self) -> Result<Option<(Picture, Option<Crop>)>, String> {
         let active = {
             let data = self.lock();
             data.profiles
                 .iter()
                 .find(|p| Some(p.id) == data.active && p.has_picture)
-                .map(|p| p.id)
+                .map(|p| (p.id, p.crop))
         };
         active
-            .map(|id| {
+            .map(|(id, crop)| {
                 let path = self.find_picture(id).ok_or("The picture file is missing")?;
-                Picture::open(&path)
+                Ok((Picture::open(&path)?, crop))
             })
             .transpose()
     }
@@ -349,6 +416,9 @@ fn resolve<'a>(entries: &[Entry], devices: &'a [Device]) -> (Vec<Target<'a>>, Ve
         let mut matching = devices
             .iter()
             .filter(|d| d.supports_color && entry.device.as_ref().is_none_or(|n| *n == d.name))
+            .enumerate()
+            .filter(|(index, _)| entry.position.is_none_or(|p| p == *index))
+            .map(|(_, device)| device)
             .peekable();
         if matching.peek().is_none() {
             missing(match &entry.device {
@@ -375,7 +445,11 @@ fn resolve<'a>(entries: &[Entry], devices: &'a [Device]) -> (Vec<Target<'a>>, Ve
 
 fn capture(devices: &[Device]) -> Result<Vec<Entry>, String> {
     let mut entries = vec![];
-    for device in devices.iter().filter(|d| d.supports_color) {
+    let devices: Vec<_> = devices.iter().filter(|d| d.supports_color).collect();
+    for (index, device) in devices.iter().enumerate() {
+        let same_name =
+            |others: &[&Device]| others.iter().filter(|d| d.name == device.name).count();
+        let position = (same_name(&devices) > 1).then(|| same_name(&devices[..index]));
         let mut add = |zone: Option<&str>, color: Option<Rgb>, brightness| {
             let lighting = match color {
                 Some(color) => Lighting::Static { color, brightness },
@@ -384,12 +458,13 @@ fn capture(devices: &[Device]) -> Result<Vec<Entry>, String> {
             };
             entries.push(Entry {
                 device: Some(device.name.clone()),
+                position,
                 zone: zone.map(Into::into),
                 lighting,
             });
         };
         if device.supports_zones {
-            for zone in device.zones.iter().filter(|z| z.led_count > 0) {
+            for zone in device.zones.iter().filter(|z| z.led_count != Some(0)) {
                 add(Some(&zone.name), zone.color, zone.brightness);
             }
         } else {
@@ -417,24 +492,40 @@ fn valid_name(name: &str) -> Result<String, String> {
     Ok(name.into())
 }
 
-fn thumbnail(path: &Path) -> Option<String> {
+fn thumbnail(path: &Path, crop: Option<Crop>, display: DisplaySize) -> Option<String> {
     let picture = picture::open_first_frame(path)
         .inspect_err(|error| log::warn!("{}: {error}", path.display()))
         .ok()?;
-    let small =
-        DynamicImage::from(picture).resize_to_fill(320, 240, image::imageops::FilterType::Triangle);
+    let height = (320 * display.height / display.width).max(1);
+    jpeg_url(&picture::fit(picture, crop, 320, height)).ok()
+}
+
+fn jpeg_url(image: &RgbImage) -> Result<String, String> {
     let mut jpeg = io::Cursor::new(Vec::new());
-    small.write_to(&mut jpeg, ImageFormat::Jpeg).ok()?;
-    Some(format!(
-        "data:image/jpeg;base64,{}",
-        BASE64_STANDARD.encode(jpeg.into_inner())
-    ))
+    image
+        .write_to(&mut jpeg, ImageFormat::Jpeg)
+        .map_err(|e| e.to_string())?;
+    Ok(data_url(ImageFormat::Jpeg, jpeg.get_ref()))
+}
+
+fn data_url(format: ImageFormat, data: &[u8]) -> String {
+    format!(
+        "data:{};base64,{}",
+        format.to_mime_type(),
+        BASE64_STANDARD.encode(data)
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::devices::{DeviceKind, DeviceZone};
+
+    const DISPLAY: DisplaySize = DisplaySize {
+        width: 640,
+        height: 480,
+        confirmed: true,
+    };
 
     fn device(id: &str, name: &str, zones: &[&str]) -> Device {
         Device {
@@ -454,7 +545,7 @@ mod tests {
                 .map(|(index, name)| DeviceZone {
                     index,
                     name: (*name).into(),
-                    led_count: index as u32,
+                    led_count: Some(index as u32),
                     color: Some(Rgb([index as u8, 0, 0])),
                     brightness: 50,
                 })
@@ -487,6 +578,34 @@ mod tests {
     }
 
     #[test]
+    fn devices_with_the_same_name_keep_their_own_colors() {
+        let mut modules = [device("1", "ENE DRAM", &[]), device("2", "ENE DRAM", &[])];
+        modules[1].color = Some(Rgb([9, 9, 9]));
+        let entries = capture(&modules).unwrap();
+        let (targets, problems) = resolve(&entries, &modules);
+        let found: Vec<_> = targets.iter().map(|(d, _, l)| (&*d.id, *l)).collect();
+        let color = |color| Lighting::Static {
+            color: Rgb(color),
+            brightness: 60,
+        };
+        assert_eq!(found, [("1", color([1, 2, 3])), ("2", color([9, 9, 9]))]);
+        assert!(problems.is_empty());
+        // One module is missing.
+        let (targets, problems) = resolve(&entries, &modules[..1]);
+        assert_eq!(targets.len(), 1);
+        assert_eq!(problems, ["ENE DRAM is not connected"]);
+    }
+
+    #[test]
+    fn profiles_saved_by_older_versions_still_load() {
+        let old = r#"{"profiles":[{"id":1,"name":"A","entries":[{"device":"X","zone":null,
+            "lighting":{"type":"off"}}],"has_picture":true}],"active":1,"apply_on_start":true}"#;
+        let data: Data = serde_json::from_str(old).unwrap();
+        assert_eq!(data.profiles[0].crop, None);
+        assert_eq!(data.profiles[0].entries[0].position, None);
+    }
+
+    #[test]
     fn default_themes_apply_to_every_device() {
         let devices = [device("1", "A", &[]), device("2", "B", &[])];
         let (targets, _) = resolve(&Data::default().profiles[0].entries, &devices);
@@ -506,17 +625,24 @@ mod tests {
         assert!(store.is_active(5));
 
         let source = folder.path().join("source.png");
-        image::RgbImage::new(2000, 1000).save(&source).unwrap();
+        image::RgbImage::new(4000, 2000).save(&source).unwrap();
         store.set_picture(5, Some(&source)).unwrap();
         fs::write(&source, "not a picture").unwrap();
         assert!(store.set_picture(5, Some(&source)).is_err());
 
         let store = ProfileStore::load(folder.path().into());
-        let Some(Picture::Still(picture)) = store.active_picture().unwrap() else {
+        let Some((Picture::Still(picture), None)) = store.active_picture().unwrap() else {
             panic!("expected a still picture");
         };
-        assert_eq!(picture.width(), 1280);
-        let view = store.view();
+        assert_eq!(picture.width(), 2560);
+        let crop: Crop =
+            serde_json::from_str(r#"{"x":0.5,"y":0.0,"width":0.5,"height":0.75}"#).unwrap();
+        store.set_crop(5, crop).unwrap();
+        let source = store.crop_source(5, DISPLAY).unwrap();
+        assert_eq!((source.width, source.height), (2560, 1280));
+        assert_eq!(source.crop, Some(crop));
+        assert_eq!(store.active_picture().unwrap().unwrap().1, Some(crop));
+        let view = store.view(DISPLAY);
         assert_eq!(view.profiles[4].name, "Mine");
         assert_eq!(view.profiles[4].colors, [Rgb([1, 2, 3])]);
         assert!(view.profiles[4].picture.is_some());
@@ -526,15 +652,16 @@ mod tests {
         crate::picture::tests::write_gif(&gif, &[[255, 0, 0, 255], [0, 0, 255, 255]], 50);
         store.set_picture(5, Some(&gif)).unwrap();
         assert!(!store.picture_path(5, "png").exists());
-        assert!(store.view().profiles[4].animated);
-        assert!(store.view().profiles[4].picture.is_some());
+        assert!(store.view(DISPLAY).profiles[4].animated);
+        assert!(store.view(DISPLAY).profiles[4].picture.is_some());
         assert!(matches!(
             store.active_picture(),
-            Ok(Some(Picture::Animated { .. }))
+            // A new picture starts without the old area.
+            Ok(Some((Picture::Animated { .. }, None)))
         ));
 
         store.delete(5).unwrap();
-        assert_eq!(store.view().active, None);
+        assert_eq!(store.view(DISPLAY).active, None);
         assert!(store.find_picture(5).is_none());
         assert!(store.activate(5).is_err());
     }
@@ -544,7 +671,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         fs::write(folder.path().join("profiles.json"), "{").unwrap();
         let store = ProfileStore::load(folder.path().into());
-        assert_eq!(store.view().profiles.len(), 4);
+        assert_eq!(store.view(DISPLAY).profiles.len(), 4);
         assert!(folder.path().join("profiles.damaged.json").exists());
     }
 }

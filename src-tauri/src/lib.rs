@@ -10,7 +10,7 @@ use tauri::Manager;
 use devices::AdapterRegistry;
 use ocypus::{Lcd, OcypusLcdAdapter};
 use profiles::ProfileStore;
-use rgb::openrgb::OpenRgbAdapter;
+use rgb::{msi_memory::MsiMemoryAdapter, nuphy::NuphyAdapter, openrgb::OpenRgbAdapter};
 
 pub fn run() {
     tauri::Builder::default()
@@ -24,6 +24,8 @@ pub fn run() {
             let lcd = Lcd::start();
             app.manage(AdapterRegistry::new(vec![
                 Box::new(OpenRgbAdapter::default()),
+                Box::new(MsiMemoryAdapter::default()),
+                Box::new(NuphyAdapter::default()),
                 Box::new(OcypusLcdAdapter::new(lcd.clone())),
             ]));
             app.manage(lcd);
@@ -33,6 +35,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_device_snapshot,
             commands::apply_lighting,
+            commands::set_memory_access,
             commands::get_profiles,
             commands::apply_profile,
             commands::create_profile,
@@ -42,6 +45,8 @@ pub fn run() {
             commands::set_apply_on_start,
             commands::choose_profile_picture,
             commands::remove_profile_picture,
+            commands::get_crop_source,
+            commands::set_profile_crop,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

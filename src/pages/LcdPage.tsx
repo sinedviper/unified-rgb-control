@@ -39,7 +39,7 @@ export function LcdPage() {
           <img
             src={profile.picture}
             alt="Picture on the display"
-            className="aspect-4/3 w-full rounded-xl border object-cover"
+            className="w-full rounded-xl border"
           />
           <figcaption className="mt-4 mb-5 text-sm text-muted-foreground">
             From the profile {profile.name}. It is shown while this app is

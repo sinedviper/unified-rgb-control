@@ -57,7 +57,10 @@ cargo test
 
 - OpenRGB must keep running; the app controls devices through it.
 - ARGB headers light only as many LEDs as are configured for them in OpenRGB.
-- RAM is not listed, because OpenRGB cannot reach it without PawnIO.
+- Memory lighting goes through MSI Center, which has to be installed. Allow it once on
+  the dashboard.
+- The NuPhy Air75 V3 changes its light only on the USB cable in wired mode. It keeps the
+  color afterwards, also on the wireless dongle.
 - The display can be used by one program at a time: quit Ocypus Display, including
   its tray icon, before applying a profile with a picture.
 - The picture is shown only while this app runs. GIF and WebP can be animated

@@ -5,7 +5,8 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 export type Rgb = [number, number, number];
 
-export type IntegrationState = 'connected' | 'disconnected' | 'error';
+export type IntegrationState =
+  'connected' | 'disconnected' | 'needsAccess' | 'error';
 
 export interface Integration {
   id: string;
@@ -38,7 +39,8 @@ export interface DeviceZone {
   /** Position in the device's zone list, used to address the zone. */
   index: number;
   name: string;
-  ledCount: number;
+  /** Null if the device does not tell. */
+  ledCount: number | null;
   color: Rgb | null;
   /** Percent. */
   brightness: number;
@@ -72,6 +74,31 @@ export interface Profiles {
   profiles: Profile[];
   active: number | null;
   applyOnStart: boolean;
+  display: DisplaySize;
+}
+
+export interface DisplaySize {
+  width: number;
+  height: number;
+  /** False while the display has not been asked. */
+  confirmed: boolean;
+}
+
+/** The visible area, as fractions of the picture's size. */
+export interface Crop {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface CropSource {
+  /** Data URL of the whole picture. */
+  picture: string;
+  width: number;
+  height: number;
+  crop: Crop | null;
+  display: DisplaySize;
 }
 
 function requireTauri() {
@@ -94,6 +121,11 @@ export async function applyLighting(
 ): Promise<void> {
   requireTauri();
   return invoke('apply_lighting', { ...target, lighting });
+}
+
+/** Shows the administrator prompt of Windows. */
+export async function setMemoryAccess(allow: boolean): Promise<void> {
+  return invoke('set_memory_access', { allow });
 }
 
 export async function getProfiles(): Promise<Profiles> {
@@ -127,8 +159,16 @@ export async function setApplyOnStart(enabled: boolean): Promise<void> {
   return invoke('set_apply_on_start', { enabled });
 }
 
-/** Opens a file dialog; resolves without changes if it is cancelled. */
-export async function chooseProfilePicture(id: number): Promise<void> {
+export async function getCropSource(id: number): Promise<CropSource> {
+  return invoke<CropSource>('get_crop_source', { id });
+}
+
+export async function setProfileCrop(id: number, crop: Crop): Promise<void> {
+  return invoke('set_profile_crop', { id, crop });
+}
+
+/** Opens a file dialog; resolves to false if it is cancelled. */
+export async function chooseProfilePicture(id: number): Promise<boolean> {
   return invoke('choose_profile_picture', { id });
 }
 

@@ -23,7 +23,7 @@ const KIND_ICONS: Record<DeviceKind, LucideIcon> = {
 
 export function DeviceCard({ device }: { device: Device }) {
   const Icon = KIND_ICONS[device.kind];
-  const zones = device.zones.filter((zone) => zone.ledCount > 0);
+  const zones = device.zones.filter((zone) => zone.ledCount !== 0);
 
   return (
     <li className="flex flex-col rounded-xl border bg-card p-5">
@@ -44,7 +44,8 @@ export function DeviceCard({ device }: { device: Device }) {
           <div key={zone.name} className="flex justify-between gap-4">
             <dt className="text-muted-foreground">{zone.name}</dt>
             <dd className="flex items-center gap-2.5 tabular-nums">
-              {zone.ledCount} {zone.ledCount === 1 ? 'LED' : 'LEDs'}
+              {zone.ledCount !== null &&
+                `${zone.ledCount} ${zone.ledCount === 1 ? 'LED' : 'LEDs'}`}
               {device.supportsZones && zone.color && (
                 <Swatch color={zone.color} />
               )}

@@ -10,6 +10,8 @@ use adapters::DeviceAdapter;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum IntegrationState {
+    /// The user has to grant a permission first.
+    NeedsAccess,
     Connected,
     Disconnected,
     Error,
@@ -46,7 +48,8 @@ pub struct DeviceZone {
     /// Position in the device's zone list, used to address the zone.
     pub index: usize,
     pub name: String,
-    pub led_count: u32,
+    /// `None` if the device does not tell.
+    pub led_count: Option<u32>,
     pub color: Option<Rgb>,
     /// Percent.
     pub brightness: u8,

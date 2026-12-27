@@ -1,4 +1,4 @@
-//! Still and animated pictures.
+//! Still and animated pictures, and the area of them that is shown.
 
 use std::{
     fs,
@@ -10,13 +10,54 @@ use std::{
 use image::{
     AnimationDecoder, DynamicImage, Frames, ImageFormat, ImageReader, ImageResult, RgbImage,
     codecs::{gif::GifDecoder, webp::WebPDecoder},
+    imageops::{self, FilterType},
 };
+use serde::{Deserialize, Serialize};
 
 const MAX_ANIMATION_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_FRAMES: usize = 900;
 const STILL_DELAY: Duration = Duration::from_secs(1);
 
 pub type FrameSource = Box<dyn Iterator<Item = ImageResult<(RgbImage, Duration)>>>;
+
+/// The visible area, as fractions of the picture's size.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Crop {
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+}
+
+impl Crop {
+    pub fn is_valid(&self) -> bool {
+        // Allows for rounding in the frontend.
+        let fits = |start: f32, size: f32| start >= 0.0 && size > 0.0 && start + size <= 1.001;
+        fits(self.x, self.width) && fits(self.y, self.height)
+    }
+}
+
+/// Cuts out the chosen area, or the largest centered one, and scales it.
+pub fn fit(image: RgbImage, crop: Option<Crop>, width: u32, height: u32) -> RgbImage {
+    let image = match crop {
+        None => image,
+        Some(crop) => {
+            let part = |fraction: f32, size: u32| (fraction * size as f32).round() as u32;
+            let (full_width, full_height) = image.dimensions();
+            let x = part(crop.x, full_width).min(full_width - 1);
+            let y = part(crop.y, full_height).min(full_height - 1);
+            let crop_width = part(crop.width, full_width).clamp(1, full_width - x);
+            let crop_height = part(crop.height, full_height).clamp(1, full_height - y);
+            imageops::crop_imm(&image, x, y, crop_width, crop_height).to_image()
+        }
+    };
+    if image.dimensions() == (width, height) {
+        return image;
+    }
+    DynamicImage::from(image)
+        .resize_to_fill(width, height, FilterType::CatmullRom)
+        .into_rgb8()
+}
 
 #[derive(Clone)]
 pub enum Picture {
@@ -134,6 +175,35 @@ pub mod tests {
                 .encode_frame(Frame::from_parts(image, 0, 0, delay))
                 .unwrap();
         }
+    }
+
+    #[test]
+    fn shows_only_the_chosen_area() {
+        // Left half red, right half blue.
+        let image = RgbImage::from_fn(200, 100, |x, _| {
+            image::Rgb(if x < 100 { [255, 0, 0] } else { [0, 0, 255] })
+        });
+        let crop = |x, y, width, height| {
+            Some(Crop {
+                x,
+                y,
+                width,
+                height,
+            })
+        };
+        let right = fit(image.clone(), crop(0.55, 0.1, 0.4, 0.6), 64, 48);
+        assert_eq!(right.dimensions(), (64, 48));
+        assert!(right.pixels().all(|p| p.0 == [0, 0, 255]));
+        let centered = fit(image.clone(), None, 64, 48);
+        assert_eq!(centered.get_pixel(0, 0).0, [255, 0, 0]);
+        assert_eq!(centered.get_pixel(63, 0).0, [0, 0, 255]);
+        // Tiny areas at the edge must not panic.
+        fit(image, crop(1.0, 1.0, 0.0001, 0.0001), 64, 48);
+
+        assert!(crop(0.5, 0.0, 0.5, 1.0).unwrap().is_valid());
+        assert!(!crop(0.6, 0.0, 0.5, 1.0).unwrap().is_valid());
+        assert!(!crop(f32::NAN, 0.0, 0.5, 1.0).unwrap().is_valid());
+        assert!(!crop(0.0, 0.0, 0.0, 1.0).unwrap().is_valid());
     }
 
     #[test]

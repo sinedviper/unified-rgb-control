@@ -19,6 +19,7 @@ pub mod packet {
     pub const ACK: u32 = 10;
     pub const REQUEST_PROTOCOL_VERSION: u32 = 40;
     pub const SET_CLIENT_NAME: u32 = 50;
+    pub const RESIZE_ZONE: u32 = 1000;
     pub const UPDATE_LEDS: u32 = 1050;
     pub const UPDATE_MODE: u32 = 1101;
 }
@@ -177,6 +178,8 @@ pub struct Controller {
     pub kind: u32,
     pub name: String,
     pub vendor: String,
+    /// Names the OpenRGB driver.
+    pub description: String,
     pub active_mode: usize,
     pub modes: Vec<Mode>,
     pub zones: Vec<Zone>,
@@ -204,8 +207,9 @@ pub fn parse_controller(data: &[u8]) -> io::Result<Controller> {
     let kind = r.u32()?;
     let name = r.string()?;
     let vendor = r.string()?;
-    for _ in 0..4 {
-        r.skip_block()?; // description, version, serial, location
+    let description = r.string()?;
+    for _ in 0..3 {
+        r.skip_block()?; // version, serial, location
     }
     let mode_count = r.u16()?;
     let active_mode = r.u32()? as usize;
@@ -222,6 +226,7 @@ pub fn parse_controller(data: &[u8]) -> io::Result<Controller> {
         kind,
         name,
         vendor,
+        description,
         active_mode,
         modes,
         zones,
@@ -250,6 +255,10 @@ pub fn update_mode_data(index: usize, mode: &Mode) -> Vec<u8> {
         put_u32(out, index as u32);
         mode.write(out);
     })
+}
+
+pub fn resize_zone_data(zone: usize, led_count: u32) -> Vec<u8> {
+    [zone as u32, led_count].map(u32::to_le_bytes).concat()
 }
 
 pub fn update_leds_data(colors: &[u32]) -> Vec<u8> {
@@ -364,7 +373,7 @@ pub mod test_data {
     pub fn encode_controller(c: &Controller) -> Vec<u8> {
         with_size_prefix(|out| {
             put_u32(out, c.kind);
-            for text in [&c.name, &c.vendor, "description", "1.0", "", "bus"] {
+            for text in [&c.name, &c.vendor, &c.description, "1.0", "", "bus"] {
                 put_string(out, text);
             }
             out.extend_from_slice(&(c.modes.len() as u16).to_le_bytes());
@@ -412,6 +421,7 @@ mod tests {
             kind: 2,
             name: "GPU".into(),
             vendor: "Vendor".into(),
+            description: "Driver".into(),
             active_mode: 1,
             modes: vec![
                 mode(
