@@ -302,6 +302,10 @@ come from its source code; no code was copied, because it is GPL.
   errors (`cargo test real_display -- --ignored`). The largest frames (about 70 KB)
   take 26 ms each, so animations can run at up to about 38 frames per second.
 - Animated GIF and WebP are implemented.
+- WebM videos: the WebView decodes them frame by frame and the frontend joins the frames
+  to an animated WebP, so no video library is needed and everything else stays the same.
+  Verified in a test copy with VP9 videos of 6 to 38 s and one without a length; takes
+  1.4 to 1.6 times as long as the video. How they look on the display is not confirmed.
 - The user confirmed that it works on the real display.
 - The visible area of a picture can be chosen in the shape of the display.
 - Search for GIFs and pictures: GIF sites such as Giphy need an API key, so the GIFs are
@@ -311,7 +315,12 @@ come from its source code; no code was copied, because it is GPL.
 - Text and system readings are layers over the picture, stored per profile. Readings
   come from `sysinfo` and NVML. In an isolated test copy, the display accepted frames
   with layers without errors; how they look on it is not confirmed yet.
-- Open: CPU temperature, which needs a kernel driver.
+- Names of the motherboard and the memory come from the SMBIOS tables. Space and
+  temperature of the disks come from Windows without administrator rights. The SSD of
+  this PC answers the general temperature query with error 1117, so the NVMe health log
+  is read first.
+- Open: temperatures of the CPU, the memory and the motherboard, which need a kernel
+  driver.
 
 ### M6: Integration and polish
 

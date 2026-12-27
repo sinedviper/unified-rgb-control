@@ -58,6 +58,7 @@ pub fn run() {
                 Box::new(OcypusLcdAdapter::new(lcd.clone())),
             ]));
             app.manage(lcd);
+            app.manage(commands::ChosenVideo::default());
             app.manage(mouse);
             commands::adopt_led_counts(app.handle().clone());
             commands::apply_start_profile(app.handle().clone());
@@ -77,6 +78,8 @@ pub fn run() {
             commands::delete_profile,
             commands::set_apply_on_start,
             commands::choose_profile_picture,
+            commands::read_chosen_video,
+            commands::set_profile_video,
             commands::remove_profile_picture,
             commands::get_crop_source,
             commands::set_profile_crop,
@@ -110,6 +113,7 @@ pub fn run() {
             commands::choose_backup,
             commands::import_backup,
             commands::get_readings,
+            commands::get_disks,
             commands::get_system_info,
             commands::get_autostart,
             commands::set_autostart,

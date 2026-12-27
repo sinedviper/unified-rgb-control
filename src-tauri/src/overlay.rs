@@ -47,6 +47,8 @@ enum Sensor {
     GpuLoad,
     GpuTemperature,
     GpuMemoryLoad,
+    DiskLoad,
+    DiskTemperature,
 }
 
 /// Which part of the text is at `x`.
@@ -81,6 +83,8 @@ impl Layer {
             Sensor::GpuLoad => (readings.gpu_load, "%"),
             Sensor::GpuTemperature => (readings.gpu_temperature, "°C"),
             Sensor::GpuMemoryLoad => (readings.gpu_memory_load, "%"),
+            Sensor::DiskLoad => (readings.disk_load, "%"),
+            Sensor::DiskTemperature => (readings.disk_temperature, "°C"),
         };
         let value = value.map_or("–".into(), |value| format!("{value}{unit}"));
         format!("{label} {value}").trim_start().into()

@@ -82,14 +82,16 @@ cargo test
 - The display can be used by one program at a time: quit Ocypus Display, including
   its tray icon, before applying a profile with a picture.
 - The picture is shown only while this app runs. GIF and WebP can be animated
-  (up to 900 frames and 64 MB). Video is not supported.
+  (up to 900 frames and 64 MB). WebM videos are converted to an animated WebP when they
+  are added: the first minute, without sound, at 15 to 30 frames per second.
 - The LCD Display page can search for GIFs and pictures. The GIFs are the animated
   previews of the Steam Workshop, mostly 128 to 256 pixels wide, so they look soft on
   the display. The pictures come from wallhaven.cc. Both sites are only contacted while
   the search is open.
 - Text and live readings can be placed over the picture on the LCD Display page: CPU
-  load, RAM usage, and load, temperature and memory usage of an NVIDIA card. The CPU
-  temperature is missing because Windows does not give it without a kernel driver.
+  load, RAM usage, load, temperature and memory usage of an NVIDIA card, and usage and
+  temperature of the disk Windows is on. The temperatures of the CPU, the RAM and the
+  motherboard are missing because Windows does not give them without a kernel driver.
 
 - A profile can also change the look of Windows: the desktop picture or a Wallpaper
   Engine wallpaper, the lock screen picture, the accent color, dark or light mode, and

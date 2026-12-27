@@ -5,12 +5,16 @@ use std::{
     collections::{HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
+    sync::Mutex,
     thread,
     time::{Duration, Instant},
 };
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State};
+use tauri::{
+    AppHandle, Manager, State,
+    ipc::{InvokeBody, Request, Response},
+};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::{
@@ -27,7 +31,7 @@ use crate::{
         Screen, WindowsColors,
     },
     rgb::{msi_board, msi_memory, openrgb::OpenRgbAdapter},
-    system::{self, Readings, SystemInfo},
+    system::{self, Disk, Readings, SystemInfo},
     wallpapers::{Page, wallhaven, workshop},
 };
 
@@ -230,28 +234,88 @@ pub fn set_apply_on_start(store: State<'_, ProfileStore>, enabled: bool) -> Resu
     store.set_apply_on_start(enabled)
 }
 
-/// Lets the user pick a file. Returns false if they cancel.
+/// The video the user chose last. The frontend can only read this one.
+#[derive(Default)]
+pub struct ChosenVideo(Mutex<Option<PathBuf>>);
+
+const MAX_VIDEO_BYTES: u64 = 500 * 1024 * 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Choice {
+    Cancelled,
+    /// It is in the profile now.
+    Picture,
+    /// The frontend has to convert it, because only the WebView can play it.
+    Video,
+}
+
+/// Lets the user pick a file.
 #[tauri::command(async)]
 pub fn choose_profile_picture(
     app: AppHandle,
     store: State<'_, ProfileStore>,
     lcd: State<'_, Lcd>,
+    video: State<'_, ChosenVideo>,
     id: u32,
-) -> Result<bool, String> {
+) -> Result<Choice, String> {
     let Some(file) = app
         .dialog()
         .file()
-        .add_filter("Pictures", &["png", "jpg", "jpeg", "webp", "gif", "bmp"])
+        .add_filter(
+            "Pictures and videos",
+            &["png", "jpg", "jpeg", "webp", "gif", "bmp", "webm"],
+        )
         .blocking_pick_file()
     else {
-        return Ok(false);
+        return Ok(Choice::Cancelled);
     };
     let path = file.into_path().map_err(|e| e.to_string())?;
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("webm"))
+    {
+        *video.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
+        return Ok(Choice::Video);
+    }
     store.set_picture(id, Some(&path))?;
     if store.is_active(id) {
         show_active_picture(&store, &lcd)?;
     }
-    Ok(true)
+    Ok(Choice::Picture)
+}
+
+#[tauri::command(async)]
+pub fn read_chosen_video(video: State<'_, ChosenVideo>) -> Result<Response, String> {
+    let path = video.0.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let path = path.ok_or("Choose a video first")?;
+    let failed = |e: std::io::Error| format!("Could not read the video: {e}");
+    if fs::metadata(&path).map_err(failed)?.len() > MAX_VIDEO_BYTES {
+        return Err("The video can be at most 500 MB".into());
+    }
+    fs::read(&path).map(Response::new).map_err(failed)
+}
+
+/// Takes the converted video as the body, and the profile in a header.
+#[tauri::command(async)]
+pub fn set_profile_video(
+    store: State<'_, ProfileStore>,
+    lcd: State<'_, Lcd>,
+    request: Request<'_>,
+) -> Result<(), String> {
+    let id = request
+        .headers()
+        .get("profile")
+        .and_then(|id| id.to_str().ok()?.parse().ok())
+        .ok_or("The profile is missing")?;
+    let InvokeBody::Raw(data) = request.body() else {
+        return Err("The video is missing".into());
+    };
+    store.set_picture_data(id, data.clone())?;
+    if store.is_active(id) {
+        show_active_picture(&store, &lcd)?;
+    }
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -660,6 +724,11 @@ pub fn import_backup(
         problems,
         previous: store.previous_backup(),
     })
+}
+
+#[tauri::command(async)]
+pub fn get_disks() -> Vec<Disk> {
+    system::disks()
 }
 
 #[tauri::command(async)]

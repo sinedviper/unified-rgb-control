@@ -1,5 +1,9 @@
 //! Load and temperature of the PC, as far as Windows and the NVIDIA driver tell
-//! them without administrator rights. The CPU temperature is not among them.
+//! them without administrator rights. The temperatures of the CPU, the memory and
+//! the motherboard are not among them.
+
+mod disks;
+mod smbios;
 
 use std::{
     sync::{Mutex, MutexGuard, OnceLock},
@@ -10,7 +14,12 @@ use nvml_wrapper::{Nvml, enum_wrappers::device::TemperatureSensor};
 use serde::Serialize;
 use sysinfo::{MINIMUM_CPU_UPDATE_INTERVAL, System};
 
+pub use disks::Disk;
+use smbios::Hardware;
+
 const MAX_AGE: Duration = Duration::from_secs(1);
+/// Disks change slowly.
+const MAX_DISK_AGE: Duration = Duration::from_secs(10);
 
 /// Percent and degrees Celsius. `None` if it cannot be read on this PC.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
@@ -21,6 +30,9 @@ pub struct Readings {
     pub gpu_load: Option<u8>,
     pub gpu_temperature: Option<u8>,
     pub gpu_memory_load: Option<u8>,
+    /// Of the disk Windows is on.
+    pub disk_load: Option<u8>,
+    pub disk_temperature: Option<u8>,
 }
 
 /// What the readings belong to. `None` if it cannot be read on this PC.
@@ -32,12 +44,16 @@ pub struct SystemInfo {
     memory_bytes: u64,
     gpu: Option<String>,
     gpu_memory_bytes: Option<u64>,
+    #[serde(flatten)]
+    hardware: Hardware,
 }
 
 struct Monitor {
     system: System,
     nvml: Option<Nvml>,
     readings: Readings,
+    disks: Vec<Disk>,
+    disks_read_at: Instant,
     /// The CPU load is an average since the previous reading.
     read_at: Instant,
 }
@@ -54,6 +70,8 @@ impl Monitor {
             system,
             nvml,
             readings: Readings::default(),
+            disks: disks::read(),
+            disks_read_at: Instant::now(),
             read_at: Instant::now(),
         };
         monitor.refresh();
@@ -63,9 +81,19 @@ impl Monitor {
     fn refresh(&mut self) {
         self.system.refresh_cpu_usage();
         self.system.refresh_memory();
+        if self.disks_read_at.elapsed() >= MAX_DISK_AGE {
+            self.disks = disks::read();
+            self.disks_read_at = Instant::now();
+        }
+        let disk = self.disks.first();
         self.readings = Readings {
             cpu_load: Some(self.system.global_cpu_usage().round().clamp(0.0, 100.0) as u8),
             memory_load: percent(self.system.used_memory(), self.system.total_memory()),
+            disk_load: disk.and_then(|disk| {
+                let (used, total) = disk.usage();
+                percent(used, total)
+            }),
+            disk_temperature: disk.and_then(|disk| disk.temperature),
             ..Readings::default()
         };
         // With several cards, only the first one is read.
@@ -108,16 +136,26 @@ pub fn info() -> SystemInfo {
         memory_bytes: monitor.system.total_memory(),
         gpu: gpu.as_ref().and_then(|gpu| gpu.name().ok()),
         gpu_memory_bytes: gpu.and_then(|gpu| gpu.memory_info().ok()).map(|m| m.total),
+        hardware: smbios::read(),
     }
 }
 
-/// At most a second old.
-pub fn readings() -> Readings {
+fn fresh_monitor() -> MutexGuard<'static, Monitor> {
     let mut monitor = monitor();
     if monitor.read_at.elapsed() >= MAX_AGE {
         monitor.refresh();
     }
-    monitor.readings
+    monitor
+}
+
+/// At most a second old.
+pub fn readings() -> Readings {
+    fresh_monitor().readings
+}
+
+/// At most ten seconds old. The disk of Windows comes first.
+pub fn disks() -> Vec<Disk> {
+    fresh_monitor().disks.clone()
 }
 
 #[cfg(test)]

@@ -1,7 +1,17 @@
-import { Cpu, Gpu, MemoryStick, type LucideIcon } from 'lucide-react';
+import {
+  CircuitBoard,
+  Cpu,
+  Gpu,
+  HardDrive,
+  MemoryStick,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
+  getDisks,
   getSystemInfo,
+  type Disk,
+  type MemoryModules,
   type Readings,
   type SystemInfo,
 } from '@/services/backend';
@@ -10,8 +20,15 @@ function gigabytes(bytes: number) {
   return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
+/** Such as "2 × 16 GB DDR5-6400". */
+function describe({ count, megabytesEach, kind, speed }: MemoryModules) {
+  const type = [kind, speed].filter(Boolean).join('-');
+  return `${count} × ${megabytesEach / 1024} GB ${type}`.trimEnd();
+}
+
 export function SystemLoad({ readings }: { readings: Readings | null }) {
   const [info, setInfo] = useState<SystemInfo | null>(null);
+  const [disks, setDisks] = useState<Disk[]>([]);
 
   useEffect(() => {
     let ignore = false;
@@ -24,6 +41,18 @@ export function SystemLoad({ readings }: { readings: Readings | null }) {
     };
   }, []);
 
+  // Together with the readings, which stop while the window is hidden.
+  useEffect(() => {
+    let ignore = false;
+    getDisks().then(
+      (loaded) => !ignore && setDisks(loaded),
+      (reason: unknown) => console.error(reason),
+    );
+    return () => {
+      ignore = true;
+    };
+  }, [readings]);
+
   return (
     <section>
       <div className="flex items-baseline justify-between gap-4">
@@ -32,16 +61,31 @@ export function SystemLoad({ readings }: { readings: Readings | null }) {
           <span className="text-sm text-muted-foreground">{info.os}</span>
         )}
       </div>
-      <div className="mt-3 grid gap-4 md:grid-cols-3">
+      <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Tile icon={Cpu} title="Processor" detail={info?.cpu}>
           <Load label="Load" value={readings?.cpuLoad} />
         </Tile>
         <Tile
           icon={MemoryStick}
           title="Memory"
-          detail={info && `${gigabytes(info.memoryBytes)} usable`}
+          detail={
+            info?.memory
+              .map(({ name }) => name)
+              .filter(Boolean)
+              .join(', ') || null
+          }
         >
           <Load label="In use" value={readings?.memoryLoad} />
+          <dl className="mt-4 space-y-1 text-sm">
+            {info?.memory.map((modules) => (
+              <Row
+                key={describe(modules)}
+                label="Modules"
+                value={describe(modules)}
+              />
+            ))}
+            <Row label="Usable" value={info && gigabytes(info.memoryBytes)} />
+          </dl>
         </Tile>
         <Tile
           icon={Gpu}
@@ -68,8 +112,48 @@ export function SystemLoad({ readings }: { readings: Readings | null }) {
             />
           </dl>
         </Tile>
+        <Tile
+          icon={CircuitBoard}
+          title="Motherboard"
+          detail={info?.motherboard}
+        >
+          <dl className="mt-4 space-y-1 text-sm">
+            <Row label="BIOS version" value={info?.bios} />
+          </dl>
+        </Tile>
+        {disks.map((disk, index) => (
+          <DiskTile key={index} disk={disk} />
+        ))}
       </div>
     </section>
+  );
+}
+
+function DiskTile({ disk }: { disk: Disk }) {
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+  const total = sum(disk.volumes.map((volume) => volume.bytes));
+  const used = sum(disk.volumes.map((volume) => volume.usedBytes));
+  return (
+    <Tile
+      icon={HardDrive}
+      title={disk.isSsd ? 'SSD' : 'Hard disk'}
+      detail={disk.name}
+    >
+      <Load
+        label={`Full, of ${gigabytes(disk.bytes)}`}
+        value={total > 0 ? Math.round((used / total) * 100) : null}
+      />
+      <dl className="mt-4 space-y-1 text-sm">
+        <Row label="Temperature" value={disk.temperature} unit=" °C" />
+        {disk.volumes.map(({ letter, bytes, usedBytes }) => (
+          <Row
+            key={letter}
+            label={`Free on ${letter}:`}
+            value={`${gigabytes(bytes - usedBytes)} of ${gigabytes(bytes)}`}
+          />
+        ))}
+      </dl>
+    </Tile>
   );
 }
 
@@ -132,11 +216,11 @@ function Load({
 function Row({
   label,
   value = null,
-  unit,
+  unit = '',
 }: {
   label: string;
-  value: number | null | undefined;
-  unit: string;
+  value: number | string | null | undefined;
+  unit?: string;
 }) {
   return (
     <div className="flex justify-between gap-4">

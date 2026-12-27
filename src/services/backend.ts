@@ -246,6 +246,9 @@ export interface Readings {
   gpuLoad: number | null;
   gpuTemperature: number | null;
   gpuMemoryLoad: number | null;
+  /** Of the disk Windows is on. */
+  diskLoad: number | null;
+  diskTemperature: number | null;
 }
 
 /** What the readings belong to. Null if it cannot be read on this PC. */
@@ -255,6 +258,30 @@ export interface SystemInfo {
   memoryBytes: number;
   gpu: string | null;
   gpuMemoryBytes: number | null;
+  motherboard: string | null;
+  bios: string | null;
+  /** One entry for each kind of module. */
+  memory: MemoryModules[];
+}
+
+export interface MemoryModules {
+  name: string | null;
+  count: number;
+  megabytesEach: number;
+  /** Such as "DDR5". */
+  kind: string | null;
+  /** Transfers per second in millions, as it runs now. */
+  speed: number | null;
+}
+
+export interface Disk {
+  name: string;
+  isSsd: boolean;
+  bytes: number;
+  /** Degrees Celsius. */
+  temperature: number | null;
+  /** Those with a drive letter. */
+  volumes: { letter: string; bytes: number; usedBytes: number }[];
 }
 
 export type Sensor = keyof Readings;
@@ -486,13 +513,35 @@ export async function getReadings(): Promise<Readings> {
   return invoke<Readings>('get_readings');
 }
 
+/** The disk of Windows comes first. */
+export async function getDisks(): Promise<Disk[]> {
+  return invoke<Disk[]>('get_disks');
+}
+
 export async function getSystemInfo(): Promise<SystemInfo> {
   return invoke<SystemInfo>('get_system_info');
 }
 
-/** Opens a file dialog; resolves to false if it is cancelled. */
-export async function chooseProfilePicture(id: number): Promise<boolean> {
+/** Opens a file dialog. A video still has to be converted. */
+export async function chooseProfilePicture(
+  id: number,
+): Promise<'cancelled' | 'picture' | 'video'> {
   return invoke('choose_profile_picture', { id });
+}
+
+/** The video that was just chosen. */
+export async function readChosenVideo(): Promise<ArrayBuffer> {
+  return invoke('read_chosen_video');
+}
+
+/** Takes the video as an animated WebP picture. */
+export async function setProfileVideo(
+  id: number,
+  picture: Uint8Array,
+): Promise<void> {
+  return invoke('set_profile_video', picture, {
+    headers: { profile: String(id) },
+  });
 }
 
 /** Wallpapers of the Workshop whose preview is a GIF. */

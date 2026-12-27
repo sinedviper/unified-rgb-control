@@ -15,8 +15,10 @@ import {
   chooseProfilePicture,
   getCropSource,
   getProfileLayers,
+  readChosenVideo,
   removeProfilePicture,
   setProfileLayers,
+  setProfileVideo,
   type CropSource,
   type DisplaySize,
   type Layer,
@@ -29,6 +31,7 @@ import { DisplayCanvas } from './DisplayCanvas';
 import { DisplaySearch } from './DisplaySearch';
 import { layerName, MAX_LAYERS, newLayer, SENSORS } from './layers';
 import { LayerSettings } from './LayerSettings';
+import { convertVideo } from './video';
 
 const SAVE_DELAY_MS = 250;
 
@@ -52,6 +55,10 @@ export function DisplayEditor({
   const [cropping, setCropping] = useState(false);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Percent of the video that is converted. */
+  const [progress, setProgress] = useState<number | null>(null);
+  const conversion = useRef<AbortController | null>(null);
+  useEffect(() => () => conversion.current?.abort(), []);
   const readings = useReadings();
   const save = useSavedLayers(id, setError, load);
 
@@ -106,7 +113,28 @@ export function DisplayEditor({
   async function choosePicture() {
     let chosen = false;
     const worked = await run(id, async () => {
-      chosen = await chooseProfilePicture(id);
+      const choice = await chooseProfilePicture(id);
+      chosen = choice === 'picture';
+      if (choice !== 'video') return;
+      const controller = new AbortController();
+      conversion.current = controller;
+      setProgress(0);
+      try {
+        const { picture: converted, isCut } = await convertVideo(
+          await readChosenVideo(),
+          display,
+          controller.signal,
+          setProgress,
+        );
+        await setProfileVideo(id, converted);
+        chosen = true;
+        if (isCut)
+          return ['The video is long, so only the first minute is used.'];
+      } catch (reason) {
+        if (!controller.signal.aborted) throw reason;
+      } finally {
+        setProgress(null);
+      }
     });
     if (!worked || !chosen) return;
     setPictureVersion((version) => version + 1);
@@ -251,8 +279,25 @@ export function DisplayEditor({
                 disabled={busy !== null}
                 onClick={() => void choosePicture()}
               >
-                {hasPicture ? 'Change picture' : 'Choose picture'}
+                {hasPicture ? 'Change picture' : 'Choose picture or video'}
               </Button>
+              {progress !== null && (
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span role="status" className="tabular-nums">
+                    {progress < 100
+                      ? `Converting video: ${progress}%`
+                      : 'Checking video…'}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={progress === 100}
+                    onClick={() => conversion.current?.abort()}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -283,7 +328,8 @@ export function DisplayEditor({
                 </>
               )}
               <p className="mt-1 text-sm text-muted-foreground">
-                PNG, JPEG, BMP, WebP or GIF, also animated.
+                PNG, JPEG, BMP, WebP or GIF, also animated, and WebM videos of
+                up to a minute, without sound.
               </p>
             </div>
           )}

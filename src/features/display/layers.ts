@@ -12,6 +12,8 @@ export const SENSORS: Record<
   gpuLoad: { name: 'GPU load', label: 'GPU', unit: '%' },
   gpuTemperature: { name: 'GPU temperature', label: 'GPU', unit: '°C' },
   gpuMemoryLoad: { name: 'GPU memory usage', label: 'VRAM', unit: '%' },
+  diskLoad: { name: 'Disk usage', label: 'SSD', unit: '%' },
+  diskTemperature: { name: 'Disk temperature', label: 'SSD', unit: '°C' },
 };
 
 export const SENSOR_IDS = Object.keys(SENSORS) as Sensor[];
