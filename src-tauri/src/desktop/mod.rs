@@ -171,6 +171,36 @@ fn open_key(path: &str) -> io::Result<RegKey> {
     Ok(key)
 }
 
+/// What this app takes over from Windows for its own window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct WindowLook {
+    /// The shade Windows uses in dark apps. `None` if it cannot be read.
+    accent: Option<Rgb>,
+    pub transparency: bool,
+}
+
+pub fn window_look() -> WindowLook {
+    let user = RegKey::predef(HKEY_CURRENT_USER);
+    let palette = user
+        .open_subkey(ACCENT_KEY)
+        .and_then(|key| key.get_raw_value("AccentPalette"));
+    WindowLook {
+        accent: palette.ok().and_then(|value| light_accent(&value.bytes)),
+        transparency: user
+            .open_subkey(MODE_KEY)
+            .and_then(|key| key.get_value::<u32, _>("EnableTransparency"))
+            .is_ok_and(|enabled| enabled != 0),
+    }
+}
+
+/// The second of eight shades with four bytes each.
+fn light_accent(palette: &[u8]) -> Option<Rgb> {
+    match palette.get(4..7)? {
+        &[r, g, b] => Some(Rgb([r, g, b])),
+        _ => None,
+    }
+}
+
 fn write_mode(mode: Mode) -> io::Result<()> {
     let key = open_key(MODE_KEY)?;
     let light = u32::from(mode == Mode::Light);
@@ -263,6 +293,12 @@ mod tests {
         assert_eq!(abgr(accent), 4_291_016_448);
         let palette = accent_palette(accent);
         assert_eq!(palette[3], accent);
+        let bytes: Vec<u8> = palette
+            .iter()
+            .flat_map(|Rgb([r, g, b])| [*r, *g, *b, 0])
+            .collect();
+        assert_eq!(light_accent(&bytes), Some(palette[1]));
+        assert_eq!(light_accent(&[]), None);
         assert_eq!(palette[4], Rgb([0x00, 0x9f, 0xaa]));
     }
 

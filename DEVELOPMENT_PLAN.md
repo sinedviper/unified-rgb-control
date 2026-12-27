@@ -163,6 +163,10 @@ commands/ → devices/AdapterRegistry → DeviceAdapter
   from those, so unsupported effects never appear.
 - `profiles` stores profiles in `profiles.json` and pictures as PNG in the app data
   folder. Devices are stored by name, because OpenRGB IDs change on restart.
+- `background` gives the window the accent color and the transparency of Windows: it
+  checks the registry every second and tells the page (`useWindowLook`). All colors in
+  `index.css` come from that accent. The page covers 60% of the blurred background, so
+  that gray text stays readable over a white window.
 - `desktop` changes the look of Windows: `IDesktopWallpaper`, `LockScreen`, the
   registry for accent color, mode and transparency, the command line of Wallpaper
   Engine, and the settings file of Smooth 0.6.0.

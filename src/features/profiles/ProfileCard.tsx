@@ -52,7 +52,7 @@ export function ProfileCard({
           </>
         )}
         {animated && (
-          <span className="absolute bottom-2 left-2 rounded-md bg-background/80 px-2 py-0.5 text-xs text-foreground">
+          <span className="absolute bottom-2 left-2 rounded-md bg-popover/80 px-2 py-0.5 text-xs text-foreground">
             Animated
           </span>
         )}

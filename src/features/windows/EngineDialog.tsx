@@ -32,7 +32,7 @@ export function EngineDialog({
       ref={dialog}
       onClose={onClose}
       aria-label="Choose a Wallpaper Engine wallpaper"
-      className="m-auto w-[min(52rem,92vw)] rounded-xl border bg-card p-6 text-foreground backdrop:bg-black/70"
+      className="m-auto w-[min(52rem,92vw)] rounded-xl border bg-popover p-6 text-foreground backdrop:bg-black/70"
     >
       <h2 className="text-base font-semibold">Wallpaper Engine</h2>
       <p className="mt-1 mb-4 text-sm text-muted-foreground" role="status">

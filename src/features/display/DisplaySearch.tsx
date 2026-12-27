@@ -213,7 +213,7 @@ function Results({
               className="w-full bg-background object-cover"
             />
             {(id === loading || id === chosen) && (
-              <span className="absolute inset-x-0 bottom-0 bg-background/80 py-1 text-xs">
+              <span className="absolute inset-x-0 bottom-0 bg-popover/80 py-1 text-xs">
                 {id === loading ? 'Downloading…' : 'Chosen'}
               </span>
             )}

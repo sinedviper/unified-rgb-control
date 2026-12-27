@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
+import { useWindowLook } from '@/components/useWindowLook';
 import { AppShell } from '@/components/AppShell';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { DevicesPage } from '@/pages/DevicesPage';
@@ -17,6 +18,7 @@ import { useDeviceStore } from '@/stores/deviceStore';
 const REFRESH_INTERVAL_MS = 3000;
 
 export function App() {
+  useWindowLook();
   const refresh = useDeviceStore((state) => state.refresh);
 
   // Picks up devices and OpenRGB starting or stopping. Each refresh waits for

@@ -1,5 +1,6 @@
 import { getVersion } from '@tauri-apps/api/app';
 import { invoke, isTauri } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 // These types mirror devices, profiles, overlay and system in src-tauri/src.
@@ -760,4 +761,23 @@ export async function setProfileFans(
 /** Shows the administrator prompt of Windows. */
 export async function setFanHelper(install: boolean): Promise<void> {
   return invoke('set_fan_helper', { install });
+}
+
+/** What the window takes over from Windows. */
+export interface WindowLook {
+  accent: Rgb | null;
+  transparency: boolean;
+}
+
+export async function getWindowLook(): Promise<WindowLook> {
+  requireTauri();
+  return invoke<WindowLook>('get_window_look');
+}
+
+/** Resolves to a function that ends it. */
+export async function onWindowLook(
+  handler: (look: WindowLook) => void,
+): Promise<() => void> {
+  requireTauri();
+  return listen<WindowLook>('window-look', ({ payload }) => handler(payload));
 }

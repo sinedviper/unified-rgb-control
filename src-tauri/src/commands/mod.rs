@@ -19,7 +19,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::{
     background::{self, Autostart},
-    desktop::{Desktop, Wallpaper, engine, smooth},
+    desktop::{self, Desktop, Wallpaper, engine, smooth},
     devices::{AdapterRegistry, DeviceSnapshot, Lighting},
     fans::{self, Fans, FansView, curve::Curves},
     mouse::{self, Mouse},
@@ -812,6 +812,11 @@ pub fn set_fan_helper(
         store.select_fans(None)?;
     }
     Ok(())
+}
+
+#[tauri::command(async)]
+pub fn get_window_look() -> desktop::WindowLook {
+    desktop::window_look()
 }
 
 #[tauri::command(async)]

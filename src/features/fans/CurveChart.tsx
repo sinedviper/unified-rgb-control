@@ -100,7 +100,7 @@ export function CurveChart({
             cy={y(point.speed)}
             r={active === index ? 6 : 5}
             strokeWidth={2}
-            className="fill-primary stroke-card"
+            className="fill-primary stroke-popover"
           />
         </g>
       ))}
@@ -111,7 +111,7 @@ export function CurveChart({
           textAnchor="middle"
           paintOrder="stroke"
           strokeWidth={4}
-          className="pointer-events-none fill-foreground stroke-card text-xs font-medium"
+          className="pointer-events-none fill-foreground stroke-popover text-xs font-medium"
         >
           {shown.temperature} °C, {shown.speed}%
         </text>

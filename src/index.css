@@ -2,29 +2,48 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* The app is dark-only, so tokens are defined once. Names follow shadcn/ui. */
+/*
+ * The app is dark-only, so tokens are defined once. Names follow shadcn/ui.
+ * All colors take the hue of the accent color of Windows, see useWindowLook.
+ */
 :root {
   color-scheme: dark;
   --radius: 0.5rem;
-  --background: oklch(0.17 0.01 235);
-  --foreground: oklch(0.94 0.008 225);
-  --card: oklch(0.205 0.012 235);
+  --windows-accent: oklch(0.86 0.06 220);
+  --background: oklch(from var(--windows-accent) 0.17 min(c, 0.006) h);
+  --page: var(--background);
+  --foreground: oklch(from var(--windows-accent) 0.94 min(c, 0.008) h);
+  --card: oklch(from var(--windows-accent) 0.205 min(c, 0.012) h);
   --card-foreground: var(--foreground);
-  --popover: var(--card);
+  --popover: oklch(from var(--windows-accent) 0.205 min(c, 0.012) h);
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.86 0.06 220);
-  --primary-foreground: oklch(0.2 0.02 235);
-  --secondary: oklch(0.26 0.014 235);
+  /* Bright enough for dark text on it. */
+  --primary: oklch(from var(--windows-accent) max(l, 0.68) c h);
+  --primary-foreground: oklch(from var(--windows-accent) 0.18 min(c, 0.02) h);
+  --secondary: oklch(from var(--windows-accent) 0.26 min(c, 0.014) h);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.24 0.012 235);
-  --muted-foreground: oklch(0.71 0.018 230);
-  --accent: oklch(0.25 0.016 235);
+  --muted: oklch(from var(--windows-accent) 0.24 min(c, 0.012) h);
+  --muted-foreground: oklch(from var(--windows-accent) 0.71 min(c, 0.018) h);
+  --accent: oklch(from var(--windows-accent) 0.25 min(c, 0.016) h);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.7 0.15 25);
-  --border: oklch(0.285 0.014 235);
-  --input: oklch(0.32 0.014 235);
-  --ring: oklch(0.78 0.08 220);
-  --sidebar: oklch(0.145 0.01 235);
+  --border: oklch(from var(--windows-accent) 0.285 min(c, 0.014) h);
+  --input: oklch(from var(--windows-accent) 0.32 min(c, 0.014) h);
+  --ring: var(--primary);
+  --sidebar: oklch(from var(--windows-accent) 0.145 min(c, 0.006) h);
+}
+
+/* Windows blurs what is behind the window. Lists and dialogs stay solid. */
+:root.glass {
+  --page: oklch(from var(--windows-accent) 0.17 min(c, 0.01) h / 0.6);
+  --background: oklch(0 0 0 / 0.25);
+  --sidebar: oklch(0 0 0 / 0.1);
+  --card: oklch(1 0 0 / 0.05);
+  --muted: oklch(1 0 0 / 0.1);
+  --accent: oklch(1 0 0 / 0.09);
+  --border: oklch(1 0 0 / 0.1);
+  --input: oklch(1 0 0 / 0.16);
+  --muted-foreground: oklch(from var(--windows-accent) 0.82 min(c, 0.018) h);
 }
 
 @theme inline {
@@ -36,6 +55,7 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --color-background: var(--background);
+  --color-page: var(--page);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -61,6 +81,10 @@
     @apply border-border;
   }
 
+  option {
+    @apply bg-popover;
+  }
+
   html,
   body,
   #root {
@@ -68,7 +92,7 @@
   }
 
   body {
-    @apply bg-background font-sans text-foreground antialiased;
+    @apply bg-page font-sans text-foreground antialiased;
   }
 }
 

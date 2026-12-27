@@ -1,16 +1,24 @@
-//! Keeps the app running in the tray and starts it with Windows.
+//! Keeps the app running in the tray, starts it with Windows, and gives the
+//! window the look of Windows.
+
+use std::{thread, time::Duration};
 
 use serde::Serialize;
 use tauri::{
-    App, AppHandle, Manager, Window, WindowEvent,
+    App, AppHandle, Emitter, Manager, Window, WindowEvent,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    window::{Effect, EffectsBuilder},
 };
 use tauri_plugin_autostart::ManagerExt;
+
+use crate::desktop::{self, WindowLook};
 
 /// Passed by Windows at startup, so that the window stays closed.
 pub const HIDDEN_ARGUMENT: &str = "--hidden";
 const WINDOW: &str = "main";
+const LOOK_CHANGED: &str = "window-look";
+const CHECK_LOOK: Duration = Duration::from_secs(1);
 
 pub fn show_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(WINDOW) {
@@ -51,10 +59,43 @@ pub fn set_up(app: &App) -> tauri::Result<()> {
     }
     tray.build(app)?;
 
+    follow_windows(app.handle().clone());
     if !std::env::args().any(|argument| argument == HIDDEN_ARGUMENT) {
         show_window(app.handle());
     }
     Ok(())
+}
+
+/// Takes over accent color and transparency, also when they change later.
+fn follow_windows(app: AppHandle) {
+    let mut look = desktop::window_look();
+    set_glass(&app, look);
+    thread::spawn(move || {
+        loop {
+            thread::sleep(CHECK_LOOK);
+            let next = desktop::window_look();
+            if next != look {
+                if next.transparency != look.transparency {
+                    set_glass(&app, next);
+                }
+                look = next;
+                let _ = app.emit(LOOK_CHANGED, look);
+            }
+        }
+    });
+}
+
+/// Blurs what is behind the window. The page itself leaves room for it.
+fn set_glass(app: &AppHandle, look: WindowLook) {
+    let Some(window) = app.get_webview_window(WINDOW) else {
+        return;
+    };
+    let effects = look
+        .transparency
+        .then(|| EffectsBuilder::new().effect(Effect::Acrylic).build());
+    if let Err(error) = window.set_effects(effects) {
+        log::warn!("could not change the transparency: {error}");
+    }
 }
 
 /// Closing the window only hides it. The tray menu quits the app.
