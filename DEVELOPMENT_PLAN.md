@@ -201,8 +201,9 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
 
 ### M3: Effects (done, looks to be confirmed by the user)
 
-- Each device offers the effects it has. "All devices" offers all of them and names
-  the devices that lack the chosen one.
+- Each device offers the effects it has. "All devices" offers only those that every
+  device has. On this PC that is breathing: the memory has no color cycle, the mouse
+  nothing but breathing and color cycle.
 - GPU and mouse: their own effects. The mouse stores every change, so it must never get
   streamed frames. Keyboard: NuPhy's own effects, speed 0-4. "Rainbow" is NuPhy's wave
   band; the side lights cycle colors instead. Memory: MSI Center styles, no speed.
@@ -338,8 +339,10 @@ come from its source code; no code was copied, because it is GPL.
 - `fans/helper.rs` is a service running as the system from `Program Files`. It only
   accepts curves that pass `fans/curve.rs`: at least 50% for the pump and 20% for the
   others, and 100% at 95 °C or earlier for the pump and the CPU fan.
-- The sensors of MSI Center (`Global\\SharedMemory_CC_Engine`, JSON) are only refreshed
-  while its window is open, so speeds and the CPU temperature are not shown.
+- The sensors of MSI Center (`Global\SharedMemory_CC_Engine`, JSON, administrators only)
+  are only refreshed while its window is open, so speeds and the CPU temperature are not
+  shown yet. Verified: `DC_Launch` starts the refresh every second without the window,
+  `DC_Close` stops it.
 - PawnIO was considered and is not needed for this. It would also give the CPU
   temperature, but how BattlEye and others treat it is not documented.
 

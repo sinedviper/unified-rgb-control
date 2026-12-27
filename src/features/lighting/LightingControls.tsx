@@ -97,18 +97,20 @@ export function LightingControls({ devices }: { devices: Device[] }) {
   /** Null for a fixed color. */
   const [effect, setEffect] = useState(selected.effect?.effect ?? null);
 
-  const infos = selected.targets.flatMap((target) => target.effects);
+  // Only what every target can show.
+  const infos = selected.targets
+    .flatMap((target) => target.effects)
+    .filter(({ effect }) =>
+      selected.targets.every((target) =>
+        target.effects.some((info) => info.effect === effect),
+      ),
+    );
   // The same effect can have fewer settings on some devices.
   const chosen = infos.filter((info) => info.effect === effect);
   const isStatic = chosen.length === 0;
   const hasColor = isStatic || chosen.some((info) => info.hasColor);
   const hasBrightness = isStatic || chosen.some((info) => info.hasBrightness);
   const hasSpeed = chosen.some((info) => info.hasSpeed);
-  const without = isStatic
-    ? []
-    : selected.targets
-        .filter((t) => t.effects.every((info) => info.effect !== effect))
-        .map((t) => t.name);
 
   const [applyLater, applyNow] = useDelayed(show);
 
@@ -123,10 +125,7 @@ export function LightingControls({ devices }: { devices: Device[] }) {
       void apply(selected.targets, { type: 'static', ...look });
       return;
     }
-    const able = selected.targets.filter((target) =>
-      target.effects.some((info) => info.effect === nextEffect),
-    );
-    void apply(able, {
+    void apply(selected.targets, {
       type: 'effect',
       effect: nextEffect,
       ...look,
@@ -205,7 +204,7 @@ export function LightingControls({ devices }: { devices: Device[] }) {
         <EffectPicker
           infos={infos}
           value={isStatic ? null : effect}
-          without={without}
+          isShared={selected.targets.length > 1}
           drawn={selected.targets
             .filter((t) =>
               t.effects.some((i) => i.effect === effect && i.drawnByApp),

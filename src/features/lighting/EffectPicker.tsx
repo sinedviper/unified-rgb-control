@@ -1,11 +1,11 @@
 import { Choice } from '@/features/windows/Choice';
 import type { EffectInfo } from '@/services/backend';
 
-/** Offers a fixed color and every effect that at least one target has. */
+/** Offers a fixed color and the effects that every target has. */
 export function EffectPicker({
   infos,
   value,
-  without,
+  isShared,
   drawn,
   onChange,
 }: {
@@ -13,17 +13,13 @@ export function EffectPicker({
   infos: EffectInfo[];
   /** Null for a fixed color. */
   value: string | null;
-  /** Names of the targets that do not have the chosen effect. */
-  without: string[];
+  /** Whether there are several targets. */
+  isShared: boolean;
   /** Names of the targets that need this app to show the effect. */
   drawn: string[];
   onChange: (effect: string | null) => void;
 }) {
   const names = new Map(infos.map((info) => [info.effect, info.name]));
-  const count = (effect: string) =>
-    infos.filter((info) => info.effect === effect).length;
-  // Those that most devices have come first.
-  const effects = [...names].sort(([a], [b]) => count(b) - count(a));
 
   return (
     <div className="text-sm">
@@ -32,7 +28,10 @@ export function EffectPicker({
         legend="Effect"
         options={[
           { value: null, label: 'Static' },
-          ...effects.map(([effect, name]) => ({ value: effect, label: name })),
+          ...[...names].map(([effect, name]) => ({
+            value: effect,
+            label: name,
+          })),
         ]}
         value={value}
         onChange={onChange}
@@ -43,9 +42,10 @@ export function EffectPicker({
           small steps, so keep it running, for example in the tray.
         </p>
       )}
-      {without.length > 0 && (
+      {isShared && (
         <p className="mt-3 text-muted-foreground">
-          Not available on {without.join(', ')}. They keep what they show.
+          These work on all of your devices. Choose a single device to see the
+          rest of its effects.
         </p>
       )}
     </div>
