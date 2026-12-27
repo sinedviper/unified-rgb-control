@@ -99,7 +99,8 @@ cargo test
   temperature of the disk Windows is on. The temperatures of the CPU, the RAM and the
   motherboard are missing because Windows does not give them without a kernel driver.
 
-- The window takes the accent color and the transparency setting of Windows. Windows
+- The window takes the accent color and the transparency setting of Windows. How
+  translucent it is can be changed on the Settings page. Windows
   only blurs what is behind the window while it is in use. The app is always dark.
 - A profile can also change the look of Windows: the desktop picture or a Wallpaper
   Engine wallpaper, the lock screen picture, the accent color, dark or light mode, and

@@ -5,9 +5,10 @@ import {
   type WindowLook,
 } from '@/services/backend';
 
-function show({ accent, transparency }: WindowLook) {
+export function showLook({ accent, transparency, glass }: WindowLook) {
   const { classList, style } = document.documentElement;
   classList.toggle('glass', transparency);
+  style.setProperty('--glass', String(glass.strength / 100));
   if (accent) {
     style.setProperty('--windows-accent', `rgb(${accent.join(' ')})`);
   } else {
@@ -19,9 +20,9 @@ function show({ accent, transparency }: WindowLook) {
 export function useWindowLook() {
   useEffect(() => {
     const failed = (reason: unknown) => console.error(reason);
-    const listening = onWindowLook(show);
+    const listening = onWindowLook(showLook);
     // After that, so that no change is missed.
-    listening.then(getWindowLook).then(show).catch(failed);
+    listening.then(getWindowLook).then(showLook).catch(failed);
     return () => {
       listening.then((stop) => stop()).catch(() => undefined);
     };

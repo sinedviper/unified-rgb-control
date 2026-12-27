@@ -171,25 +171,69 @@ fn open_key(path: &str) -> io::Result<RegKey> {
     Ok(key)
 }
 
-/// What this app takes over from Windows for its own window.
+/// How translucent the window of this app is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Glass {
+    mode: GlassMode,
+    /// Percent of the blurred background that shows through.
+    strength: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum GlassMode {
+    /// As set in Windows.
+    Windows,
+    On,
+    Off,
+}
+
+impl Default for Glass {
+    /// Gray text stays readable with this, even over a white window.
+    fn default() -> Self {
+        Self {
+            mode: GlassMode::Windows,
+            strength: 40,
+        }
+    }
+}
+
+impl Glass {
+    pub fn is_valid(&self) -> bool {
+        self.strength <= 100
+    }
+}
+
+/// The colors and the transparency of the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WindowLook {
     /// The shade Windows uses in dark apps. `None` if it cannot be read.
     accent: Option<Rgb>,
     pub transparency: bool,
+    /// Whether Windows allows it at all. Otherwise it blurs nothing.
+    windows_transparency: bool,
+    glass: Glass,
 }
 
-pub fn window_look() -> WindowLook {
+pub fn window_look(glass: Glass) -> WindowLook {
     let user = RegKey::predef(HKEY_CURRENT_USER);
     let palette = user
         .open_subkey(ACCENT_KEY)
         .and_then(|key| key.get_raw_value("AccentPalette"));
+    let windows_transparency = user
+        .open_subkey(MODE_KEY)
+        .and_then(|key| key.get_value::<u32, _>("EnableTransparency"))
+        .is_ok_and(|enabled| enabled != 0);
     WindowLook {
         accent: palette.ok().and_then(|value| light_accent(&value.bytes)),
-        transparency: user
-            .open_subkey(MODE_KEY)
-            .and_then(|key| key.get_value::<u32, _>("EnableTransparency"))
-            .is_ok_and(|enabled| enabled != 0),
+        transparency: match glass.mode {
+            GlassMode::Windows => windows_transparency,
+            GlassMode::On => true,
+            GlassMode::Off => false,
+        },
+        windows_transparency,
+        glass,
     }
 }
 

@@ -815,8 +815,14 @@ pub fn set_fan_helper(
 }
 
 #[tauri::command(async)]
-pub fn get_window_look() -> desktop::WindowLook {
-    desktop::window_look()
+pub fn get_window_look(store: State<'_, ProfileStore>) -> desktop::WindowLook {
+    desktop::window_look(store.glass())
+}
+
+/// The window follows within a second.
+#[tauri::command(async)]
+pub fn set_glass(store: State<'_, ProfileStore>, glass: desktop::Glass) -> Result<(), String> {
+    store.set_glass(glass)
 }
 
 #[tauri::command(async)]

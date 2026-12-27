@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
+import { AppearanceSettings } from '@/features/settings/AppearanceSettings';
 import { BackupSettings } from '@/features/settings/BackupSettings';
 import {
   getAppVersion,
@@ -12,6 +13,8 @@ export function SettingsPage() {
   const [version, setVersion] = useState('');
   const [autostart, setAutostartState] = useState<Autostart | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Loads the appearance again after an import. */
+  const [imports, setImports] = useState(0);
 
   useEffect(() => {
     getAppVersion().then(setVersion, () => setVersion('Unavailable'));
@@ -70,7 +73,13 @@ export function SettingsPage() {
           <dd className="text-muted-foreground">{version}</dd>
         </dl>
       </div>
-      <BackupSettings onImported={loadAutostart} />
+      <AppearanceSettings key={imports} />
+      <BackupSettings
+        onImported={() => {
+          loadAutostart();
+          setImports((count) => count + 1);
+        }}
+      />
     </>
   );
 }

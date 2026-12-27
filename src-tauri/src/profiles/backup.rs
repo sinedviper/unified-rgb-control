@@ -203,6 +203,9 @@ fn check(data: &Data) -> Result<(), String> {
     if let Some(mouse) = &data.mouse {
         mouse.check()?;
     }
+    if !data.glass.is_valid() {
+        return Err("the transparency is not valid".into());
+    }
     let mut fan_profiles = HashSet::new();
     for profile in &data.fans.own {
         valid_name(&profile.name)?;

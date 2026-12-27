@@ -12,7 +12,10 @@ use tauri::{
 };
 use tauri_plugin_autostart::ManagerExt;
 
-use crate::desktop::{self, WindowLook};
+use crate::{
+    desktop::{self, WindowLook},
+    profiles::ProfileStore,
+};
 
 /// Passed by Windows at startup, so that the window stays closed.
 pub const HIDDEN_ARGUMENT: &str = "--hidden";
@@ -68,12 +71,13 @@ pub fn set_up(app: &App) -> tauri::Result<()> {
 
 /// Takes over accent color and transparency, also when they change later.
 fn follow_windows(app: AppHandle) {
-    let mut look = desktop::window_look();
+    let read = |app: &AppHandle| desktop::window_look(app.state::<ProfileStore>().glass());
+    let mut look = read(&app);
     set_glass(&app, look);
     thread::spawn(move || {
         loop {
             thread::sleep(CHECK_LOOK);
-            let next = desktop::window_look();
+            let next = read(&app);
             if next != look {
                 if next.transparency != look.transparency {
                     set_glass(&app, next);

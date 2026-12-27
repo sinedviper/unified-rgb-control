@@ -35,7 +35,9 @@
 
 /* Windows blurs what is behind the window. Lists and dialogs stay solid. */
 :root.glass {
-  --page: oklch(from var(--windows-accent) 0.17 min(c, 0.01) h / 0.6);
+  --page: oklch(
+    from var(--windows-accent) 0.17 min(c, 0.01) h / calc(1 - var(--glass, 0.4))
+  );
   --background: oklch(0 0 0 / 0.25);
   --sidebar: oklch(0 0 0 / 0.1);
   --card: oklch(1 0 0 / 0.05);

@@ -763,10 +763,26 @@ export async function setFanHelper(install: boolean): Promise<void> {
   return invoke('set_fan_helper', { install });
 }
 
-/** What the window takes over from Windows. */
+/** How translucent the window is. */
+export interface Glass {
+  /** By default as set in Windows. */
+  mode: 'windows' | 'on' | 'off';
+  /** Percent of the blurred background that shows through. */
+  strength: number;
+}
+
 export interface WindowLook {
+  /** Of Windows. */
   accent: Rgb | null;
+  /** What follows from the mode. */
   transparency: boolean;
+  /** Whether Windows allows it. Otherwise it blurs nothing. */
+  windowsTransparency: boolean;
+  glass: Glass;
+}
+
+export async function setGlass(glass: Glass): Promise<void> {
+  return invoke('set_glass', { glass });
 }
 
 export async function getWindowLook(): Promise<WindowLook> {

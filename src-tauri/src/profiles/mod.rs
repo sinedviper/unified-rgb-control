@@ -17,7 +17,7 @@ use image::{DynamicImage, ImageFormat, RgbImage};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    desktop::{self, Desktop, Mode, Wallpaper, engine, smooth},
+    desktop::{self, Desktop, Glass, Mode, Wallpaper, engine, smooth},
     devices::{
         AdapterRegistry, Device, LedCount, Lighting, Rgb,
         effects::{ActiveEffect, Effect},
@@ -84,6 +84,8 @@ struct Data {
     led_counts: Option<Vec<LedCount>>,
     #[serde(default)]
     fans: fans::Settings,
+    #[serde(default)]
+    glass: Glass,
 }
 
 impl Default for Data {
@@ -119,6 +121,7 @@ impl Default for Data {
             mouse: None,
             led_counts: None,
             fans: fans::Settings::default(),
+            glass: Glass::default(),
         }
     }
 }
@@ -369,6 +372,20 @@ impl ProfileStore {
         }
         self.update(|data| {
             data.mouse = settings;
+            Ok(())
+        })
+    }
+
+    pub fn glass(&self) -> Glass {
+        self.lock().glass
+    }
+
+    pub fn set_glass(&self, glass: Glass) -> Result<(), String> {
+        if !glass.is_valid() {
+            return Err("The transparency has to be between 0 and 100%".into());
+        }
+        self.update(|data| {
+            data.glass = glass;
             Ok(())
         })
     }

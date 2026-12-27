@@ -123,6 +123,7 @@ pub fn run() {
             commands::import_backup,
             commands::get_readings,
             commands::get_window_look,
+            commands::set_glass,
             commands::get_disks,
             commands::get_system_info,
             commands::get_autostart,
