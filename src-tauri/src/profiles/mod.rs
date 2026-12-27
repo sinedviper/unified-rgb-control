@@ -22,6 +22,7 @@ use crate::{
         AdapterRegistry, Device, LedCount, Lighting, Rgb,
         effects::{ActiveEffect, Effect},
     },
+    fans::{self, curve::Curves},
     mouse,
     ocypus::{Content, DisplaySize},
     overlay::{self, Layer},
@@ -62,6 +63,9 @@ struct Profile {
     layers: Vec<Layer>,
     #[serde(default)]
     desktop: Desktop,
+    /// `None` leaves the fans as they are.
+    #[serde(default)]
+    fans: Option<fans::Choice>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -78,6 +82,8 @@ struct Data {
     /// `None` until they are known.
     #[serde(default)]
     led_counts: Option<Vec<LedCount>>,
+    #[serde(default)]
+    fans: fans::Settings,
 }
 
 impl Default for Data {
@@ -98,6 +104,7 @@ impl Default for Data {
             crop: None,
             layers: vec![],
             desktop: Desktop::default(),
+            fans: None,
         };
         Self {
             profiles: vec![
@@ -111,6 +118,7 @@ impl Default for Data {
             hidden_wallpapers: BTreeSet::new(),
             mouse: None,
             led_counts: None,
+            fans: fans::Settings::default(),
         }
     }
 }
@@ -128,6 +136,7 @@ pub struct ProfileView {
     picture: Option<String>,
     has_picture: bool,
     animated: bool,
+    fans: Option<fans::Choice>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -287,6 +296,7 @@ impl ProfileStore {
                 .is_some_and(|p| p.extension().is_some_and(|e| e != "png")),
             picture: thumbnail(path.as_deref(), profile, display, readings),
             has_picture: path.is_some(),
+            fans: profile.fans,
         }
     }
 
@@ -304,6 +314,7 @@ impl ProfileStore {
                 crop: None,
                 layers: vec![],
                 desktop: Desktop::default(),
+                fans: None,
             });
             data.active = Some(id);
             Ok(())
@@ -360,6 +371,77 @@ impl ProfileStore {
             data.mouse = settings;
             Ok(())
         })
+    }
+
+    pub fn fans(&self) -> fans::Settings {
+        self.lock().fans.clone()
+    }
+
+    pub fn select_fans(&self, choice: Option<fans::Choice>) -> Result<(), String> {
+        self.update(|data| {
+            data.fans.selected = choice;
+            Ok(())
+        })
+    }
+
+    /// Adds a fan profile, or changes the one with this ID. Returns the ID.
+    pub fn save_fan_profile(
+        &self,
+        id: Option<u32>,
+        name: &str,
+        curves: Curves,
+    ) -> Result<u32, String> {
+        let name = valid_name(name)?;
+        fans::curve::check(&curves)?;
+        self.update(|data| {
+            let own = &mut data.fans.own;
+            let id = match id {
+                Some(id) => {
+                    let profile = own
+                        .iter_mut()
+                        .find(|profile| profile.id == id)
+                        .ok_or("This fan profile no longer exists")?;
+                    (profile.name, profile.curves) = (name, curves);
+                    id
+                }
+                None => {
+                    let id = own.iter().map(|p| p.id).max().unwrap_or(0) + 1;
+                    own.push(fans::OwnProfile { id, name, curves });
+                    id
+                }
+            };
+            Ok(id)
+        })
+    }
+
+    /// Themes that used it leave the fans alone from now on.
+    pub fn delete_fan_profile(&self, id: u32) -> Result<(), String> {
+        let choice = Some(fans::Choice::Own { id });
+        self.update(|data| {
+            if data.fans.selected == choice {
+                return Err("This fan profile is in use. Choose another one first.".into());
+            }
+            data.fans.own.retain(|profile| profile.id != id);
+            for profile in &mut data.profiles {
+                profile.fans = profile.fans.filter(|_| profile.fans != choice);
+            }
+            Ok(())
+        })
+    }
+
+    /// Which fan profile a theme brings along.
+    pub fn set_profile_fans(&self, id: u32, choice: Option<fans::Choice>) -> Result<(), String> {
+        self.update(|data| {
+            if choice.is_some_and(|choice| !data.fans.has(choice)) {
+                return Err("This fan profile no longer exists".into());
+            }
+            find(data, id)?.fans = choice;
+            Ok(())
+        })
+    }
+
+    pub fn profile_fans(&self, id: u32) -> Option<fans::Choice> {
+        find(&mut self.lock(), id).ok()?.fans
     }
 
     pub fn led_counts(&self) -> Option<Vec<LedCount>> {

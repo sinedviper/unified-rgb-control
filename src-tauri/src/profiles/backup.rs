@@ -13,7 +13,9 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use super::{Data, PICTURE_EXTENSIONS, ProfileStore, valid_name};
-use crate::{desktop::Wallpaper, devices::LedCount, overlay, wallpapers::library::is_wallpaper};
+use crate::{
+    desktop::Wallpaper, devices::LedCount, fans::curve, overlay, wallpapers::library::is_wallpaper,
+};
 
 const FORMAT: u32 = 1;
 const INFO: &str = "backup.json";
@@ -201,6 +203,14 @@ fn check(data: &Data) -> Result<(), String> {
     if let Some(mouse) = &data.mouse {
         mouse.check()?;
     }
+    let mut fan_profiles = HashSet::new();
+    for profile in &data.fans.own {
+        valid_name(&profile.name)?;
+        curve::check(&profile.curves)?;
+        if !fan_profiles.insert(profile.id) {
+            return Err(format!("the fan profile {} is not valid", profile.name));
+        }
+    }
     let mut ids = HashSet::new();
     for profile in &data.profiles {
         valid_name(&profile.name)?;
@@ -211,6 +221,7 @@ fn check(data: &Data) -> Result<(), String> {
             _ => None,
         };
         let is_valid = ids.insert(profile.id)
+            && profile.fans.is_none_or(|choice| data.fans.has(choice))
             && profile.crop.is_none_or(|crop| crop.is_valid())
             && desktop.smooth.as_ref().is_none_or(|look| look.is_valid())
             && wallpaper

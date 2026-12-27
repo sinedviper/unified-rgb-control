@@ -2,6 +2,7 @@ pub mod background;
 pub mod commands;
 pub mod desktop;
 pub mod devices;
+pub mod fans;
 pub mod mouse;
 pub mod ocypus;
 pub mod overlay;
@@ -14,6 +15,7 @@ pub mod wallpapers;
 use tauri::{Manager, RunEvent};
 
 use devices::AdapterRegistry;
+use fans::Fans;
 use mouse::Mouse;
 use ocypus::{Lcd, OcypusLcdAdapter};
 use profiles::ProfileStore;
@@ -46,6 +48,7 @@ pub fn run() {
             let handle = app.handle().clone();
             let mouse = Mouse::start(store.mouse(), move || commands::color_late_mouse(&handle));
             let board = MsiBoardAdapter::start(&store.led_counts().unwrap_or_default());
+            app.manage(Fans::start(store.fans().kept_curves()));
             app.manage(store);
             app.manage(AdapterRegistry::new(vec![
                 Box::new(GigabyteGpuAdapter::start()),
@@ -109,6 +112,12 @@ pub fn run() {
             commands::apply_profile_smooth,
             commands::get_mouse,
             commands::set_mouse,
+            commands::get_fans,
+            commands::select_fans,
+            commands::save_fan_profile,
+            commands::delete_fan_profile,
+            commands::set_profile_fans,
+            commands::set_fan_helper,
             commands::export_backup,
             commands::choose_backup,
             commands::import_backup,

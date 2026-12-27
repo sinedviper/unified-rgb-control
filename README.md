@@ -59,6 +59,7 @@ cargo test
 | `src-tauri/src/profiles` | Profile storage |
 | `src-tauri/src/desktop` | Wallpaper, lock screen and colors of Windows |
 | `src-tauri/src/wallpapers` | Saved wallpapers, Steam Workshop and Wallhaven search |
+| `src-tauri/src/fans` | Fan curves, and the Windows service that passes them on to MSI Center |
 | `src-tauri/src/overlay.rs`, `src-tauri/src/system.rs` | Text on the display, system readings |
 
 ## Known limitations
@@ -69,6 +70,11 @@ cargo test
   many LEDs are connected, so enter that on the Devices page. The first time, the app
   takes the counts that are set in OpenRGB. Effects on the headers are drawn by this app
   and end with it.
+- Fans can be controlled on the motherboard MSI PRO B850M-A WIFI PZ. This goes through
+  MSI Center, which has to be installed, and a small Windows service of this app
+  (`UnifiedRgbFanHelper`), because MSI Center only listens to administrators. Allow it
+  once on the Fans page, and remove it there before uninstalling the app. The current fan
+  speeds are not shown.
 - Memory lighting goes through MSI Center, which has to be installed. Allow it once on
   the dashboard.
 - The NuPhy Air75 V3 changes its light only on the USB cable in wired mode. It keeps the

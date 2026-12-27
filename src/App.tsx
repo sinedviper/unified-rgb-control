@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { AppShell } from '@/components/AppShell';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { DevicesPage } from '@/pages/DevicesPage';
+import { FansPage } from '@/pages/FansPage';
 import { LcdPage } from '@/pages/LcdPage';
 import { LightingPage } from '@/pages/LightingPage';
 import { MousePage } from '@/pages/MousePage';
@@ -44,6 +45,7 @@ export function App() {
         <Route path="lighting" element={<LightingPage />} />
         <Route path="devices" element={<DevicesPage />} />
         <Route path="mouse" element={<MousePage />} />
+        <Route path="fans" element={<FansPage />} />
         <Route path="lcd" element={<LcdPage />} />
         <Route path="windows" element={<WindowsPage />} />
         <Route path="wallpapers" element={<WallpapersPage />} />

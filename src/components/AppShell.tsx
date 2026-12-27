@@ -1,6 +1,7 @@
 import {
   AppWindow,
   CircuitBoard,
+  Fan,
   Images,
   LayoutDashboard,
   Monitor,
@@ -18,6 +19,7 @@ const NAV_ITEMS = [
   { to: '/lighting', label: 'Lighting', icon: Palette },
   { to: '/devices', label: 'Devices', icon: CircuitBoard },
   { to: '/mouse', label: 'Mouse', icon: Mouse },
+  { to: '/fans', label: 'Fans', icon: Fan },
   { to: '/lcd', label: 'LCD Display', icon: Monitor },
   { to: '/windows', label: 'Windows', icon: AppWindow },
   { to: '/wallpapers', label: 'Wallpapers', icon: Images },

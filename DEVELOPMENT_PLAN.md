@@ -322,6 +322,27 @@ come from its source code; no code was copied, because it is GPL.
 - Open: temperatures of the CPU, the memory and the motherboard, which need a kernel
   driver.
 
+### Fans (through MSI Center)
+
+- MSI Center's service `CC_Engine_x64.exe` controls the fans. It takes UTF-16 text
+  through the pipe `MSI_CC_Engine` and answers `Success`:
+  `SetSmartFAN;<header>;<°C>;<%>;` with four points. Read from its log and from the code
+  of its client `API_Kernel.dll`; not encrypted, but only administrators may open it.
+- Headers of this board: 1 CPU Fan 1, 2 PUMP SYS Fan 1, 4 to 6 SYS Fan 1 to 3. The curves
+  follow the CPU temperature.
+- Verified on the PC: SYS Fan 1 was set to 70% for 10 s and back, which the user heard.
+  The user confirmed that the Fans page works.
+- These commands do not change what MSI Center has stored (`CW_Data` in the registry),
+  so its curves can always be restored. MSI Center sets them again when it starts, so the
+  app sends its own several times after a start and after sleep.
+- `fans/helper.rs` is a service running as the system from `Program Files`. It only
+  accepts curves that pass `fans/curve.rs`: at least 50% for the pump and 20% for the
+  others, and 100% at 95 °C or earlier for the pump and the CPU fan.
+- The sensors of MSI Center (`Global\\SharedMemory_CC_Engine`, JSON) are only refreshed
+  while its window is open, so speeds and the CPU temperature are not shown.
+- PawnIO was considered and is not needed for this. It would also give the CPU
+  temperature, but how BattlEye and others treat it is not documented.
+
 ### M6: Integration and polish
 
 - Done: tray, single instance, autostart (current user's `Run` key, `--hidden`). The

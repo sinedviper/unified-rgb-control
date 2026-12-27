@@ -108,6 +108,8 @@ export interface Profile {
   picture: string | null;
   hasPicture: boolean;
   animated: boolean;
+  /** The fan profile it brings along. Null leaves the fans as they are. */
+  fans: FanChoice | null;
 }
 
 export interface Profiles {
@@ -677,4 +679,78 @@ export async function getMouse(): Promise<MouseView> {
 
 export async function setMouse(settings: MouseSettings | null): Promise<void> {
   return invoke('set_mouse', { settings });
+}
+
+export type FanChoice =
+  /** The curves that were set in MSI Center. */
+  | { type: 'msi' | 'silent' | 'balanced' | 'performance' }
+  | { type: 'own'; id: number };
+
+export interface CurvePoint {
+  /** Of the processor, in degrees Celsius. */
+  temperature: number;
+  /** Percent. */
+  speed: number;
+}
+
+/** Four points. Between them the speed changes evenly. */
+export type FanCurve = CurvePoint[];
+
+export interface Fan {
+  name: string;
+  minSpeed: number;
+  /** Cools the processor, so it has to reach full speed in time. */
+  isCritical: boolean;
+}
+
+export interface FanProfile {
+  choice: FanChoice;
+  name: string;
+  /** One for each fan. */
+  curves: FanCurve[];
+}
+
+export interface FansView {
+  helper: 'unsupported' | 'missing' | 'stopped' | 'outdated' | 'ready';
+  fans: Fan[];
+  profiles: FanProfile[];
+  selected: FanChoice | null;
+  problem: string | null;
+  /** Where critical fans have to run at full speed at the latest. */
+  fullSpeedBy: number;
+  maxTemperature: number;
+}
+
+export async function getFans(): Promise<FansView> {
+  requireTauri();
+  return invoke<FansView>('get_fans');
+}
+
+export async function selectFans(choice: FanChoice): Promise<void> {
+  return invoke('select_fans', { choice });
+}
+
+/** Adds a profile if the ID is null. Resolves to the ID. */
+export async function saveFanProfile(
+  id: number | null,
+  name: string,
+  curves: FanCurve[],
+): Promise<number> {
+  return invoke<number>('save_fan_profile', { id, name, curves });
+}
+
+export async function deleteFanProfile(id: number): Promise<void> {
+  return invoke('delete_fan_profile', { id });
+}
+
+export async function setProfileFans(
+  id: number,
+  choice: FanChoice | null,
+): Promise<void> {
+  return invoke('set_profile_fans', { id, choice });
+}
+
+/** Shows the administrator prompt of Windows. */
+export async function setFanHelper(install: boolean): Promise<void> {
+  return invoke('set_fan_helper', { install });
 }

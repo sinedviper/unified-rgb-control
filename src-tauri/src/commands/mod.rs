@@ -21,6 +21,7 @@ use crate::{
     background::{self, Autostart},
     desktop::{Desktop, Wallpaper, engine, smooth},
     devices::{AdapterRegistry, DeviceSnapshot, Lighting},
+    fans::{self, Fans, FansView, curve::Curves},
     mouse::{self, Mouse},
     ocypus::Lcd,
     overlay::Layer,
@@ -179,6 +180,7 @@ pub fn apply_profile(
     registry: State<'_, AdapterRegistry>,
     store: State<'_, ProfileStore>,
     lcd: State<'_, Lcd>,
+    fans: State<'_, Fans>,
     id: u32,
 ) -> Result<Vec<String>, String> {
     let entries = store.activate(id)?;
@@ -187,6 +189,11 @@ pub fn apply_profile(
         problems.push(problem);
     }
     problems.extend(store.apply_desktop(&store.desktop(id)?));
+    if let Some(choice) = store.profile_fans(id)
+        && let Err(problem) = use_fans(&store, &fans, choice)
+    {
+        problems.push(problem);
+    }
     Ok(problems)
 }
 
@@ -703,6 +710,7 @@ pub fn import_backup(
     registry: State<'_, AdapterRegistry>,
     store: State<'_, ProfileStore>,
     mouse: State<'_, Mouse>,
+    fans: State<'_, Fans>,
     path: PathBuf,
     palette: Vec<String>,
 ) -> Result<Imported, String> {
@@ -712,6 +720,11 @@ pub fn import_backup(
     mouse.set(store.mouse());
     let mut problems = registry.restore_led_counts(&restored.led_counts);
     problems.extend(store.set_led_counts(registry.led_counts()).err());
+    if let Some(choice) = store.fans().selected
+        && fans::helper::is_installed()
+    {
+        problems.extend(use_fans(&store, &fans, choice).err());
+    }
     if restored.autostart != had_autostart
         && let Err(problem) = background::set_autostart(&app, restored.autostart)
     {
@@ -724,6 +737,81 @@ pub fn import_backup(
         problems,
         previous: store.previous_backup(),
     })
+}
+
+/// Only stored if it could be sent, so that the page shows what is true.
+fn use_fans(store: &ProfileStore, fans: &Fans, choice: fans::Choice) -> Result<(), String> {
+    let curves = store.fans().curves(choice)?;
+    fans.apply(curves, choice != fans::Choice::Msi)?;
+    store.select_fans(Some(choice))
+}
+
+#[tauri::command(async)]
+pub fn get_fans(store: State<'_, ProfileStore>, fans: State<'_, Fans>) -> FansView {
+    fans.view(&store.fans())
+}
+
+#[tauri::command(async)]
+pub fn select_fans(
+    store: State<'_, ProfileStore>,
+    fans: State<'_, Fans>,
+    choice: fans::Choice,
+) -> Result<(), String> {
+    use_fans(&store, &fans, choice)
+}
+
+/// Returns the ID. A profile that is in use changes the fans at once.
+#[tauri::command(async)]
+pub fn save_fan_profile(
+    store: State<'_, ProfileStore>,
+    fans: State<'_, Fans>,
+    id: Option<u32>,
+    name: String,
+    curves: Curves,
+) -> Result<u32, String> {
+    let id = store.save_fan_profile(id, &name, curves)?;
+    let choice = fans::Choice::Own { id };
+    if store.fans().selected == Some(choice) {
+        use_fans(&store, &fans, choice)?;
+    }
+    Ok(id)
+}
+
+#[tauri::command(async)]
+pub fn delete_fan_profile(store: State<'_, ProfileStore>, id: u32) -> Result<(), String> {
+    store.delete_fan_profile(id)
+}
+
+#[tauri::command(async)]
+pub fn set_profile_fans(
+    store: State<'_, ProfileStore>,
+    id: u32,
+    choice: Option<fans::Choice>,
+) -> Result<(), String> {
+    store.set_profile_fans(id, choice)
+}
+
+/// Shows the administrator prompt of Windows. Without the helper, the fans go
+/// back to the curves of MSI Center.
+#[tauri::command(async)]
+pub fn set_fan_helper(
+    store: State<'_, ProfileStore>,
+    fans: State<'_, Fans>,
+    install: bool,
+) -> Result<(), String> {
+    if !install
+        && store.fans().kept_curves().is_some()
+        && let Err(problem) = use_fans(&store, &fans, fans::Choice::Msi)
+    {
+        // A broken helper has to be removable too.
+        log::warn!("fans: {problem}");
+    }
+    fans::helper::set_installed(install)?;
+    if !install {
+        fans.forget();
+        store.select_fans(None)?;
+    }
+    Ok(())
 }
 
 #[tauri::command(async)]
