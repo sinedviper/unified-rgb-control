@@ -8,7 +8,7 @@ use super::{Page, Sort, http};
 const SITE: &str = "Wallhaven";
 const API: &str = "https://wallhaven.cc/api/v1";
 const PICTURES: &str = "https://w.wallhaven.cc/";
-const MAX_BYTES: u64 = 100 * 1024 * 1024;
+const MAX_BYTES: usize = 100 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -134,17 +134,7 @@ pub fn download(id: &str) -> Result<Vec<u8>, String> {
     if !address.starts_with(PICTURES) {
         return Err(format!("{SITE} sent an unexpected address"));
     }
-    http::AGENT
-        .get(address)
-        .call()
-        .and_then(|mut response| {
-            response
-                .body_mut()
-                .with_config()
-                .limit(MAX_BYTES)
-                .read_to_vec()
-        })
-        .map_err(|error| http::failed(SITE, &error))
+    http::bytes(SITE, &address, MAX_BYTES)
 }
 
 #[cfg(test)]

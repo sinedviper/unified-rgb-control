@@ -10,7 +10,8 @@ import {
   SwatchBook,
 } from 'lucide-react';
 import { cn } from 'cn';
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
+import { ErrorBoundary } from './ErrorBoundary';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
 ];
 
 export function AppShell() {
+  const { pathname } = useLocation();
   return (
     <div className="flex h-full">
       <aside className="flex w-56 shrink-0 flex-col border-r bg-sidebar px-3 py-5">
@@ -57,7 +59,10 @@ export function AppShell() {
       </aside>
       <main className="min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex min-h-full max-w-5xl flex-col px-8 py-8">
-          <Outlet />
+          {/* The key lets another page work after an error. */}
+          <ErrorBoundary key={pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </div>
       </main>
     </div>

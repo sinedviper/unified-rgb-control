@@ -48,7 +48,10 @@ pub fn run() {
             ]));
             app.manage(lcd);
             let store = ProfileStore::load(app.path().app_data_dir()?);
-            app.manage(Mouse::start(store.mouse()));
+            let handle = app.handle().clone();
+            app.manage(Mouse::start(store.mouse(), move || {
+                handle.state::<AdapterRegistry>().restore_after_sleep();
+            }));
             app.manage(store);
             commands::apply_start_profile(app.handle().clone());
             background::set_up(app)?;
@@ -83,6 +86,8 @@ pub fn run() {
             commands::delete_wallpaper,
             commands::set_saved_wallpaper,
             commands::search_workshop,
+            commands::search_gifs,
+            commands::download_profile_picture,
             commands::get_workshop_files,
             commands::open_in_steam,
             commands::search_pictures,

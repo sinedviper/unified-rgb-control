@@ -14,7 +14,7 @@ use image::{
 };
 use serde::{Deserialize, Serialize};
 
-const MAX_ANIMATION_BYTES: u64 = 64 * 1024 * 1024;
+pub const MAX_ANIMATION_BYTES: usize = 64 * 1024 * 1024;
 const MAX_FRAMES: usize = 900;
 const STILL_DELAY: Duration = Duration::from_secs(1);
 
@@ -71,23 +71,24 @@ pub enum Picture {
 
 impl Picture {
     pub fn open(path: &Path) -> Result<Self, String> {
+        let data = fs::read(path).map_err(|e| format!("Could not read the picture: {e}"))?;
+        Self::from_data(data)
+    }
+
+    pub fn from_data(data: Vec<u8>) -> Result<Self, String> {
         let failed = |e: &dyn std::fmt::Display| format!("Could not read the picture: {e}");
-        let reader = open_reader(path).map_err(|e| failed(&e))?;
-        let format = reader.format();
-        if let Some(format @ (ImageFormat::Gif | ImageFormat::WebP)) = format {
-            let size = fs::metadata(path).map_err(|e| failed(&e))?.len();
-            if size <= MAX_ANIMATION_BYTES {
-                let data = fs::read(path).map_err(|e| failed(&e))?;
-                let frames = decode(format, data.clone()).map_err(|e| failed(&e))?;
-                if frames.is_some_and(|frames| frames.take(2).flatten().count() > 1) {
-                    return Ok(Self::Animated { format, data });
-                }
-            } else {
+        let format = image::guess_format(&data).map_err(|e| failed(&e))?;
+        if matches!(format, ImageFormat::Gif | ImageFormat::WebP) {
+            if data.len() > MAX_ANIMATION_BYTES {
                 return Err("GIF and WebP files can be at most 64 MB".into());
             }
+            let frames = decode(format, data.clone()).map_err(|e| failed(&e))?;
+            if frames.is_some_and(|frames| frames.take(2).flatten().count() > 1) {
+                return Ok(Self::Animated { format, data });
+            }
         }
-        let image = reader.decode().map_err(|e| failed(&e))?;
-        Ok(Self::Still(on_black(image)))
+        let (image, _) = read(&data).map_err(|e| failed(&e))?;
+        Ok(Self::Still(image))
     }
 
     /// Decodes the whole animation once to find problems before it is used.

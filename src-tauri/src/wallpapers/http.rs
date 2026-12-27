@@ -24,6 +24,21 @@ pub static AGENT: LazyLock<Agent> = LazyLock::new(|| {
         .into()
 });
 
+/// A file of at most `limit` bytes.
+pub fn bytes(site: &str, address: &str, limit: usize) -> Result<Vec<u8>, String> {
+    AGENT
+        .get(address)
+        .call()
+        .and_then(|mut response| {
+            response
+                .body_mut()
+                .with_config()
+                .limit(limit as u64)
+                .read_to_vec()
+        })
+        .map_err(|error| failed(site, &error))
+}
+
 /// `site` is for messages.
 pub fn json<T: DeserializeOwned>(
     site: &str,

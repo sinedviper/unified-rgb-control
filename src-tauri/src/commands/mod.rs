@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -196,6 +196,39 @@ pub fn choose_profile_picture(
         show_active_picture(&store, &lcd)?;
     }
     Ok(true)
+}
+
+#[tauri::command(async)]
+pub fn search_gifs(query: workshop::Query) -> Result<Page<workshop::Found>, String> {
+    workshop::search_gifs(&query)
+}
+
+/// Where a picture for the display was found.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PictureSite {
+    Workshop,
+    Wallhaven,
+}
+
+/// Downloads a found picture into the profile.
+#[tauri::command(async)]
+pub fn download_profile_picture(
+    store: State<'_, ProfileStore>,
+    lcd: State<'_, Lcd>,
+    id: u32,
+    site: PictureSite,
+    picture: String,
+) -> Result<(), String> {
+    let data = match site {
+        PictureSite::Workshop => workshop::download_preview(&picture)?,
+        PictureSite::Wallhaven => wallhaven::download(&picture)?,
+    };
+    store.set_picture_data(id, data)?;
+    if store.is_active(id) {
+        show_active_picture(&store, &lcd)?;
+    }
+    Ok(())
 }
 
 /// The whole picture, to choose the visible area.

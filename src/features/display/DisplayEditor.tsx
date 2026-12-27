@@ -3,6 +3,7 @@ import {
   ChevronUp,
   Gauge,
   Image,
+  Search,
   Trash2,
   Type,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ import {
 import { useReadings } from '@/features/system/useReadings';
 import { useProfileStore } from '@/stores/profileStore';
 import { DisplayCanvas } from './DisplayCanvas';
+import { DisplaySearch } from './DisplaySearch';
 import { layerName, MAX_LAYERS, newLayer, SENSORS } from './layers';
 import { LayerSettings } from './LayerSettings';
 
@@ -48,6 +50,7 @@ export function DisplayEditor({
   /** Increases whenever the picture or its visible area changed. */
   const [pictureVersion, setPictureVersion] = useState(0);
   const [cropping, setCropping] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const readings = useReadings();
   const save = useSavedLayers(id, setError, load);
@@ -109,6 +112,8 @@ export function DisplayEditor({
     setPictureVersion((version) => version + 1);
     setCropping(true);
   }
+
+  const showNewPicture = () => setPictureVersion((version) => version + 1);
 
   const full = layers.length >= MAX_LAYERS;
 
@@ -248,6 +253,15 @@ export function DisplayEditor({
               >
                 {hasPicture ? 'Change picture' : 'Choose picture'}
               </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-expanded={searching}
+                onClick={() => setSearching(!searching)}
+              >
+                <Search />
+                {searching ? 'Close search' : 'Search GIFs and pictures'}
+              </Button>
               {hasPicture && (
                 <>
                   <Button
@@ -275,6 +289,9 @@ export function DisplayEditor({
           )}
         </section>
       </div>
+      {searching && (
+        <DisplaySearch id={id} display={display} onChanged={showNewPicture} />
+      )}
     </div>
   );
 }

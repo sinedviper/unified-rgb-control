@@ -2,6 +2,7 @@
 //! functions. Only features the mouse reports are used. Sources:
 //! - Logitech's public documents, https://github.com/Logitech/cpg-docs
 //! - 0x2202 (DPI): Solaar, https://github.com/pwr-Solaar/Solaar
+//! - 0x8071 (lighting, only its events): `LogitechHIDPP20Controller.cpp` of OpenRGB
 //! - 0x8110 (buttons): `IMouseButtonSpy.h` in https://github.com/cvuchener/hidpp
 //!
 //! Everything sent here is forgotten when the mouse is switched off. Its
@@ -42,6 +43,10 @@ pub enum Event {
     Buttons(u16),
     /// The mouse was switched on or woke up, and has forgotten its settings.
     Reconnected,
+    /// Nobody uses the mouse. The lighting may go off.
+    Idle,
+    /// The mouse is used again after `Idle`.
+    Active,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +62,7 @@ pub struct Mouse {
     buttons: u8,
     onboard: u8,
     status: Option<u8>,
+    lighting: Option<u8>,
     /// Smallest value, largest value and step of each range.
     pub ranges: Vec<(u16, u16, u16)>,
     events: VecDeque<Event>,
@@ -80,6 +86,7 @@ impl Mouse {
             buttons: 0,
             onboard: 0,
             status: None,
+            lighting: None,
             ranges: vec![],
             events: VecDeque::new(),
         };
@@ -90,6 +97,7 @@ impl Mouse {
         mouse.buttons = mouse.feature(0x8110)?;
         mouse.onboard = mouse.feature(0x8100)?;
         mouse.status = mouse.feature(0x1d4b);
+        mouse.lighting = mouse.feature(0x8071);
         if usize::from(mouse.ask(mouse.buttons, 0, &[]).ok()?[0]) != BUTTONS {
             return None;
         }
@@ -223,11 +231,24 @@ impl Mouse {
 
     fn keep_event(&mut self, message: &[u8; 20]) {
         self.events
-            .extend(to_event(message, self.buttons, self.status));
+            .extend(to_event(message, self.buttons, self.status, self.lighting));
     }
 }
 
-fn to_event(message: &[u8; 20], buttons: u8, status: Option<u8>) -> Option<Event> {
+fn to_event(
+    message: &[u8; 20],
+    buttons: u8,
+    status: Option<u8>,
+    lighting: Option<u8>,
+) -> Option<Event> {
+    // The second event of the lighting tells about activity.
+    if Some(message[2]) == lighting && message[3] == 0x10 {
+        return Some(if message[4] == 0 {
+            Event::Idle
+        } else {
+            Event::Active
+        });
+    }
     // Function and software number are 0 for the first event of a feature.
     if message[3] != 0 {
         None
@@ -280,13 +301,16 @@ mod tests {
     #[test]
     fn tells_events_from_answers() {
         let message = |start: [u8; 6]| std::array::from_fn(|i| *start.get(i).unwrap_or(&0));
-        let read = |start| to_event(&message(start), 16, Some(4));
+        let read = |start| to_event(&message(start), 16, Some(4), Some(9));
         assert_eq!(
             read([LONG, DEVICE, 16, 0, 0, 0x18]),
             Some(Event::Buttons(0x18))
         );
         assert_eq!(read([LONG, DEVICE, 4, 0, 1, 1]), Some(Event::Reconnected));
         assert_eq!(read([LONG, DEVICE, 16, 0x3d, 1, 2]), None);
+        assert_eq!(read([LONG, DEVICE, 9, 0x10, 0, 0]), Some(Event::Idle));
+        assert_eq!(read([LONG, DEVICE, 9, 0x10, 1, 0]), Some(Event::Active));
+        assert_eq!(read([LONG, DEVICE, 9, 0x1a, 1, 0]), None);
         assert_eq!(read([LONG, DEVICE, 9, 0, 1, 2]), None);
     }
 }

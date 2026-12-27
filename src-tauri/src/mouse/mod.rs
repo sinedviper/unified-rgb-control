@@ -7,7 +7,10 @@ mod hidpp;
 mod input;
 
 use std::{
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        mpsc::{self, Receiver, Sender},
+    },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
@@ -39,6 +42,9 @@ const EVENT_TIMEOUT: Duration = Duration::from_millis(100);
 /// OpenRGB may prepare the mouse at the same time, so look again soon.
 const FIRST_CHECK: Duration = Duration::from_secs(3);
 const NEXT_CHECKS: Duration = Duration::from_secs(60);
+/// When to send the colors after the mouse woke up. OpenRGB takes control of the
+/// lighting at the same time and ignores colors until it has, so do it twice.
+const COLOR_DELAYS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
 /// Buttons are watched for the page of the app while it asks for them.
 const VIEWED: Duration = Duration::from_secs(2);
 const SHOW_PRESS: Duration = Duration::from_millis(400);
@@ -160,13 +166,17 @@ pub struct Mouse {
 }
 
 impl Mouse {
-    pub fn start(settings: Option<Settings>) -> Self {
+    /// `send_colors` is called when the mouse may have lost its colors.
+    pub fn start(settings: Option<Settings>, send_colors: impl Fn() + Send + 'static) -> Self {
         let state = Arc::new(Mutex::new(State {
             settings,
             ..State::default()
         }));
         let shared = state.clone();
-        let thread = thread::spawn(move || run(&shared));
+        let (woke_up, wakeups) = mpsc::channel();
+        // Sending can take a while, and buttons must not wait for it.
+        thread::spawn(move || send_after_wakeups(&wakeups, send_colors));
+        let thread = thread::spawn(move || run(&shared, &woke_up));
         Self {
             state,
             thread: Mutex::new(Some(thread)),
@@ -208,21 +218,29 @@ fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
     state.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn run(state: &Mutex<State>) {
+/// Ends when the mouse thread has ended.
+fn send_after_wakeups(wakeups: &Receiver<()>, send_colors: impl Fn()) {
+    while wakeups.recv().is_ok() {
+        // One wake-up can cause several events.
+        while wakeups.try_recv().is_ok() {}
+        for delay in COLOR_DELAYS {
+            thread::sleep(delay);
+            send_colors();
+        }
+    }
+}
+
+fn run(state: &Mutex<State>, woke_up: &Sender<()>) {
     let mut searched: Option<Instant> = None;
     loop {
-        let wanted = {
-            let state = lock(state);
-            if state.stopping {
-                return;
-            }
-            state.settings.is_some() || is_viewed(&state)
-        };
-        if wanted && searched.is_none_or(|time| time.elapsed() > SEARCH_INTERVAL) {
+        if lock(state).stopping {
+            return;
+        }
+        if searched.is_none_or(|time| time.elapsed() > SEARCH_INTERVAL) {
             searched = Some(Instant::now());
             if let Some(mouse) = hidpp::Mouse::find() {
                 log::info!("mouse: connected");
-                if let Err(error) = Session::new(mouse, state).run() {
+                if let Err(error) = Session::new(mouse, state, woke_up).run() {
                     log::info!("mouse: {error}");
                 }
                 lock(state).view.connected = false;
@@ -240,6 +258,9 @@ fn is_viewed(state: &State) -> bool {
 struct Session<'a> {
     mouse: hidpp::Mouse,
     state: &'a Mutex<State>,
+    woke_up: &'a Sender<()>,
+    /// Whether nobody has used the mouse for a while.
+    idle: bool,
     /// What the mouse has been told.
     settings: Option<Settings>,
     level: usize,
@@ -250,10 +271,13 @@ struct Session<'a> {
 }
 
 impl<'a> Session<'a> {
-    fn new(mouse: hidpp::Mouse, state: &'a Mutex<State>) -> Self {
+    fn new(mouse: hidpp::Mouse, state: &'a Mutex<State>, woke_up: &'a Sender<()>) -> Self {
         Self {
             mouse,
             state,
+            woke_up,
+            // It may have been idle before, unseen.
+            idle: true,
             settings: None,
             level: 0,
             watching: false,
@@ -283,6 +307,8 @@ impl<'a> Session<'a> {
                 ..View::default()
             };
         }
+        // Colors sent before were lost if the mouse was asleep.
+        self.restore_colors("found");
         self.level = self.settings.as_ref().map_or(0, |s| s.level);
         self.apply()?;
         self.read_dpi()?;
@@ -311,7 +337,14 @@ impl<'a> Session<'a> {
             self.watch(needs_events || viewed)?;
             match self.mouse.next_event(EVENT_TIMEOUT)? {
                 Some(Event::Buttons(held)) => self.buttons(held)?,
+                Some(Event::Idle) => self.idle = true,
+                Some(Event::Active) => {
+                    if std::mem::take(&mut self.idle) {
+                        self.restore_colors("used again");
+                    }
+                }
                 Some(Event::Reconnected) => {
+                    self.restore_colors("woke up");
                     self.release_keys();
                     self.watching = false;
                     self.apply()?;
@@ -333,6 +366,11 @@ impl<'a> Session<'a> {
                     };
             }
         }
+    }
+
+    fn restore_colors(&self, reason: &str) {
+        log::info!("mouse: {reason}, sending its colors again");
+        let _ = self.woke_up.send(());
     }
 
     fn change(&mut self, settings: Option<Settings>) -> Result<(), String> {
@@ -380,6 +418,7 @@ impl<'a> Session<'a> {
         {
             log::info!("mouse: settings were lost, sending them again");
             self.watching = false;
+            self.restore_colors("restarted");
             self.apply()?;
         }
         self.read_dpi()
@@ -545,7 +584,7 @@ mod tests {
         drop(mouse);
         let mut wanted = settings([const { Action::Factory }; CHANGEABLE]);
         wanted.levels = vec![850];
-        let service = Mouse::start(Some(wanted.clone()));
+        let service = Mouse::start(Some(wanted.clone()), || {});
         thread::sleep(Duration::from_secs(5));
         println!("{:?}", service.view());
         let mut mouse = hidpp::Mouse::find().unwrap();

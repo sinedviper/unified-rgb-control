@@ -7,48 +7,12 @@ import {
   type SearchSort,
   type WindowsScreen,
 } from '@/services/backend';
-import { Filter, named, SearchField } from './Filters';
-import { SORTS } from './sorts';
+import { Filter, SearchField } from './Filters';
+import { CATEGORIES, SORTS, TOPICS } from './options';
 import type { Target } from './target';
 import { useSearch } from './useSearch';
 import { SearchEnd, WallpaperCard, WallpaperGrid } from './WallpaperGrid';
 
-const CATEGORIES = [
-  { value: '', label: 'All categories' },
-  { value: 'general', label: 'General' },
-  { value: 'anime', label: 'Anime' },
-  { value: 'people', label: 'People' },
-];
-// Popular tags of Wallhaven, which has only the three categories above.
-const TOPICS = named('All topics', [
-  'Abstract',
-  'Animals',
-  'Cars',
-  'Cats',
-  'City',
-  'Cyberpunk',
-  'Dark',
-  'Digital art',
-  'Fantasy art',
-  'Flowers',
-  'Forest',
-  'Landscape',
-  'Minimalism',
-  'Motorcycle',
-  'Mountains',
-  'Movies',
-  'Nature',
-  'Night',
-  'Pixel art',
-  'Samurai',
-  'Science fiction',
-  'Sea',
-  'Space',
-  'Sunset',
-  'Technology',
-  'Video games',
-  'Winter',
-]);
 const SIZES = [
   { value: '', label: 'Any size' },
   { value: '1920x1080', label: 'Full HD or larger' },

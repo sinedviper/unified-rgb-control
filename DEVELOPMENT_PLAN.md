@@ -262,6 +262,10 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
   sleeping mouse gets the answer "resource error" from the receiver.
 - The user confirmed that DPI and buttons work. Still open: which physical button has
   which number, so the page only shows numbers.
+- OpenRGB drops colors while the mouse sleeps, and when it is used again it only repaints
+  Direct mode, not the Static mode used here. So this app listens for the mouse being
+  found, waking up (`0x1D4B`) or being used again (event 1 of `0x8071`), and has
+  OpenRGB send the current mode again after 1 and 4 seconds.
 
 ### M5: Ocypus LCD (picture implemented)
 
@@ -273,6 +277,10 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
 - Animated GIF and WebP are implemented.
 - The user confirmed that it works on the real display.
 - The visible area of a picture can be chosen in the shape of the display.
+- Search for GIFs and pictures: GIF sites such as Giphy need an API key, so the GIFs are
+  Workshop previews with the type `image/gif`. Downloads are only taken from the picture
+  servers of Steam and Wallhaven. Verified with real searches in an isolated test copy;
+  not confirmed on the display yet.
 - Text and system readings are layers over the picture, stored per profile. Readings
   come from `sysinfo` and NVML. In an isolated test copy, the display accepted frames
   with layers without errors; how they look on it is not confirmed yet.

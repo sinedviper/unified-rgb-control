@@ -360,9 +360,18 @@ impl ProfileStore {
 
     /// Copies the picture at `source` into the profile, or removes it.
     pub fn set_picture(&self, id: u32, source: Option<&Path>) -> Result<(), String> {
+        self.replace_picture(id, source.map(Picture::open).transpose()?)
+    }
+
+    /// Like `set_picture`, with the content of a picture file.
+    pub fn set_picture_data(&self, id: u32, data: Vec<u8>) -> Result<(), String> {
+        self.replace_picture(id, Some(Picture::from_data(data)?))
+    }
+
+    fn replace_picture(&self, id: u32, picture: Option<Picture>) -> Result<(), String> {
+        let has_picture = picture.is_some();
         let mut extension = None;
-        if let Some(source) = source {
-            let picture = Picture::open(source)?;
+        if let Some(picture) = picture {
             picture.check()?;
             extension = Some(
                 self.write_picture(id, picture)
@@ -370,7 +379,7 @@ impl ProfileStore {
             );
         }
         self.update_profile(id, |profile| {
-            profile.has_picture = source.is_some();
+            profile.has_picture = has_picture;
             profile.crop = None;
         })?;
         self.remove_pictures(id, extension);

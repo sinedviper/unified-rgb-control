@@ -399,6 +399,30 @@ impl DeviceAdapter for OpenRgbAdapter {
             })
     }
 
+    /// OpenRGB remembers the mode it could not send to a sleeping Logitech
+    /// device, but when the device is used again it only repaints Direct mode.
+    fn restore_after_sleep(&self) {
+        let sent = self.link.with_client(|client| {
+            for id in client.controller_ids()? {
+                let controller = client.controller(id)?;
+                let index = controller.active_mode;
+                let Some(mode) = controller.modes.get(index) else {
+                    continue;
+                };
+                if controller.description == LOGITECH_DRIVER
+                    && mode.color_mode != MODE_COLORS_PER_LED
+                    && !mode.has(MODE_FLAG_AUTOMATIC_SAVE)
+                {
+                    client.update_mode(id, index, mode)?;
+                }
+            }
+            Ok(())
+        });
+        if let Err(error) = sent {
+            log::warn!("could not restore the colors: {error}");
+        }
+    }
+
     /// Effects drawn by this app end with it, so leave their color behind.
     fn stop(&self) {
         let is_animating = !self.link.animated().devices.is_empty();
@@ -1110,6 +1134,29 @@ mod tests {
             let (address, server) = fake_server_with(6, mouse);
             let adapter = OpenRgbAdapter::new(address);
             adapter.apply("7", None, RED).unwrap();
+            drop(adapter);
+            assert_eq!(server.join().unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn restores_only_modes_of_logitech_devices_after_sleep() {
+        let red = mode(
+            "Static",
+            MODE_FLAG_HAS_MODE_SPECIFIC_COLOR,
+            MODE_COLORS_MODE_SPECIFIC,
+            vec![128],
+        );
+        for (driver, first, expected) in [
+            (LOGITECH_DRIVER, red.clone(), vec![packet::UPDATE_MODE]),
+            (LOGITECH_DRIVER, direct(), vec![]),
+            ("Driver", red, vec![]),
+        ] {
+            let mut mouse = controller(vec![first], 1);
+            mouse.description = driver.into();
+            let (address, server) = fake_server_with(6, mouse);
+            let adapter = OpenRgbAdapter::new(address);
+            adapter.restore_after_sleep();
             drop(adapter);
             assert_eq!(server.join().unwrap(), expected);
         }

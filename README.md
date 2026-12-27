@@ -79,6 +79,10 @@ cargo test
   its tray icon, before applying a profile with a picture.
 - The picture is shown only while this app runs. GIF and WebP can be animated
   (up to 900 frames and 64 MB). Video is not supported.
+- The LCD Display page can search for GIFs and pictures. The GIFs are the animated
+  previews of the Steam Workshop, mostly 128 to 256 pixels wide, so they look soft on
+  the display. The pictures come from wallhaven.cc. Both sites are only contacted while
+  the search is open.
 - Text and live readings can be placed over the picture on the LCD Display page: CPU
   load, RAM usage, and load, temperature and memory usage of an NVIDIA card. The CPU
   temperature is missing because Windows does not give it without a kernel driver.

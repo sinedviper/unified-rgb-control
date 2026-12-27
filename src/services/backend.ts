@@ -480,6 +480,22 @@ export async function chooseProfilePicture(id: number): Promise<boolean> {
   return invoke('choose_profile_picture', { id });
 }
 
+/** Wallpapers of the Workshop whose preview is a GIF. */
+export async function searchGifs(
+  query: WorkshopQuery,
+): Promise<SearchPage<WorkshopWallpaper>> {
+  return invoke('search_gifs', { query });
+}
+
+/** Downloads a found GIF or picture and shows it on the display. */
+export async function downloadProfilePicture(
+  id: number,
+  site: 'workshop' | 'wallhaven',
+  picture: string,
+): Promise<void> {
+  return invoke('download_profile_picture', { id, site, picture });
+}
+
 export async function removeProfilePicture(id: number): Promise<void> {
   return invoke('remove_profile_picture', { id });
 }

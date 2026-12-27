@@ -11,12 +11,17 @@ use windows::{
     core::{HSTRING, PCWSTR, w},
 };
 
+use std::thread;
+
 use super::{Page, Sort, http};
+use crate::picture::MAX_ANIMATION_BYTES;
 
 const SITE: &str = "The Steam Workshop";
 const SEARCH: &str = "https://steamcommunity.com/workshop/browse/";
 const DETAILS: &str =
     "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/";
+/// Where Steam keeps previews.
+const PREVIEWS: &str = "https://images.steamusercontent.com/";
 const WALLPAPER_ENGINE: u32 = 431960;
 /// Leaves out presets and assets, and everything rated for adults.
 const ALWAYS: [&str; 2] = ["Wallpaper", "Everyone"];
@@ -136,6 +141,63 @@ pub fn search(query: &Query) -> Result<Page<Found>, String> {
             Err(format!("{SITE} sent a page this app does not understand"))
         };
     }
+    Ok(Page {
+        items: details(&ids)?
+            .into_iter()
+            .filter_map(|item| query.accept(item))
+            .collect(),
+        more: true,
+    })
+}
+
+/// Only results with an animated preview, which are small GIF files.
+pub fn search_gifs(query: &Query) -> Result<Page<Found>, String> {
+    let mut page = search(query)?;
+    // Only the type of the file tells whether a preview is a GIF.
+    let are_gifs: Vec<bool> = thread::scope(|scope| {
+        let checks: Vec<_> = page
+            .items
+            .iter()
+            .map(|found| scope.spawn(|| found.preview.as_deref().is_some_and(is_gif)))
+            .collect();
+        checks
+            .into_iter()
+            .map(|check| check.join().unwrap_or(false))
+            .collect()
+    });
+    let mut are_gifs = are_gifs.into_iter();
+    page.items.retain(|_| are_gifs.next() == Some(true));
+    Ok(page)
+}
+
+fn is_gif(address: &str) -> bool {
+    address.starts_with(PREVIEWS)
+        && http::AGENT.head(address).call().is_ok_and(|response| {
+            response
+                .headers()
+                .get("content-type")
+                .is_some_and(|kind| kind == "image/gif")
+        })
+}
+
+/// The preview of a wallpaper.
+pub fn download_preview(id: &str) -> Result<Vec<u8>, String> {
+    let id: u64 = id.parse().map_err(|_| "This GIF does not exist")?;
+    let any = Query {
+        text: String::new(),
+        tags: vec![],
+        sort: Sort::Best,
+        page: 1,
+    };
+    let address = details(&[id.to_string()])?
+        .into_iter()
+        .find_map(|item| any.accept(item)?.preview)
+        .filter(|address| address.starts_with(PREVIEWS))
+        .ok_or("This GIF is not available any more")?;
+    http::bytes(SITE, &address, MAX_ANIMATION_BYTES)
+}
+
+fn details(ids: &[String]) -> Result<Vec<Item>, String> {
     let mut form = vec![("itemcount".to_owned(), ids.len().to_string())];
     form.extend(
         ids.iter()
@@ -143,15 +205,7 @@ pub fn search(query: &Query) -> Result<Page<Found>, String> {
             .map(|(index, id)| (format!("publishedfileids[{index}]"), id.clone())),
     );
     let answer: Answer = http::json(SITE, http::AGENT.post(DETAILS).send_form(form))?;
-    Ok(Page {
-        items: answer
-            .response
-            .publishedfiledetails
-            .into_iter()
-            .filter_map(|item| query.accept(item))
-            .collect(),
-        more: true,
-    })
+    Ok(answer.response.publishedfiledetails)
 }
 
 /// The numbers in the data of the page, which looks like
@@ -245,5 +299,19 @@ mod tests {
             println!("{found:?}");
         }
         assert!(page.items.len() > 10);
+    }
+
+    #[test]
+    #[ignore = "needs the internet"]
+    fn real_gifs() {
+        let page = search_gifs(&query(&[])).unwrap();
+        assert!(!page.items.is_empty());
+        for found in &page.items {
+            println!("{found:?}");
+        }
+        let data = download_preview(&page.items[0].id).unwrap();
+        let picture = crate::picture::Picture::from_data(data).unwrap();
+        println!("{} frames", picture.frames().unwrap().count());
+        picture.check().unwrap();
     }
 }

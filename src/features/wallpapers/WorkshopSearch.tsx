@@ -8,7 +8,7 @@ import {
   type SearchSort,
 } from '@/services/backend';
 import { Filter, named, SearchField } from './Filters';
-import { SORTS } from './sorts';
+import { GENRES, SORTS } from './options';
 import type { Target } from './target';
 import { useSearch } from './useSearch';
 import { SearchEnd, WallpaperCard, WallpaperGrid } from './WallpaperGrid';
@@ -17,32 +17,6 @@ const INSTALL_CHECK_MS = 5000;
 
 // These are the tags of the Workshop of Wallpaper Engine.
 const TYPES = named('All types', ['Video', 'Scene', 'Web']);
-const GENRES = named('All genres', [
-  'Abstract',
-  'Animal',
-  'Anime',
-  'Cartoon',
-  'CGI',
-  'Cyberpunk',
-  'Fantasy',
-  'Game',
-  'Girls',
-  'Guys',
-  'Landscape',
-  'Medieval',
-  'Memes',
-  'MMD',
-  'Music',
-  'Nature',
-  'Pixel art',
-  'Relaxing',
-  'Retro',
-  'Sci-Fi',
-  'Sports',
-  'Technology',
-  'Television',
-  'Vehicle',
-]);
 const RESOLUTIONS = named('Any resolution', [
   '1920 x 1080',
   '2560 x 1440',
