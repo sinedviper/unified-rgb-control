@@ -73,8 +73,8 @@ cargo test
 - Fans can be controlled on the motherboard MSI PRO B850M-A WIFI PZ. This goes through
   MSI Center, which has to be installed, and a small Windows service of this app
   (`UnifiedRgbFanHelper`), because MSI Center only listens to administrators. Allow it
-  once on the Fans page, and remove it there before uninstalling the app. The current fan
-  speeds are not shown.
+  once on the Fans page, and remove it there before uninstalling the app. The
+  temperature of the processor and the fan speeds come the same way, some seconds late.
 - Memory lighting goes through MSI Center, which has to be installed. Allow it once on
   the dashboard.
 - The NuPhy Air75 V3 changes its light only on the USB cable in wired mode. It keeps the

@@ -47,6 +47,7 @@ use winreg::{RegKey, enums::HKEY_LOCAL_MACHINE};
 use super::{
     curve, msi,
     pipe::{self, Request},
+    sensors::{self, Sensors},
 };
 
 const SERVICE: &str = "UnifiedRgbFanHelper";
@@ -79,9 +80,10 @@ fn service_main(_: Vec<OsString>) {
     let handler = |control| match control {
         ServiceControl::Interrogate => ServiceControlHandlerResult::NoError,
         ServiceControl::Stop => {
-            // Nothing has to be cleaned up: the fans keep their curves.
+            // The fans keep their curves.
             thread::spawn(|| {
                 thread::sleep(Duration::from_millis(100));
+                sensors::stop();
                 process::exit(0);
             });
             ServiceControlHandlerResult::NoError
@@ -103,6 +105,7 @@ fn service_main(_: Vec<OsString>) {
         });
     };
     report(ServiceState::Running, 0);
+    thread::spawn(sensors::watch);
     let one_at_a_time = Mutex::new(());
     let result = pipe::serve(pipe::NAME, pipe::ACCESS, move |request| {
         let _guard = one_at_a_time.lock().unwrap_or_else(|e| e.into_inner());
@@ -112,15 +115,16 @@ fn service_main(_: Vec<OsString>) {
     report(ServiceState::Stopped, code as u32);
 }
 
-fn handle(request: Request) -> Result<(), String> {
+fn handle(request: Request) -> Result<Option<Sensors>, String> {
+    if !msi::is_supported() {
+        return Err("The fans of this motherboard are not supported".into());
+    }
     match request {
-        Request::Status => Ok(()),
+        Request::Status => Ok(None),
+        Request::Sensors => sensors::read(),
         Request::Set { curves } => {
-            if !msi::is_supported() {
-                return Err("The fans of this motherboard are not supported".into());
-            }
             curve::check(&curves)?;
-            msi::set(&curves)
+            msi::set(&curves).map(|()| None)
         }
     }
 }

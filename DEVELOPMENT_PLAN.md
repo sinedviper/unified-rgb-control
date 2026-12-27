@@ -340,9 +340,10 @@ come from its source code; no code was copied, because it is GPL.
   accepts curves that pass `fans/curve.rs`: at least 50% for the pump and 20% for the
   others, and 100% at 95 °C or earlier for the pump and the CPU fan.
 - The sensors of MSI Center (`Global\SharedMemory_CC_Engine`, JSON, administrators only)
-  are only refreshed while its window is open, so speeds and the CPU temperature are not
-  shown yet. Verified: `DC_Launch` starts the refresh every second without the window,
-  `DC_Close` stops it.
+  are only refreshed between `DC_Launch` and `DC_Close`, which its window sends too. The
+  helper sends them while the app or the display shows the values, and leaves out
+  `DC_Close` while that window (`DCv2.exe`) is open. Verified: this does not change the
+  fan curves. Not tested together with the open window.
 - PawnIO was considered and is not needed for this. It would also give the CPU
   temperature, but how BattlEye and others treat it is not documented.
 

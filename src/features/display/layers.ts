@@ -8,12 +8,18 @@ export const SENSORS: Record<
   { name: string; label: string; unit: string }
 > = {
   cpuLoad: { name: 'CPU load', label: 'CPU', unit: '%' },
+  cpuTemperature: { name: 'CPU temperature', label: 'CPU', unit: '°C' },
   memoryLoad: { name: 'RAM usage', label: 'RAM', unit: '%' },
   gpuLoad: { name: 'GPU load', label: 'GPU', unit: '%' },
   gpuTemperature: { name: 'GPU temperature', label: 'GPU', unit: '°C' },
   gpuMemoryLoad: { name: 'GPU memory usage', label: 'VRAM', unit: '%' },
   diskLoad: { name: 'Disk usage', label: 'SSD', unit: '%' },
   diskTemperature: { name: 'Disk temperature', label: 'SSD', unit: '°C' },
+  pump: { name: 'Pump speed', label: 'Pump', unit: ' rpm' },
+  cpuFan: { name: 'CPU Fan 1 speed', label: 'Fan', unit: ' rpm' },
+  sysFan1: { name: 'SYS Fan 1 speed', label: 'Fan', unit: ' rpm' },
+  sysFan2: { name: 'SYS Fan 2 speed', label: 'Fan', unit: ' rpm' },
+  sysFan3: { name: 'SYS Fan 3 speed', label: 'Fan', unit: ' rpm' },
 };
 
 export const SENSOR_IDS = Object.keys(SENSORS) as Sensor[];

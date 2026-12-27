@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
-import { choiceKey } from '@/features/fans/curves';
+import { choiceKey, FAN_SENSORS } from '@/features/fans/curves';
 import { FanCard } from '@/features/fans/FanCard';
 import { HelperCard } from '@/features/fans/HelperCard';
 import { ThemeFans } from '@/features/fans/ThemeFans';
+import { useReadings } from '@/features/system/useReadings';
 import {
   deleteFanProfile,
   getFans,
@@ -26,6 +27,7 @@ interface Draft {
 }
 
 export function FansPage() {
+  const readings = useReadings();
   const [view, setView] = useState<FansView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -290,6 +292,13 @@ export function FansPage() {
         )}
       </div>
 
+      <p className="mb-4 flex items-baseline gap-2 text-sm">
+        <span className="font-display text-3xl font-semibold tabular-nums">
+          {readings?.cpuTemperature ?? '–'} °C
+        </span>
+        <span className="text-muted-foreground">processor now</span>
+      </p>
+
       <div className="grid items-start gap-4 md:grid-cols-2">
         {fans.map((fan, index) => (
           <FanCard
@@ -298,6 +307,7 @@ export function FansPage() {
             curve={current.curves[index]}
             usualCurve={usual.curves[index]}
             limits={view}
+            turns={readings?.[FAN_SENSORS[index]] ?? null}
             onChange={(curve) =>
               edit({
                 curves: current.curves.map((old, i) =>

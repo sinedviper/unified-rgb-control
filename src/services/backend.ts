@@ -241,9 +241,11 @@ export interface FoundPicture {
   resolution: string;
 }
 
-/** Percent and degrees Celsius. Null if it cannot be read on this PC. */
+/** Percent, degrees Celsius and turns per minute. Null if it cannot be read on this PC. */
 export interface Readings {
   cpuLoad: number | null;
+  /** This and the fans come from MSI Center, some seconds later. */
+  cpuTemperature: number | null;
   memoryLoad: number | null;
   gpuLoad: number | null;
   gpuTemperature: number | null;
@@ -251,6 +253,11 @@ export interface Readings {
   /** Of the disk Windows is on. */
   diskLoad: number | null;
   diskTemperature: number | null;
+  cpuFan: number | null;
+  pump: number | null;
+  sysFan1: number | null;
+  sysFan2: number | null;
+  sysFan3: number | null;
 }
 
 /** What the readings belong to. Null if it cannot be read on this PC. */

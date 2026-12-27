@@ -49,6 +49,15 @@ pub fn set(curves: &Curves) -> Result<(), String> {
     Ok(())
 }
 
+/// Makes its service measure, as its window does when it opens.
+pub fn start_sensors() -> Result<(), String> {
+    ask("DC_Launch".into()).map(|_| ())
+}
+
+pub fn stop_sensors() -> Result<(), String> {
+    ask("DC_Close".into()).map(|_| ())
+}
+
 fn command(id: u8, curve: &Curve) -> String {
     let points = curve.map(|p| format!("{};{};", p.temperature, p.speed));
     format!("SetSmartFAN;{id};{}", points.concat())

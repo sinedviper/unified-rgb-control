@@ -1,6 +1,6 @@
 //! Load and temperature of the PC, as far as Windows and the NVIDIA driver tell
-//! them without administrator rights. The temperatures of the CPU, the memory and
-//! the motherboard are not among them.
+//! them without administrator rights. The temperature of the CPU and the fan
+//! speeds come from MSI Center, see `fans::live`.
 
 mod disks;
 mod smbios;
@@ -14,6 +14,7 @@ use nvml_wrapper::{Nvml, enum_wrappers::device::TemperatureSensor};
 use serde::Serialize;
 use sysinfo::{MINIMUM_CPU_UPDATE_INTERVAL, System};
 
+use crate::fans::live;
 pub use disks::Disk;
 use smbios::Hardware;
 
@@ -21,11 +22,13 @@ const MAX_AGE: Duration = Duration::from_secs(1);
 /// Disks change slowly.
 const MAX_DISK_AGE: Duration = Duration::from_secs(10);
 
-/// Percent and degrees Celsius. `None` if it cannot be read on this PC.
+/// Percent, degrees Celsius and turns per minute. `None` if it cannot be read on this PC.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Readings {
     pub cpu_load: Option<u8>,
+    /// This and the fans only while `fans::live::want` is called.
+    pub cpu_temperature: Option<u8>,
     pub memory_load: Option<u8>,
     pub gpu_load: Option<u8>,
     pub gpu_temperature: Option<u8>,
@@ -33,6 +36,11 @@ pub struct Readings {
     /// Of the disk Windows is on.
     pub disk_load: Option<u8>,
     pub disk_temperature: Option<u8>,
+    pub cpu_fan: Option<u16>,
+    pub pump: Option<u16>,
+    pub sys_fan_1: Option<u16>,
+    pub sys_fan_2: Option<u16>,
+    pub sys_fan_3: Option<u16>,
 }
 
 /// What the readings belong to. `None` if it cannot be read on this PC.
@@ -106,6 +114,18 @@ impl Monitor {
                 .memory_info()
                 .ok()
                 .and_then(|memory| percent(memory.used, memory.total));
+        }
+        if let Some(sensors) = live::sensors() {
+            let readings = &mut self.readings;
+            readings.cpu_temperature = sensors.cpu_temperature;
+            // In the order of `fans::curve::HEADERS`.
+            [
+                readings.cpu_fan,
+                readings.pump,
+                readings.sys_fan_1,
+                readings.sys_fan_2,
+                readings.sys_fan_3,
+            ] = sensors.speeds.map(Some);
         }
         self.read_at = Instant::now();
     }

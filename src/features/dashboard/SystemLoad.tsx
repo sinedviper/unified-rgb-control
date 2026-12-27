@@ -26,6 +26,14 @@ function describe({ count, megabytesEach, kind, speed }: MemoryModules) {
   return `${count} × ${megabytesEach / 1024} GB ${type}`.trimEnd();
 }
 
+const FANS = [
+  { sensor: 'pump', name: 'Pump' },
+  { sensor: 'cpuFan', name: 'CPU Fan 1' },
+  { sensor: 'sysFan1', name: 'SYS Fan 1' },
+  { sensor: 'sysFan2', name: 'SYS Fan 2' },
+  { sensor: 'sysFan3', name: 'SYS Fan 3' },
+] as const;
+
 export function SystemLoad({ readings }: { readings: Readings | null }) {
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [disks, setDisks] = useState<Disk[]>([]);
@@ -64,6 +72,13 @@ export function SystemLoad({ readings }: { readings: Readings | null }) {
       <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Tile icon={Cpu} title="Processor" detail={info?.cpu}>
           <Load label="Load" value={readings?.cpuLoad} />
+          <dl className="mt-4 text-sm">
+            <Row
+              label="Temperature"
+              value={readings?.cpuTemperature}
+              unit=" °C"
+            />
+          </dl>
         </Tile>
         <Tile
           icon={MemoryStick}
@@ -119,6 +134,13 @@ export function SystemLoad({ readings }: { readings: Readings | null }) {
         >
           <dl className="mt-4 space-y-1 text-sm">
             <Row label="BIOS version" value={info?.bios} />
+            {FANS.map(({ sensor, name }) => {
+              // Nothing is connected to headers that report 0.
+              const speed = readings?.[sensor];
+              return speed ? (
+                <Row key={sensor} label={name} value={speed} unit=" rpm" />
+              ) : null;
+            })}
           </dl>
         </Tile>
         {disks.map((disk, index) => (

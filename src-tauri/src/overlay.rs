@@ -43,12 +43,18 @@ enum Content {
 #[serde(rename_all = "camelCase")]
 enum Sensor {
     CpuLoad,
+    CpuTemperature,
     MemoryLoad,
     GpuLoad,
     GpuTemperature,
     GpuMemoryLoad,
     DiskLoad,
     DiskTemperature,
+    CpuFan,
+    Pump,
+    SysFan1,
+    SysFan2,
+    SysFan3,
 }
 
 /// Which part of the text is at `x`.
@@ -78,17 +84,41 @@ impl Layer {
             Content::Sensor { sensor, label } => (sensor, label),
         };
         let (value, unit) = match sensor {
-            Sensor::CpuLoad => (readings.cpu_load, "%"),
-            Sensor::MemoryLoad => (readings.memory_load, "%"),
-            Sensor::GpuLoad => (readings.gpu_load, "%"),
-            Sensor::GpuTemperature => (readings.gpu_temperature, "°C"),
-            Sensor::GpuMemoryLoad => (readings.gpu_memory_load, "%"),
-            Sensor::DiskLoad => (readings.disk_load, "%"),
-            Sensor::DiskTemperature => (readings.disk_temperature, "°C"),
+            Sensor::CpuLoad => (readings.cpu_load.map(u16::from), "%"),
+            Sensor::CpuTemperature => (readings.cpu_temperature.map(u16::from), "°C"),
+            Sensor::MemoryLoad => (readings.memory_load.map(u16::from), "%"),
+            Sensor::GpuLoad => (readings.gpu_load.map(u16::from), "%"),
+            Sensor::GpuTemperature => (readings.gpu_temperature.map(u16::from), "°C"),
+            Sensor::GpuMemoryLoad => (readings.gpu_memory_load.map(u16::from), "%"),
+            Sensor::DiskLoad => (readings.disk_load.map(u16::from), "%"),
+            Sensor::DiskTemperature => (readings.disk_temperature.map(u16::from), "°C"),
+            Sensor::CpuFan => (readings.cpu_fan, " rpm"),
+            Sensor::Pump => (readings.pump, " rpm"),
+            Sensor::SysFan1 => (readings.sys_fan_1, " rpm"),
+            Sensor::SysFan2 => (readings.sys_fan_2, " rpm"),
+            Sensor::SysFan3 => (readings.sys_fan_3, " rpm"),
         };
         let value = value.map_or("–".into(), |value| format!("{value}{unit}"));
         format!("{label} {value}").trim_start().into()
     }
+}
+
+/// Whether `fans::live::want` has to be called for these.
+pub fn need_msi_center(layers: &[Layer]) -> bool {
+    layers.iter().any(|layer| {
+        matches!(
+            layer.content,
+            Content::Sensor {
+                sensor: Sensor::CpuTemperature
+                    | Sensor::CpuFan
+                    | Sensor::Pump
+                    | Sensor::SysFan1
+                    | Sensor::SysFan2
+                    | Sensor::SysFan3,
+                ..
+            }
+        )
+    })
 }
 
 pub fn check(layers: &[Layer]) -> Result<(), String> {
@@ -216,6 +246,21 @@ pub mod tests {
         };
         assert_eq!(layer.text(&readings), "CPU 7%");
         assert_eq!(layer.text(&Readings::default()), "CPU –");
+        assert!(!need_msi_center(&load_layer()));
+
+        let fans = layers(serde_json::json!([{
+            "id": 1, "content": {"type": "sensor", "sensor": "sysFan1", "label": ""},
+            "x": 0.5, "y": 0.5, "size": 0.2, "color": [255, 0, 0], "bold": true,
+            "align": "center"
+        }]));
+        let readings = Readings {
+            sys_fan_1: Some(857),
+            ..Readings::default()
+        };
+        assert_eq!(fans[0].text(&readings), "857 rpm");
+        assert!(need_msi_center(&fans));
+        let json = serde_json::to_value(readings).unwrap();
+        assert_eq!(json["sysFan1"], 857);
     }
 
     #[test]

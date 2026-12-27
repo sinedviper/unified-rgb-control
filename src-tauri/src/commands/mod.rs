@@ -821,6 +821,7 @@ pub fn get_disks() -> Vec<Disk> {
 
 #[tauri::command(async)]
 pub fn get_readings() -> Readings {
+    fans::live::want();
     system::readings()
 }
 

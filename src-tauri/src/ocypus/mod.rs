@@ -15,6 +15,7 @@ use protocol::DisplayInfo;
 
 use crate::{
     devices::{AdapterSnapshot, Integration, IntegrationState, Lighting, adapters::DeviceAdapter},
+    fans::live,
     overlay::{self, Layer},
     picture::{self, Crop, FrameSource, Picture, fit},
     system,
@@ -224,6 +225,9 @@ impl Playback {
         }
         let outdated = |time: Instant| time.elapsed() >= READING_INTERVAL;
         if !layers.is_empty() && overlay.read_at.is_none_or(outdated) {
+            if overlay::need_msi_center(layers) {
+                live::want();
+            }
             let readings = system::readings();
             if readings != overlay.readings {
                 overlay.readings = readings;

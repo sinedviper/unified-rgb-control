@@ -34,11 +34,11 @@ use windows::{
     core::HSTRING,
 };
 
-use super::curve::Curves;
+use super::{curve::Curves, sensors::Sensors};
 
 pub const NAME: &str = r"\\.\pipe\unified-rgb-control-fans";
 /// Raised when the helper changes, so that the app can ask to update it.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 /// The system and administrators may do everything. Users of this PC may only
 /// read and write, not add pipes of the same name.
 pub const ACCESS: &str = "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019b;;;IU)";
@@ -53,19 +53,22 @@ const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
 pub enum Request {
     Status,
     Set { curves: Curves },
+    Sensors,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Answer {
     pub version: u32,
     pub error: Option<String>,
+    /// Only for `Request::Sensors`, and only once there are values.
+    pub sensors: Option<Sensors>,
 }
 
 /// Runs until the process ends. Fails if another program has the pipe.
 pub fn serve(
     name: &str,
     access: &str,
-    handler: impl Fn(Request) -> Result<(), String> + Send + Sync + 'static,
+    handler: impl Fn(Request) -> Result<Option<Sensors>, String> + Send + Sync + 'static,
 ) -> io::Result<()> {
     let handler = Arc::new(handler);
     let access = Access::parse(access)?;
@@ -110,11 +113,19 @@ impl Connected for windows::core::Result<()> {
     }
 }
 
-fn answer(pipe: File, handler: &dyn Fn(Request) -> Result<(), String>) -> io::Result<()> {
+fn answer(
+    pipe: File,
+    handler: &dyn Fn(Request) -> Result<Option<Sensors>, String>,
+) -> io::Result<()> {
     let request = read_line(&pipe)?;
+    let (sensors, error) = match handler(request) {
+        Ok(sensors) => (sensors, None),
+        Err(error) => (None, Some(error)),
+    };
     let answer = Answer {
         version: VERSION,
-        error: handler(request).err(),
+        error,
+        sensors,
     };
     write_line(&pipe, &answer)?;
     // Waits until the client has read it.
@@ -225,6 +236,11 @@ fn open(name: &str) -> io::Result<File> {
 mod tests {
     use super::{super::curve::tests::USERS, *};
 
+    const SENSORS: Sensors = Sensors {
+        cpu_temperature: Some(50),
+        speeds: [0, 3108, 857, 0, 854],
+    };
+
     #[test]
     fn app_and_helper_understand_each_other() {
         let name = format!(r"\\.\pipe\unified-rgb-control-test-{}", std::process::id());
@@ -232,7 +248,8 @@ mod tests {
         let served = name.clone();
         thread::spawn(move || {
             serve(&served, "D:P(A;;GA;;;WD)", |request| match request {
-                Request::Status => Ok(()),
+                Request::Status => Ok(None),
+                Request::Sensors => Ok(Some(SENSORS)),
                 Request::Set { curves } if curves == USERS => Err("as expected".into()),
                 Request::Set { .. } => Err("other curves arrived".into()),
             })
@@ -248,13 +265,15 @@ mod tests {
         }
         let answer = ask(&name, Request::Set { curves: USERS }).unwrap();
         assert_eq!(answer.error.as_deref(), Some("as expected"));
+        let answer = ask(&name, Request::Sensors).unwrap();
+        assert_eq!(answer.sensors, Some(SENSORS));
         // Nonsense only ends that connection.
         let mut pipe = open(&name).unwrap();
         pipe.write_all(b"nonsense\n").unwrap();
         assert_eq!(pipe.read(&mut [0; 8]).unwrap_or(0), 0);
         assert!(ask(&name, Request::Status).is_ok());
         // The name cannot be taken over.
-        assert!(serve(&name, "D:P(A;;GA;;;WD)", |_| Ok(())).is_err());
+        assert!(serve(&name, "D:P(A;;GA;;;WD)", |_| Ok(None)).is_err());
     }
 
     #[test]

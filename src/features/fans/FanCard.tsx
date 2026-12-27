@@ -8,6 +8,7 @@ export function FanCard({
   curve,
   usualCurve,
   limits,
+  turns,
   onChange,
 }: {
   fan: Fan;
@@ -15,6 +16,8 @@ export function FanCard({
   /** To start from when the speed was fixed before. */
   usualCurve: FanCurve;
   limits: Limits;
+  /** Per minute, measured now. Null if not known. */
+  turns: number | null;
   onChange: (curve: FanCurve) => void;
 }) {
   const fixed = fixedSpeed(curve, fan);
@@ -38,7 +41,17 @@ export function FanCard({
   return (
     <section className="rounded-xl border bg-card p-5 text-sm">
       <div className="flex items-center justify-between gap-4">
-        <h3 className="font-medium">{fan.name}</h3>
+        <div>
+          <h3 className="font-medium">{fan.name}</h3>
+          <p
+            className="text-muted-foreground tabular-nums"
+            title={
+              turns === 0 ? 'Not turning, or nothing is connected' : undefined
+            }
+          >
+            {turns ?? '–'} rpm
+          </p>
+        </div>
         <div
           role="group"
           aria-label={`How ${fan.name} is controlled`}

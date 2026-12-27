@@ -5,7 +5,7 @@ import type { FansView } from '@/services/backend';
 const TEXTS = {
   missing: {
     title: 'Allow fan control',
-    text: 'MSI Center only lets administrators change the fans. The app installs a small Windows service for this, which accepts nothing but safe fan curves. Windows asks for your permission once.',
+    text: 'MSI Center only lets administrators change the fans and read their speeds. The app installs a small Windows service for this, which accepts nothing but safe fan curves. Windows asks for your permission once.',
     action: 'Allow fan control',
   },
   stopped: {
@@ -15,7 +15,7 @@ const TEXTS = {
   },
   outdated: {
     title: 'The fan service has to be updated',
-    text: 'It belongs to another version of the app. Windows asks for your permission.',
+    text: 'Fan speeds and the temperature of the processor are only shown after that. Windows asks for your permission.',
     action: 'Update',
   },
 };
