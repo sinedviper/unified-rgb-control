@@ -1,5 +1,6 @@
 pub mod background;
 pub mod commands;
+pub mod desktop;
 pub mod devices;
 pub mod ocypus;
 pub mod overlay;
@@ -64,6 +65,16 @@ pub fn run() {
             commands::set_profile_crop,
             commands::get_profile_layers,
             commands::set_profile_layers,
+            commands::get_profile_desktop,
+            commands::choose_profile_wallpaper,
+            commands::remove_profile_wallpaper,
+            commands::use_wallpaper_on_lock_screen,
+            commands::get_engine_wallpapers,
+            commands::set_engine_wallpaper,
+            commands::set_profile_windows_colors,
+            commands::get_smooth_look,
+            commands::set_profile_smooth,
+            commands::apply_profile_smooth,
             commands::get_readings,
             commands::get_system_info,
             commands::get_autostart,

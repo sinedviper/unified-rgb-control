@@ -141,25 +141,32 @@ export function ProfileCard({
             </Button>
           </div>
         ) : (
-          <div className="mt-auto flex items-center gap-2">
+          <div className="mt-auto space-y-3">
             <Button
               size="sm"
+              className="w-full"
               disabled={disabled}
               onClick={() => void apply(id)}
             >
               {busy === id ? 'Working…' : 'Apply'}
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              onClick={() => void editColors()}
-            >
-              Edit colors
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link to={editor}>Edit display</Link>
-            </Button>
+            <div className="flex items-center gap-1 text-sm [&_[data-slot=button]]:px-2.5">
+              <span className="mr-auto text-muted-foreground">Edit</span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                onClick={() => void editColors()}
+              >
+                Colors
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link to={editor}>Display</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link to={`/windows?profile=${id}`}>Windows</Link>
+              </Button>
+            </div>
           </div>
         )}
       </div>

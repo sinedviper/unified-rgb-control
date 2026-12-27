@@ -28,7 +28,7 @@ export function ProfilesPage() {
     <>
       <PageHeader
         title="Profiles"
-        description="Themes with the colors of your devices and a picture for the display."
+        description="Themes with the colors of your devices, the display and the look of Windows."
       />
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">

@@ -31,6 +31,12 @@ const MSI_BOARD_DRIVER: &str = "MSI Mystic Light Device (761-byte)";
 /// Changes in quick succession, such as dragging a slider, prepare it once.
 const PREPARE_AFTER: Duration = Duration::from_secs(5);
 
+/// The OpenRGB driver of newer Logitech devices. It drops changes while a
+/// device sleeps but still reports them as active, so what it reports is no
+/// reason to skip sending a mode. Its Direct mode is not an alternative: a
+/// PRO 2 LIGHTSPEED accepts those colors without showing them.
+const LOGITECH_DRIVER: &str = "Logitech HID++ 2.0 Device";
+
 /// Most devices have no brightness setting, so dimming is done by sending a
 /// darker color. This remembers what the user chose for each dimmed color.
 #[derive(Default)]
@@ -211,7 +217,8 @@ fn send(
     plan: &Plan,
 ) -> Result<Result<(), String>, Error> {
     let Plan { index, mode, .. } = plan;
-    if *index != controller.active_mode || *mode != controller.modes[*index] {
+    let unreliable = controller.description == LOGITECH_DRIVER;
+    if unreliable || *index != controller.active_mode || *mode != controller.modes[*index] {
         client.update_mode(id, *index, mode)?;
         // The server acknowledges modes it silently ignored, so check.
         if client.controller(id)?.active_mode != *index {
@@ -623,6 +630,28 @@ mod tests {
                 packet::UPDATE_LEDS,
             ]
         );
+    }
+
+    #[test]
+    fn sends_a_logitech_mode_even_if_it_is_reported_as_active() {
+        let red = mode(
+            "Static",
+            MODE_FLAG_HAS_MODE_SPECIFIC_COLOR,
+            MODE_COLORS_MODE_SPECIFIC,
+            vec![128],
+        );
+        for (driver, expected) in [
+            (LOGITECH_DRIVER, vec![packet::UPDATE_MODE]),
+            ("Driver", vec![]),
+        ] {
+            let mut mouse = controller(vec![red.clone(), direct()], 1);
+            mouse.description = driver.into();
+            let (address, server) = fake_server_with(6, mouse);
+            let adapter = OpenRgbAdapter::new(address);
+            adapter.apply("7", None, RED).unwrap();
+            drop(adapter);
+            assert_eq!(server.join().unwrap(), expected);
+        }
     }
 
     #[test]

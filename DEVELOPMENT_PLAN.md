@@ -161,6 +161,10 @@ commands/ → devices/AdapterRegistry → DeviceAdapter
   from those, so unsupported effects never appear.
 - `profiles` stores profiles in `profiles.json` and pictures as PNG in the app data
   folder. Devices are stored by name, because OpenRGB IDs change on restart.
+- `desktop` changes the look of Windows: `IDesktopWallpaper`, `LockScreen`, the
+  registry for accent color, mode and transparency, the command line of Wallpaper
+  Engine, and the settings file of Smooth 0.6.0.
+  Tried on this PC except for the lock screen, which awaits the user.
 - `overlay` draws layers on display frames, `system` reads load and temperature.
 - To come: `rgb/effects` (software renderer).
 - Folders are created when they get code, not in advance.

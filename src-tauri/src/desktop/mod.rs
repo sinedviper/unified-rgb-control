@@ -1,0 +1,357 @@
+//! The look of Windows: wallpaper, lock screen, accent color, dark or light mode.
+//!
+//! Wallpaper and lock screen use documented interfaces. Windows has none for the
+//! accent color and the mode, so these are written where its Settings app keeps
+//! them, followed by the message that tells programs to read them again.
+
+pub mod engine;
+pub mod smooth;
+
+use std::{
+    io,
+    path::{Path, PathBuf},
+    thread,
+};
+
+use serde::{Deserialize, Serialize};
+use windows::{
+    Storage::StorageFile,
+    System::UserProfile::LockScreen,
+    Win32::{
+        Foundation::{LPARAM, WPARAM},
+        System::Com::{
+            CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
+        },
+        UI::{
+            Shell::{DWPOS_FILL, DesktopWallpaper, IDesktopWallpaper},
+            WindowsAndMessaging::{
+                HWND_BROADCAST, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_SETTINGCHANGE,
+            },
+        },
+    },
+    core::{HSTRING, PCWSTR, w},
+};
+use winreg::{
+    RegKey, RegValue,
+    enums::{HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, RegType},
+};
+
+use crate::devices::Rgb;
+
+const DESKTOP_KEY: &str = r"Control Panel\Desktop";
+const MODE_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+const ACCENT_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent";
+const DWM_KEY: &str = r"Software\Microsoft\Windows\DWM";
+
+/// What a profile changes. Whatever is `None` stays as it is.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Desktop {
+    pub wallpaper: Option<Wallpaper>,
+    /// Name of a file in the pictures folder.
+    pub lock_screen: Option<String>,
+    pub accent: Option<Rgb>,
+    pub mode: Option<Mode>,
+    /// Whether panels and menus of Windows are translucent.
+    pub transparency: Option<bool>,
+    pub smooth: Option<smooth::Look>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum Wallpaper {
+    /// Name of a file in the pictures folder.
+    Picture { file: String },
+    /// The `project.json` of a Wallpaper Engine wallpaper.
+    Engine { file: PathBuf },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Mode {
+    Dark,
+    Light,
+}
+
+/// Returns what did not work.
+pub fn apply(desktop: &Desktop, pictures: &Path) -> Vec<String> {
+    let mut problems = vec![];
+    let mut check = |what: &str, result: Result<(), String>| {
+        if let Err(error) = result {
+            log::warn!("{what}: {error}");
+            problems.push(format!("Could not change the {what}: {error}"));
+        }
+    };
+    if let Some(wallpaper) = &desktop.wallpaper {
+        check(
+            "wallpaper",
+            match wallpaper {
+                Wallpaper::Picture { file } => set_wallpaper(&pictures.join(file)),
+                Wallpaper::Engine { file } => engine::open(file),
+            },
+        );
+    }
+    if let Some(file) = &desktop.lock_screen {
+        check("lock screen", set_lock_screen(&pictures.join(file)));
+    }
+    // After the wallpaper, because Windows can take the accent color from it.
+    if desktop.accent.is_some() || desktop.mode.is_some() || desktop.transparency.is_some() {
+        let written = desktop
+            .accent
+            .map_or(Ok(()), write_accent)
+            .and_then(|()| desktop.mode.map_or(Ok(()), write_mode))
+            .and_then(|()| desktop.transparency.map_or(Ok(()), write_transparency));
+        announce_colors();
+        check("Windows colors", written.map_err(|e| e.to_string()));
+    }
+    if let Some(look) = &desktop.smooth {
+        check("look of Smooth", smooth::apply(look));
+    }
+    problems
+}
+
+/// The picture Windows shows behind the icons, if any.
+pub fn current_wallpaper() -> Option<PathBuf> {
+    let key = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(DESKTOP_KEY)
+        .ok()?;
+    let path: String = key.get_value("WallPaper").ok()?;
+    (!path.is_empty()).then(|| path.into())
+}
+
+/// Runs on a thread of its own, because COM is set up per thread.
+fn with_com<T: Send>(
+    action: impl FnOnce() -> windows::core::Result<T> + Send,
+) -> Result<T, String> {
+    let run = || {
+        // SAFETY: Balanced by CoUninitialize on the same thread, after `action`
+        // has released everything it created.
+        unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok()?;
+        let result = action();
+        unsafe { CoUninitialize() };
+        result
+    };
+    thread::scope(|scope| scope.spawn(run).join())
+        .map_err(|_| "Windows did not answer".to_string())?
+        .map_err(|error| error.message())
+}
+
+fn set_wallpaper(path: &Path) -> Result<(), String> {
+    if !path.exists() {
+        return Err("The picture file is missing".into());
+    }
+    // It would cover the picture.
+    engine::close()?;
+    let path = HSTRING::from(path);
+    with_com(move || {
+        // SAFETY: COM is initialized and the string outlives the calls.
+        unsafe {
+            let desktop: IDesktopWallpaper = CoCreateInstance(&DesktopWallpaper, None, CLSCTX_ALL)?;
+            desktop.SetPosition(DWPOS_FILL)?;
+            // No monitor means all of them.
+            desktop.SetWallpaper(PCWSTR::null(), &path)
+        }
+    })
+}
+
+fn set_lock_screen(path: &Path) -> Result<(), String> {
+    if !path.exists() {
+        return Err("The picture file is missing".into());
+    }
+    let path = HSTRING::from(path);
+    with_com(move || {
+        let file = StorageFile::GetFileFromPathAsync(&path)?.join()?;
+        LockScreen::SetImageFileAsync(&file)?.join()
+    })
+}
+
+fn open_key(path: &str) -> io::Result<RegKey> {
+    let (key, _) =
+        RegKey::predef(HKEY_CURRENT_USER).create_subkey_with_flags(path, KEY_READ | KEY_WRITE)?;
+    Ok(key)
+}
+
+fn write_mode(mode: Mode) -> io::Result<()> {
+    let key = open_key(MODE_KEY)?;
+    let light = u32::from(mode == Mode::Light);
+    key.set_value("AppsUseLightTheme", &light)?;
+    key.set_value("SystemUsesLightTheme", &light)
+}
+
+fn write_transparency(enabled: bool) -> io::Result<()> {
+    open_key(MODE_KEY)?.set_value("EnableTransparency", &u32::from(enabled))
+}
+
+fn write_accent(accent: Rgb) -> io::Result<()> {
+    let desktop = open_key(DESKTOP_KEY)?;
+    // Otherwise the next wallpaper would replace the color.
+    if desktop.get_value::<u32, _>("AutoColorization").is_ok() {
+        desktop.set_value("AutoColorization", &0u32)?;
+    }
+    let palette = accent_palette(accent);
+    let key = open_key(ACCENT_KEY)?;
+    key.set_raw_value(
+        "AccentPalette",
+        &RegValue {
+            vtype: RegType::REG_BINARY,
+            bytes: palette
+                .iter()
+                .flat_map(|Rgb([r, g, b])| [*r, *g, *b, 0])
+                .collect::<Vec<_>>()
+                .into(),
+        },
+    )?;
+    key.set_value("AccentColorMenu", &abgr(accent))?;
+    key.set_value("StartColorMenu", &abgr(palette[4]))?;
+
+    let Rgb([r, g, b]) = accent;
+    let window = u32::from_be_bytes([0xc4, r, g, b]);
+    let key = open_key(DWM_KEY)?;
+    key.set_value("AccentColor", &abgr(accent))?;
+    key.set_value("ColorizationColor", &window)?;
+    key.set_value("ColorizationAfterglow", &window)
+}
+
+fn abgr(Rgb([r, g, b]): Rgb) -> u32 {
+    u32::from_be_bytes([0xff, b, g, r])
+}
+
+/// Three lighter shades, the color, three darker ones, and one Windows keeps for
+/// contrast. The darker shades follow those Windows makes.
+fn accent_palette(accent: Rgb) -> [Rgb; 8] {
+    let mix = |target: f32, amount: f32| {
+        Rgb(accent
+            .0
+            .map(|c| (f32::from(c) * (1.0 - amount) + target * amount).round() as u8))
+    };
+    [
+        mix(255.0, 0.65),
+        mix(255.0, 0.4),
+        mix(255.0, 0.18),
+        accent,
+        mix(0.0, 0.13),
+        mix(0.0, 0.43),
+        mix(0.0, 0.71),
+        mix(128.0, 0.8),
+    ]
+}
+
+fn announce_colors() {
+    let area = w!("ImmersiveColorSet");
+    // SAFETY: The string is static. Programs that hang are skipped.
+    unsafe {
+        SendMessageTimeoutW(
+            HWND_BROADCAST,
+            WM_SETTINGCHANGE,
+            WPARAM(0),
+            LPARAM(area.as_ptr() as isize),
+            SMTO_ABORTIFHUNG,
+            200,
+            None,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colors_are_stored_like_windows_does() {
+        // Taken from a PC where Settings had chosen this color.
+        let accent = Rgb([0x00, 0xb7, 0xc3]);
+        assert_eq!(abgr(accent), 4_291_016_448);
+        let palette = accent_palette(accent);
+        assert_eq!(palette[3], accent);
+        assert_eq!(palette[4], Rgb([0x00, 0x9f, 0xaa]));
+    }
+
+    #[test]
+    fn missing_pictures_are_reported() {
+        let desktop = Desktop {
+            wallpaper: Some(Wallpaper::Picture { file: "no".into() }),
+            lock_screen: Some("no".into()),
+            ..Desktop::default()
+        };
+        let folder = tempfile::tempdir().unwrap();
+        assert_eq!(apply(&desktop, folder.path()).len(), 2);
+        assert!(apply(&Desktop::default(), folder.path()).is_empty());
+    }
+
+    /// Sets the picture Windows already has. Closes a Wallpaper Engine wallpaper.
+    #[test]
+    #[ignore = "changes Windows settings"]
+    fn real_windows_takes_a_wallpaper() {
+        let current = current_wallpaper().unwrap();
+        let read = || {
+            with_com(|| unsafe {
+                let desktop: IDesktopWallpaper =
+                    CoCreateInstance(&DesktopWallpaper, None, CLSCTX_ALL)?;
+                Ok(desktop.GetPosition()?.0)
+            })
+            .unwrap()
+        };
+        let position = read();
+        set_wallpaper(&current).unwrap();
+        assert_eq!(read(), DWPOS_FILL.0);
+        assert_eq!(current_wallpaper().unwrap(), current);
+        with_com(|| unsafe {
+            let desktop: IDesktopWallpaper = CoCreateInstance(&DesktopWallpaper, None, CLSCTX_ALL)?;
+            desktop.SetPosition(windows::Win32::UI::Shell::DESKTOP_WALLPAPER_POSITION(
+                position,
+            ))
+        })
+        .unwrap();
+        assert_eq!(read(), position);
+    }
+
+    /// Changes accent color and mode for a moment and puts them back.
+    #[test]
+    #[ignore = "changes Windows settings"]
+    fn real_windows_takes_colors() {
+        use windows::UI::ViewManagement::{UIColorType, UISettings};
+        let keys = [MODE_KEY, ACCENT_KEY, DWM_KEY, DESKTOP_KEY].map(|path| open_key(path).unwrap());
+        let before: Vec<Vec<_>> = keys
+            .iter()
+            .map(|key| key.enum_values().map(Result::unwrap).collect())
+            .collect();
+        let shown = || {
+            let settings = UISettings::new().unwrap();
+            [
+                UIColorType::Accent,
+                UIColorType::Background,
+                UIColorType::AccentLight2,
+            ]
+            .map(|kind| {
+                let c = settings.GetColorValue(kind).unwrap();
+                Rgb([c.R, c.G, c.B])
+            })
+        };
+        let original = shown();
+        let desktop = Desktop {
+            accent: Some(Rgb([140, 0, 255])),
+            mode: Some(Mode::Light),
+            transparency: Some(false),
+            ..Desktop::default()
+        };
+        let problems = apply(&desktop, Path::new(""));
+        thread::sleep(std::time::Duration::from_secs(2));
+        let changed = shown();
+        let translucent = UISettings::new().unwrap().AdvancedEffectsEnabled().unwrap();
+        for (key, values) in keys.iter().zip(&before) {
+            for (name, value) in values {
+                if key.get_raw_value(name).ok().as_ref() != Some(value) {
+                    key.set_raw_value(name, value).unwrap();
+                }
+            }
+        }
+        announce_colors();
+        thread::sleep(std::time::Duration::from_secs(1));
+        println!("{original:?}\n{changed:?}\n{:?}", shown());
+        assert!(problems.is_empty());
+        assert!(!translucent);
+        assert_eq!(changed[0], Rgb([140, 0, 255]));
+        assert_eq!(changed[1], Rgb([255, 255, 255]));
+        assert_eq!(shown(), original);
+    }
+}

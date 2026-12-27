@@ -30,10 +30,20 @@ tauri-plugin-autostart = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-log = "2"
 tauri-plugin-single-instance = "2"
+toml_edit = "0.25"
+windows = { version = "0.62", features = [
+    "Storage_Streams",
+    "System_UserProfile",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
 winreg = "0.56"
 
 [dev-dependencies]
 tempfile = "3"
+windows = { version = "0.62", features = ["UI_ViewManagement"] }
 
 # Decoding and encoding pictures is too slow for animations without this.
 [profile.dev.package."*"]

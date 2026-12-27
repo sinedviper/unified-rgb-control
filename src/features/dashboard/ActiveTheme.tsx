@@ -40,12 +40,15 @@ export function ActiveTheme({ readings }: { readings: Readings | null }) {
               <h3 className="truncate font-display text-lg font-semibold">
                 {active.name}
               </h3>
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 <Button asChild variant="outline" size="sm">
                   <Link to="/lighting">Edit colors</Link>
                 </Button>
                 <Button asChild variant="outline" size="sm">
                   <Link to={`/lcd?profile=${active.id}`}>Edit display</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link to={`/windows?profile=${active.id}`}>Edit Windows</Link>
                 </Button>
               </div>
             </>

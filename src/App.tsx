@@ -7,6 +7,7 @@ import { LcdPage } from '@/pages/LcdPage';
 import { LightingPage } from '@/pages/LightingPage';
 import { ProfilesPage } from '@/pages/ProfilesPage';
 import { SettingsPage } from '@/pages/SettingsPage';
+import { WindowsPage } from '@/pages/WindowsPage';
 import { isWindowVisible } from '@/services/backend';
 import { useDeviceStore } from '@/stores/deviceStore';
 
@@ -41,6 +42,7 @@ export function App() {
         <Route path="lighting" element={<LightingPage />} />
         <Route path="devices" element={<DevicesPage />} />
         <Route path="lcd" element={<LcdPage />} />
+        <Route path="windows" element={<WindowsPage />} />
         <Route path="profiles" element={<ProfilesPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
-import { useSearchParams } from 'react-router';
 import { PageHeader } from '@/components/PageHeader';
 import { DisplayEditor } from '@/features/display/DisplayEditor';
+import {
+  ProfileSelect,
+  useSelectedProfile,
+} from '@/features/profiles/ProfileSelect';
 import { useDeviceStore } from '@/stores/deviceStore';
 import { useProfileStore } from '@/stores/profileStore';
 
@@ -10,15 +13,12 @@ export function LcdPage() {
     state.integrations.find((i) => i.id === 'ocypus-lcd'),
   );
   const { data, problems, load } = useProfileStore();
-  const [params, setParams] = useSearchParams();
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const wanted = Number(params.get('profile')) || data?.active;
-  const profile =
-    data?.profiles.find((p) => p.id === wanted) ?? data?.profiles[0];
+  const profile = useSelectedProfile(data);
   const messages = lcd?.message ? [...problems, lcd.message] : problems;
 
   return (
@@ -41,23 +41,7 @@ export function LcdPage() {
 
       {data && profile && (
         <>
-          <label className="mb-5 flex items-center gap-3 text-sm">
-            Profile
-            <select
-              value={profile.id}
-              onChange={(event) =>
-                setParams({ profile: event.target.value }, { replace: true })
-              }
-              className="h-9 w-64 rounded-md border bg-card px-3 outline-none focus-visible:border-ring"
-            >
-              {data.profiles.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                  {id === data.active ? ' (active)' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
+          <ProfileSelect data={data} selected={profile.id} />
           <DisplayEditor
             key={profile.id}
             profile={profile}

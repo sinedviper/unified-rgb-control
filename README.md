@@ -56,6 +56,7 @@ cargo test
 | `src-tauri/src/devices` | Device model, adapter interface and registry |
 | `src-tauri/src/rgb/openrgb`, `src-tauri/src/ocypus` | OpenRGB client and Ocypus display driver |
 | `src-tauri/src/profiles` | Profile storage |
+| `src-tauri/src/desktop` | Wallpaper, lock screen and colors of Windows |
 | `src-tauri/src/overlay.rs`, `src-tauri/src/system.rs` | Text on the display, system readings |
 
 ## Known limitations
@@ -73,5 +74,13 @@ cargo test
 - Text and live readings can be placed over the picture on the LCD Display page: CPU
   load, RAM usage, and load, temperature and memory usage of an NVIDIA card. The CPU
   temperature is missing because Windows does not give it without a kernel driver.
+
+- A profile can also change the look of Windows: the desktop picture or a Wallpaper
+  Engine wallpaper, the lock screen picture, the accent color, dark or light mode, and
+  transparency. Windows offers no official way to set the last three, so they are
+  written where its Settings app keeps them.
+- For the taskbar replacement [Smooth](https://github.com/fursonek/smooth), a profile
+  can set theme, accent color and transparency. Smooth reads its settings only when it
+  starts, so it is restarted when they differ.
 
 Profiles are stored in `%APPDATA%\io.github.unified-rgb-control`.

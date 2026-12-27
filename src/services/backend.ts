@@ -103,6 +103,48 @@ export interface CropSource {
   display: DisplaySize;
 }
 
+export interface Wallpaper {
+  /** Data URL of a thumbnail. */
+  preview: string | null;
+  /** Only for wallpapers of Wallpaper Engine. */
+  engineTitle: string | null;
+}
+
+export type WindowsMode = 'dark' | 'light';
+
+/** Null leaves a setting as it is. */
+export interface WindowsColors {
+  accent: Rgb | null;
+  mode: WindowsMode | null;
+  transparency: boolean | null;
+}
+
+/** Settings of Smooth, a replacement for the taskbar. */
+export interface SmoothLook {
+  theme: 'dark' | 'light' | 'windows';
+  accent:
+    { type: 'wallpaper' } | { type: 'windows' } | { type: 'color'; color: Rgb };
+  /** What can be seen through the panels. */
+  glass: 'live' | 'wallpaper' | 'solid';
+  /** How solid the panels are, from 30 to 95 percent. */
+  tint: number;
+}
+
+/** The look of Windows. Null leaves a setting as it is. */
+export interface Desktop extends WindowsColors {
+  wallpaper: Wallpaper | null;
+  lockScreen: Wallpaper | null;
+  smooth: SmoothLook | null;
+}
+
+export type WindowsScreen = 'desktop' | 'lock';
+
+export interface EngineWallpaper {
+  title: string;
+  file: string;
+  preview: string | null;
+}
+
 /** Percent and degrees Celsius. Null if it cannot be read on this PC. */
 export interface Readings {
   cpuLoad: number | null;
@@ -217,6 +259,66 @@ export async function setProfileLayers(
   layers: Layer[],
 ): Promise<void> {
   return invoke('set_profile_layers', { id, layers });
+}
+
+export async function getProfileDesktop(id: number): Promise<Desktop> {
+  return invoke<Desktop>('get_profile_desktop', { id });
+}
+
+/** Opens a file dialog; resolves to false if it is cancelled. */
+export async function chooseProfileWallpaper(
+  id: number,
+  screen: WindowsScreen,
+): Promise<boolean> {
+  return invoke('choose_profile_wallpaper', { id, screen });
+}
+
+export async function removeProfileWallpaper(
+  id: number,
+  screen: WindowsScreen,
+): Promise<void> {
+  return invoke('remove_profile_wallpaper', { id, screen });
+}
+
+export async function copyWallpaperToLockScreen(id: number): Promise<void> {
+  return invoke('use_wallpaper_on_lock_screen', { id });
+}
+
+/** Null if Wallpaper Engine is not running. */
+export async function getEngineWallpapers(): Promise<EngineWallpaper[] | null> {
+  return invoke<EngineWallpaper[] | null>('get_engine_wallpapers');
+}
+
+export async function setEngineWallpaper(
+  id: number,
+  file: string,
+): Promise<void> {
+  return invoke('set_engine_wallpaper', { id, file });
+}
+
+export async function setProfileWindowsColors(
+  id: number,
+  colors: WindowsColors,
+): Promise<void> {
+  return invoke('set_profile_windows_colors', { id, colors });
+}
+
+/** How Smooth looks now. Null if it was never used on this PC. */
+export async function getSmoothLook(): Promise<SmoothLook | null> {
+  return invoke<SmoothLook | null>('get_smooth_look');
+}
+
+/** Only saves. Smooth has to be restarted to show the change. */
+export async function setProfileSmooth(
+  id: number,
+  look: SmoothLook | null,
+): Promise<void> {
+  return invoke('set_profile_smooth', { id, look });
+}
+
+/** Restarts Smooth if it looks different now. */
+export async function applyProfileSmooth(id: number): Promise<void> {
+  return invoke('apply_profile_smooth', { id });
 }
 
 export async function getReadings(): Promise<Readings> {

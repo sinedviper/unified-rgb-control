@@ -3,6 +3,7 @@
 
 use std::{
     collections::HashSet,
+    path::PathBuf,
     thread,
     time::{Duration, Instant},
 };
@@ -12,11 +13,15 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::{
     background::{self, Autostart},
+    desktop::{Desktop, Wallpaper, engine, smooth},
     devices::{AdapterRegistry, DeviceSnapshot, Lighting},
     ocypus::Lcd,
     overlay::Layer,
     picture::Crop,
-    profiles::{self, CropSource, ProfileStore, ProfilesView},
+    profiles::{
+        self, CropSource, DesktopView, EngineWallpaper, ProfileStore, ProfilesView, Screen,
+        WindowsColors,
+    },
     rgb::msi_memory,
     system::{self, Readings, SystemInfo},
 };
@@ -24,6 +29,21 @@ use crate::{
 /// After Windows starts, OpenRGB and MSI Center can take a while to get ready.
 const START_TIMEOUT: Duration = Duration::from_secs(180);
 const START_INTERVAL: Duration = Duration::from_secs(3);
+
+/// The look of Windows survives a restart, except that Wallpaper Engine brings
+/// its own wallpaper back.
+fn uncover_wallpaper(app: AppHandle, id: u32) {
+    thread::spawn(move || {
+        let store = app.state::<ProfileStore>();
+        let has_picture = || {
+            let wallpaper = store.desktop(id).ok().and_then(|desktop| desktop.wallpaper);
+            store.is_active(id) && matches!(wallpaper, Some(Wallpaper::Picture { .. }))
+        };
+        if has_picture() {
+            engine::close_after_start(has_picture);
+        }
+    });
+}
 
 /// Applies the last profile in the background, if the user turned that on. Each
 /// device gets its color once, as soon as it is available.
@@ -33,6 +53,7 @@ pub fn apply_start_profile(app: AppHandle) {
         let Some((id, entries)) = store.start_profile() else {
             return;
         };
+        uncover_wallpaper(app.clone(), id);
         if let Err(problem) = show_active_picture(&store, &app.state::<Lcd>()) {
             log::warn!("start profile: {problem}");
         }
@@ -100,6 +121,7 @@ pub fn apply_profile(
     if let Err(problem) = show_active_picture(&store, &lcd) {
         problems.push(problem);
     }
+    problems.extend(store.apply_desktop(&store.desktop(id)?));
     Ok(problems)
 }
 
@@ -231,6 +253,136 @@ pub fn set_profile_layers(
         }
     }
     Ok(())
+}
+
+#[tauri::command(async)]
+pub fn get_profile_desktop(store: State<'_, ProfileStore>, id: u32) -> Result<DesktopView, String> {
+    store.desktop_view(id)
+}
+
+/// Lets the user pick a file. Returns false if they cancel.
+#[tauri::command(async)]
+pub fn choose_profile_wallpaper(
+    app: AppHandle,
+    store: State<'_, ProfileStore>,
+    id: u32,
+    screen: Screen,
+) -> Result<bool, String> {
+    let Some(file) = app
+        .dialog()
+        .file()
+        .add_filter("Pictures", &["png", "jpg", "jpeg", "webp", "bmp"])
+        .blocking_pick_file()
+    else {
+        return Ok(false);
+    };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    store.set_wallpaper(id, screen, Some(&path))?;
+    show_changed_desktop(&store, id, |desktop| match screen {
+        Screen::Desktop => Desktop {
+            wallpaper: desktop.wallpaper,
+            ..Desktop::default()
+        },
+        Screen::Lock => Desktop {
+            lock_screen: desktop.lock_screen,
+            ..Desktop::default()
+        },
+    })?;
+    Ok(true)
+}
+
+/// Windows keeps showing the picture until another one is applied.
+#[tauri::command(async)]
+pub fn remove_profile_wallpaper(
+    store: State<'_, ProfileStore>,
+    id: u32,
+    screen: Screen,
+) -> Result<(), String> {
+    store.set_wallpaper(id, screen, None)
+}
+
+#[tauri::command(async)]
+pub fn use_wallpaper_on_lock_screen(store: State<'_, ProfileStore>, id: u32) -> Result<(), String> {
+    store.use_wallpaper_on_lock_screen(id)?;
+    show_changed_desktop(&store, id, |desktop| Desktop {
+        lock_screen: desktop.lock_screen,
+        ..Desktop::default()
+    })
+}
+
+/// `None` if Wallpaper Engine is not running.
+#[tauri::command(async)]
+pub fn get_engine_wallpapers() -> Option<Vec<EngineWallpaper>> {
+    profiles::engine_wallpapers()
+}
+
+#[tauri::command(async)]
+pub fn set_engine_wallpaper(
+    store: State<'_, ProfileStore>,
+    id: u32,
+    file: PathBuf,
+) -> Result<(), String> {
+    store.set_engine_wallpaper(id, file)?;
+    show_changed_desktop(&store, id, |desktop| Desktop {
+        wallpaper: desktop.wallpaper,
+        ..Desktop::default()
+    })
+}
+
+#[tauri::command(async)]
+pub fn set_profile_windows_colors(
+    store: State<'_, ProfileStore>,
+    id: u32,
+    colors: WindowsColors,
+) -> Result<(), String> {
+    store.set_windows_colors(id, colors)?;
+    show_changed_desktop(&store, id, |desktop| Desktop {
+        accent: desktop.accent,
+        mode: desktop.mode,
+        transparency: desktop.transparency,
+        ..Desktop::default()
+    })
+}
+
+/// How the taskbar replacement Smooth looks now. `None` without it.
+#[tauri::command(async)]
+pub fn get_smooth_look() -> Option<smooth::Look> {
+    smooth::current()
+}
+
+/// Only saves, because Smooth has to be restarted for every change.
+#[tauri::command(async)]
+pub fn set_profile_smooth(
+    store: State<'_, ProfileStore>,
+    id: u32,
+    look: Option<smooth::Look>,
+) -> Result<(), String> {
+    store.set_smooth(id, look)
+}
+
+#[tauri::command(async)]
+pub fn apply_profile_smooth(store: State<'_, ProfileStore>, id: u32) -> Result<(), String> {
+    match store.desktop(id)?.smooth {
+        Some(look) => smooth::apply(&look),
+        None => Ok(()),
+    }
+}
+
+/// Applies the changed part right away if the profile is active.
+fn show_changed_desktop(
+    store: &ProfileStore,
+    id: u32,
+    changed: impl FnOnce(Desktop) -> Desktop,
+) -> Result<(), String> {
+    if !store.is_active(id) {
+        return Ok(());
+    }
+    let problems = store.apply_desktop(&changed(store.desktop(id)?));
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(problems.join(" "))
+    }
 }
 
 #[tauri::command(async)]

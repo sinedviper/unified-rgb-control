@@ -8,6 +8,7 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -15,6 +16,7 @@ use image::{DynamicImage, ImageFormat, RgbImage};
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    desktop::{self, Desktop, Mode, Wallpaper, engine, smooth},
     devices::{AdapterRegistry, Device, Lighting, Rgb},
     ocypus::{Content, DisplaySize},
     overlay::{self, Layer},
@@ -27,6 +29,7 @@ const MAX_PICTURE_SIDE: u32 = 2560;
 const MAX_PREVIEW_SIDE: u32 = 1024;
 /// Larger animations are previewed as a still picture.
 const MAX_ANIMATED_PREVIEW_BYTES: usize = 8 * 1024 * 1024;
+const WALLPAPER_PREFIX: &str = "wallpaper-";
 const PICTURE_EXTENSIONS: [&str; 3] = ["png", "gif", "webp"];
 
 /// Devices and zones are stored by name because their IDs change whenever
@@ -52,6 +55,8 @@ struct Profile {
     crop: Option<Crop>,
     #[serde(default)]
     layers: Vec<Layer>,
+    #[serde(default)]
+    desktop: Desktop,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -78,6 +83,7 @@ impl Default for Data {
             has_picture: false,
             crop: None,
             layers: vec![],
+            desktop: Desktop::default(),
         };
         Self {
             profiles: vec![
@@ -124,6 +130,49 @@ pub struct CropSource {
     height: u32,
     crop: Option<Crop>,
     display: DisplaySize,
+}
+
+/// Which picture of Windows is meant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Screen {
+    Desktop,
+    Lock,
+}
+
+/// Pictures are data URLs of thumbnails.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopView {
+    wallpaper: Option<WallpaperView>,
+    lock_screen: Option<WallpaperView>,
+    #[serde(flatten)]
+    colors: WindowsColors,
+    smooth: Option<smooth::Look>,
+}
+
+/// `None` leaves a setting as it is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowsColors {
+    accent: Option<Rgb>,
+    mode: Option<Mode>,
+    transparency: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WallpaperView {
+    preview: Option<String>,
+    /// Only for wallpapers of Wallpaper Engine.
+    engine_title: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineWallpaper {
+    title: String,
+    file: PathBuf,
+    preview: Option<String>,
 }
 
 pub struct ProfileStore {
@@ -209,6 +258,7 @@ impl ProfileStore {
                 has_picture: false,
                 crop: None,
                 layers: vec![],
+                desktop: Desktop::default(),
             });
             data.active = Some(id);
             Ok(())
@@ -242,6 +292,7 @@ impl ProfileStore {
             Ok(())
         })?;
         self.remove_pictures(id, None);
+        self.remove_unused_wallpapers();
         Ok(())
     }
 
@@ -328,6 +379,168 @@ impl ProfileStore {
                 Ok(extension)
             }
         }
+    }
+
+    pub fn desktop_view(&self, id: u32) -> Result<DesktopView, String> {
+        let desktop = self.desktop(id)?;
+        let picture = |file: &String| WallpaperView {
+            preview: wallpaper_thumbnail(&self.pictures().join(file)),
+            engine_title: None,
+        };
+        Ok(DesktopView {
+            wallpaper: desktop.wallpaper.map(|wallpaper| match wallpaper {
+                Wallpaper::Picture { file } => picture(&file),
+                Wallpaper::Engine { file } => {
+                    let project = engine::read_project(&file);
+                    WallpaperView {
+                        preview: project
+                            .as_ref()
+                            .and_then(|p| wallpaper_thumbnail(p.preview.as_deref()?)),
+                        engine_title: Some(
+                            project.map_or("No longer installed".into(), |p| p.title),
+                        ),
+                    }
+                }
+            }),
+            lock_screen: desktop.lock_screen.as_ref().map(picture),
+            colors: WindowsColors {
+                accent: desktop.accent,
+                mode: desktop.mode,
+                transparency: desktop.transparency,
+            },
+            smooth: desktop.smooth,
+        })
+    }
+
+    pub fn desktop(&self, id: u32) -> Result<Desktop, String> {
+        Ok(find(&mut self.lock(), id)?.desktop.clone())
+    }
+
+    /// Copies the picture at `source` into the profile, or removes it.
+    pub fn set_wallpaper(
+        &self,
+        id: u32,
+        screen: Screen,
+        source: Option<&Path>,
+    ) -> Result<(), String> {
+        let file = source
+            .map(|source| self.import_wallpaper(id, source))
+            .transpose()?;
+        self.change_desktop(id, |desktop| match screen {
+            Screen::Desktop => {
+                desktop.wallpaper = file.map(|file| Wallpaper::Picture { file });
+            }
+            Screen::Lock => desktop.lock_screen = file,
+        })
+    }
+
+    pub fn use_wallpaper_on_lock_screen(&self, id: u32) -> Result<(), String> {
+        let Some(Wallpaper::Picture { file }) = self.desktop(id)?.wallpaper else {
+            return Err("Choose a desktop picture first".into());
+        };
+        self.set_wallpaper(id, Screen::Lock, Some(&self.pictures().join(file)))
+    }
+
+    /// `file` has to be one of the installed wallpapers.
+    pub fn set_engine_wallpaper(&self, id: u32, file: PathBuf) -> Result<(), String> {
+        let installed = engine::installed().ok_or("Wallpaper Engine is not running")?;
+        if !installed.iter().any(|wallpaper| wallpaper.file == file) {
+            return Err("This wallpaper is not installed".into());
+        }
+        self.change_desktop(id, |desktop| {
+            desktop.wallpaper = Some(Wallpaper::Engine { file });
+        })
+    }
+
+    pub fn set_windows_colors(&self, id: u32, colors: WindowsColors) -> Result<(), String> {
+        self.change_desktop(id, |desktop| {
+            desktop.accent = colors.accent;
+            desktop.mode = colors.mode;
+            desktop.transparency = colors.transparency;
+        })
+    }
+
+    pub fn set_smooth(&self, id: u32, look: Option<smooth::Look>) -> Result<(), String> {
+        if look.as_ref().is_some_and(|look| !look.is_valid()) {
+            return Err("Smooth does not allow this transparency".into());
+        }
+        self.change_desktop(id, |desktop| desktop.smooth = look)
+    }
+
+    pub fn apply_desktop(&self, desktop: &Desktop) -> Vec<String> {
+        desktop::apply(desktop, &self.pictures())
+    }
+
+    fn change_desktop(&self, id: u32, change: impl FnOnce(&mut Desktop)) -> Result<(), String> {
+        self.update_profile(id, |profile| change(&mut profile.desktop))?;
+        self.remove_unused_wallpapers();
+        Ok(())
+    }
+
+    /// Windows reads JPEG and PNG best, so everything else is converted. Every
+    /// file gets a new name, because Windows can keep showing an old picture if
+    /// only the content of a file changes.
+    fn import_wallpaper(&self, id: u32, source: &Path) -> Result<String, String> {
+        let failed = |e: &dyn std::fmt::Display| format!("Could not save the picture: {e}");
+        let (image, format) = picture::open_with_format(source)
+            .map_err(|e| format!("Could not read the picture: {e}"))?;
+        fs::create_dir_all(self.pictures()).map_err(|e| failed(&e))?;
+        let extension = if format == Some(ImageFormat::Jpeg) {
+            "jpg"
+        } else {
+            "png"
+        };
+        let time = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |time| time.as_nanos());
+        let name = format!("{WALLPAPER_PREFIX}{id}-{time}.{extension}");
+        let target = self.pictures().join(&name);
+        if matches!(format, Some(ImageFormat::Jpeg | ImageFormat::Png)) {
+            fs::copy(source, target).map_err(|e| failed(&e))?;
+        } else {
+            image
+                .save_with_format(target, ImageFormat::Png)
+                .map_err(|e| failed(&e))?;
+        }
+        Ok(name)
+    }
+
+    /// Keeps the file Windows is showing, even if no profile needs it any more.
+    fn remove_unused_wallpapers(&self) {
+        let mut used: HashSet<PathBuf> = HashSet::new();
+        for profile in &self.lock().profiles {
+            if let Some(Wallpaper::Picture { file }) = &profile.desktop.wallpaper {
+                used.insert(self.pictures().join(file));
+            }
+            used.extend(
+                profile
+                    .desktop
+                    .lock_screen
+                    .iter()
+                    .map(|f| self.pictures().join(f)),
+            );
+        }
+        let current = desktop::current_wallpaper();
+        for entry in fs::read_dir(self.pictures())
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let is_wallpaper = entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(WALLPAPER_PREFIX);
+            let is_current = current
+                .as_ref()
+                .is_some_and(|path| path.file_name() == Some(&entry.file_name()));
+            if is_wallpaper && !is_current && !used.contains(&entry.path()) {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+
+    fn pictures(&self) -> PathBuf {
+        self.folder.join("pictures")
     }
 
     /// What the active profile shows on the display, if anything.
@@ -594,6 +807,28 @@ fn thumbnail(
     jpeg_url(&image).ok()
 }
 
+/// `None` if Wallpaper Engine is not running.
+pub fn engine_wallpapers() -> Option<Vec<EngineWallpaper>> {
+    let installed = engine::installed()?;
+    Some(
+        installed
+            .into_iter()
+            .map(|wallpaper| EngineWallpaper {
+                preview: wallpaper.preview.as_deref().and_then(wallpaper_thumbnail),
+                title: wallpaper.title,
+                file: wallpaper.file,
+            })
+            .collect(),
+    )
+}
+
+fn wallpaper_thumbnail(path: &Path) -> Option<String> {
+    let picture = picture::open_first_frame(path)
+        .inspect_err(|error| log::warn!("{}: {error}", path.display()))
+        .ok()?;
+    jpeg_url(&picture::fit(picture, None, 480, 270)).ok()
+}
+
 fn jpeg_url(image: &RgbImage) -> Result<String, String> {
     let mut jpeg = io::Cursor::new(Vec::new());
     image
@@ -847,6 +1082,49 @@ mod tests {
         assert_eq!(store.active_content().unwrap().unwrap().layers, layers);
         let view = &store.view(DISPLAY, &Readings::default()).profiles[0];
         assert!(view.picture.is_some() && !view.has_picture);
+    }
+
+    #[test]
+    fn wallpapers_are_saved_and_cleaned_up() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = ProfileStore::load(folder.path().into());
+        let source = folder.path().join("source.bmp");
+        image::RgbImage::new(40, 30).save(&source).unwrap();
+        let files = || fs::read_dir(store.pictures()).unwrap().count();
+
+        store
+            .set_wallpaper(1, Screen::Desktop, Some(&source))
+            .unwrap();
+        store.use_wallpaper_on_lock_screen(1).unwrap();
+        store
+            .set_windows_colors(
+                1,
+                WindowsColors {
+                    accent: Some(Rgb([1, 2, 3])),
+                    mode: Some(Mode::Light),
+                    transparency: Some(false),
+                },
+            )
+            .unwrap();
+        assert_eq!(files(), 2);
+        // Changing one replaces its file and keeps the rest.
+        store
+            .set_wallpaper(1, Screen::Desktop, Some(&source))
+            .unwrap();
+        assert_eq!(files(), 2);
+
+        let loaded = ProfileStore::load(folder.path().into());
+        assert_eq!(loaded.desktop(1).unwrap(), store.desktop(1).unwrap());
+        let view = loaded.desktop_view(1).unwrap();
+        assert!(view.wallpaper.unwrap().preview.is_some());
+        assert!(view.lock_screen.unwrap().preview.is_some());
+        assert_eq!(view.colors.mode, Some(Mode::Light));
+
+        store.set_wallpaper(1, Screen::Desktop, None).unwrap();
+        assert!(store.use_wallpaper_on_lock_screen(1).is_err());
+        assert_eq!(files(), 1);
+        store.delete(1).unwrap();
+        assert_eq!(files(), 0);
     }
 
     #[test]

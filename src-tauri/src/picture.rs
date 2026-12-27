@@ -122,6 +122,13 @@ impl Picture {
     }
 }
 
+/// The first frame, and the format of the file.
+pub fn open_with_format(path: &Path) -> ImageResult<(RgbImage, Option<ImageFormat>)> {
+    let reader = open_reader(path)?;
+    let format = reader.format();
+    Ok((on_black(reader.decode()?), format))
+}
+
 /// Only the first frame of an animation.
 pub fn open_first_frame(path: &Path) -> ImageResult<RgbImage> {
     open_reader(path)?.decode().map(on_black)
