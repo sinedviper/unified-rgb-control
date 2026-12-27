@@ -8,11 +8,14 @@ import { LightingPage } from '@/pages/LightingPage';
 import { ProfilesPage } from '@/pages/ProfilesPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { useDeviceStore } from '@/stores/deviceStore';
+import { useProfileStore } from '@/stores/profileStore';
 
 const REFRESH_INTERVAL_MS = 3000;
 
 export function App() {
   const refresh = useDeviceStore((state) => state.refresh);
+  const connected = useDeviceStore((state) => state.devices.length > 0);
+  const applyStartProfile = useProfileStore((state) => state.applyStartProfile);
 
   // Picks up devices and OpenRGB starting or stopping. Each refresh waits for
   // the previous one.
@@ -29,6 +32,11 @@ export function App() {
       window.clearTimeout(timer);
     };
   }, [refresh]);
+
+  // OpenRGB may start later than this app, so wait for its devices.
+  useEffect(() => {
+    if (connected) void applyStartProfile();
+  }, [connected, applyStartProfile]);
 
   return (
     <Routes>

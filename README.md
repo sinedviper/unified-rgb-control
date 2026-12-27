@@ -3,8 +3,9 @@
 A Windows desktop app that aims to control PC RGB lighting and the Ocypus cooler
 LCD from one place. Built with Tauri 2, React, TypeScript and Rust.
 
-**Status: early prototype.** The app lists the devices OpenRGB finds and sets their
-color and brightness. Effects, profiles and the LCD are not implemented yet. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) for the
+**Status: early prototype.** The app lists the devices OpenRGB finds, sets their
+color and brightness, and switches between profiles. A profile can include a picture
+for the Ocypus display. Lighting effects are not implemented yet. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) for the
 research, risks and milestones, and [PROJECT_SPEC.md](PROJECT_SPEC.md) for the goals.
 
 ## Requirements
@@ -49,11 +50,17 @@ cargo test
 | `src/stores`, `src/services` | State and the single bridge to Rust |
 | `src-tauri/src/commands` | Commands the UI can call |
 | `src-tauri/src/devices` | Device model, adapter interface and registry |
-| `src-tauri/src/rgb/openrgb`, `src-tauri/src/ocypus` | OpenRGB client, and a placeholder for the LCD |
+| `src-tauri/src/rgb/openrgb`, `src-tauri/src/ocypus` | OpenRGB client and Ocypus display driver |
+| `src-tauri/src/profiles` | Profile storage |
 
 ## Known limitations
 
 - OpenRGB must keep running; the app controls devices through it.
 - ARGB headers light only as many LEDs as are configured for them in OpenRGB.
 - RAM is not listed, because OpenRGB cannot reach it without PawnIO.
-- The LCD protocol is undocumented; the app sends nothing to the display.
+- The display can be used by one program at a time: quit Ocypus Display, including
+  its tray icon, before applying a profile with a picture.
+- The picture is shown only while this app runs. GIF and WebP can be animated
+  (up to 900 frames and 64 MB). Video and sensor values are not supported yet.
+
+Profiles are stored in `%APPDATA%\io.github.unified-rgb-control`.

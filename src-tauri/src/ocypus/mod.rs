@@ -1,13 +1,238 @@
-//! Ocypus Sigma L24 Pro LCD. Its protocol is unverified, so nothing may be sent
-//! to the display; see milestone M5 in DEVELOPMENT_PLAN.md.
+//! Ocypus Sigma L24 Pro LCD, a serial device that shows a stream of pictures.
 
-use crate::devices::{
-    AdapterSnapshot, Integration, IntegrationState, Lighting, adapters::DeviceAdapter,
+mod protocol;
+
+use std::{
+    sync::{Arc, Condvar, Mutex, MutexGuard},
+    thread,
+    time::{Duration, Instant},
+};
+
+use image::{DynamicImage, RgbImage, imageops::FilterType};
+use serialport::{ClearBuffer, SerialPort, SerialPortType};
+
+use crate::{
+    devices::{AdapterSnapshot, Integration, IntegrationState, Lighting, adapters::DeviceAdapter},
+    picture::{FrameSource, Picture},
 };
 
 const ID: &str = "ocypus-lcd";
+const USB_ID: (u16, u16) = (0x33c3, 0x7789);
+const BAUD_RATE: u32 = 2_000_000;
+/// The display goes back to its own content when frames stop arriving, so a
+/// still picture is sent repeatedly too.
+const RESEND_INTERVAL: Duration = Duration::from_millis(100);
+const KEEP_ALIVE_INTERVAL: Duration = Duration::from_millis(1500);
+const RETRY_INTERVAL: Duration = Duration::from_secs(3);
 
-pub struct OcypusLcdAdapter;
+#[derive(Default)]
+struct State {
+    picture: Option<Arc<Picture>>,
+    /// Increases whenever `picture` changes.
+    revision: u64,
+    error: Option<String>,
+}
+
+#[derive(Default)]
+struct Shared {
+    state: Mutex<State>,
+    changed: Condvar,
+}
+
+impl Shared {
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Waits until the picture differs from `revision` or the time is over.
+    fn wait(&self, revision: u64, timeout: Duration) {
+        let _ = self
+            .changed
+            .wait_timeout_while(self.lock(), timeout, |s| s.revision == revision);
+    }
+}
+
+/// Handle to the thread that owns the display. Nothing is sent, and the port is
+/// not even opened, until a picture is set.
+#[derive(Clone)]
+pub struct Lcd {
+    shared: Arc<Shared>,
+}
+
+impl Lcd {
+    pub fn start() -> Self {
+        let shared = Arc::<Shared>::default();
+        let worker = shared.clone();
+        thread::spawn(move || run(&worker));
+        Self { shared }
+    }
+
+    /// `None` releases the display for other programs.
+    pub fn set_picture(&self, picture: Option<Picture>) {
+        let mut state = self.shared.lock();
+        state.picture = picture.map(Arc::new);
+        state.revision += 1;
+        state.error = None;
+        self.shared.changed.notify_all();
+    }
+}
+
+fn run(shared: &Shared) {
+    loop {
+        let revision = {
+            let state = shared
+                .changed
+                .wait_while(shared.lock(), |s| s.picture.is_none())
+                .unwrap_or_else(|e| e.into_inner());
+            state.revision
+        };
+        if let Err(message) = stream(shared) {
+            let mut state = shared.lock();
+            // A failure is of no interest if the picture was just removed.
+            if state.picture.is_some() {
+                if state.error.as_ref() != Some(&message) {
+                    log::warn!("display: {message}");
+                }
+                state.error = Some(message);
+            }
+            drop(state);
+            shared.wait(revision, RETRY_INTERVAL);
+        }
+    }
+}
+
+/// Plays the frames of a picture in a loop. Frames are prepared during the first
+/// round, so that a long animation starts at once.
+struct Playback {
+    source: Option<FrameSource>,
+    prepared: Vec<(Vec<u8>, Duration)>,
+    position: usize,
+}
+
+impl Playback {
+    fn new(picture: &Picture) -> Result<Self, String> {
+        Ok(Self {
+            source: Some(picture.frames().map_err(|e| e.to_string())?),
+            prepared: vec![],
+            position: 0,
+        })
+    }
+
+    /// Moves to the next frame and returns how long to show it.
+    fn advance(&mut self, width: u32, height: u32) -> Result<Duration, String> {
+        match self.source.as_mut().and_then(Iterator::next) {
+            Some(Ok((image, delay))) => {
+                let frame = protocol::encode_frame(&fit(image, width, height))
+                    .map_err(|e| e.to_string())?;
+                self.position = self.prepared.len();
+                self.prepared.push((frame, delay));
+                return Ok(delay);
+            }
+            Some(Err(error)) if self.prepared.is_empty() => return Err(error.to_string()),
+            _ => self.source = None,
+        }
+        if self.prepared.is_empty() {
+            return Err("The picture is empty".into());
+        }
+        self.position = (self.position + 1) % self.prepared.len();
+        Ok(self.prepared[self.position].1)
+    }
+
+    fn frame(&self) -> &[u8] {
+        &self.prepared[self.position].0
+    }
+}
+
+fn fit(image: RgbImage, width: u32, height: u32) -> RgbImage {
+    if image.dimensions() == (width, height) {
+        return image;
+    }
+    DynamicImage::from(image)
+        .resize_to_fill(width, height, FilterType::CatmullRom)
+        .into_rgb8()
+}
+
+/// Sends the current picture until it is removed.
+fn stream(shared: &Shared) -> Result<(), String> {
+    let mut port = open()?;
+    let lost = |error: std::io::Error| format!("Lost the connection to the display: {error}");
+
+    thread::sleep(Duration::from_millis(500));
+    protocol::reset(&mut port).map_err(lost)?;
+    thread::sleep(Duration::from_millis(200));
+    let _ = port.clear(ClearBuffer::Input);
+    let info = protocol::read_info(&mut port).map_err(lost)?;
+    log::info!("display: {info:?}");
+    info.check_supported()?;
+    port.set_timeout(Duration::from_secs(3))
+        .map_err(|e| e.to_string())?;
+
+    let mut playing: Option<(u64, Playback)> = None;
+    let mut next_frame = Instant::now();
+    let mut started: Option<Instant> = None;
+    loop {
+        let (picture, revision) = {
+            let state = shared.lock();
+            (state.picture.clone(), state.revision)
+        };
+        let Some(picture) = picture else {
+            return protocol::stop_stream(&mut port).map_err(lost);
+        };
+        if playing.as_ref().is_none_or(|(r, _)| *r != revision) {
+            playing = Some((revision, Playback::new(&picture)?));
+            next_frame = Instant::now();
+        }
+        let Some((_, playback)) = &mut playing else {
+            continue;
+        };
+        if next_frame <= Instant::now() {
+            // Slows down instead of rushing when the display cannot keep up.
+            next_frame =
+                (next_frame + playback.advance(info.width, info.height)?).max(Instant::now());
+        }
+        if started.is_none_or(|time| time.elapsed() >= KEEP_ALIVE_INTERVAL) {
+            protocol::start_stream(&mut port).map_err(lost)?;
+            started = Some(Instant::now());
+        }
+        std::io::Write::write_all(&mut port, playback.frame()).map_err(lost)?;
+        shared.lock().error = None;
+        let until_next = next_frame.saturating_duration_since(Instant::now());
+        shared.wait(revision, until_next.min(RESEND_INTERVAL));
+    }
+}
+
+fn find_port() -> Option<String> {
+    let ports = serialport::available_ports().ok()?;
+    ports.into_iter().find_map(|port| match port.port_type {
+        SerialPortType::UsbPort(usb) if (usb.vid, usb.pid) == USB_ID => Some(port.port_name),
+        _ => None,
+    })
+}
+
+fn open() -> Result<Box<dyn SerialPort>, String> {
+    let name = find_port().ok_or("The display was not found on USB.")?;
+    serialport::new(&name, BAUD_RATE)
+        .timeout(Duration::from_millis(100))
+        .dtr_on_open(true)
+        .open()
+        .map_err(|error| {
+            format!(
+                "Could not open the display on {name} ({}). \
+                 Quit Ocypus Display completely, including its tray icon.",
+                error.to_string().trim_end_matches('.')
+            )
+        })
+}
+
+pub struct OcypusLcdAdapter {
+    lcd: Lcd,
+}
+
+impl OcypusLcdAdapter {
+    pub fn new(lcd: Lcd) -> Self {
+        Self { lcd }
+    }
+}
 
 impl DeviceAdapter for OcypusLcdAdapter {
     fn id(&self) -> &'static str {
@@ -15,18 +240,138 @@ impl DeviceAdapter for OcypusLcdAdapter {
     }
 
     fn snapshot(&self) -> AdapterSnapshot {
+        let error = self.lcd.shared.lock().error.clone();
+        let (state, message) = match error {
+            _ if find_port().is_none() => (
+                IntegrationState::Disconnected,
+                Some("The Ocypus display was not found on USB.".into()),
+            ),
+            Some(message) => (IntegrationState::Error, Some(message)),
+            None => (IntegrationState::Connected, None),
+        };
         AdapterSnapshot {
             integration: Integration {
                 id: ID.into(),
                 name: "Ocypus LCD".into(),
-                state: IntegrationState::NotImplemented,
-                message: None,
+                state,
+                message,
             },
             devices: vec![],
         }
     }
 
     fn apply(&self, _: &str, _: Option<usize>, _: Lighting) -> Result<(), String> {
-        Err("LCD control is not implemented".into())
+        Err("The display has no lighting".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn animations_loop_and_change_frames() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("a.gif");
+        crate::picture::tests::write_gif(&path, &[[255, 0, 0, 255], [0, 0, 255, 255]], 40);
+        let mut playback = Playback::new(&Picture::open(&path).unwrap()).unwrap();
+        let mut shown = vec![];
+        for _ in 0..5 {
+            assert_eq!(playback.advance(64, 48), Ok(Duration::from_millis(40)));
+            shown.push(playback.frame().to_vec());
+        }
+        assert_ne!(shown[0], shown[1]);
+        assert_eq!(shown[0], shown[2]);
+        assert_eq!(shown[1], shown[3]);
+        assert_eq!(shown[0], shown[4]);
+        assert_eq!(playback.prepared.len(), 2);
+    }
+
+    /// Plays a moving bar at 25 frames per second on the real display.
+    #[test]
+    #[ignore = "needs the display"]
+    fn real_display_plays_an_animation() {
+        use image::{Delay, Frame, Rgba, RgbaImage, codecs::gif::GifEncoder};
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("a.gif");
+        let mut encoder = GifEncoder::new_with_speed(std::fs::File::create(&path).unwrap(), 30);
+        for step in 0..32 {
+            let image = RgbaImage::from_fn(640, 480, |x, _| {
+                let on = (step * 20..step * 20 + 80).contains(&x);
+                Rgba(if on {
+                    [255, 255, 255, 255]
+                } else {
+                    [0, 60, 160, 255]
+                })
+            });
+            let delay = Delay::from_numer_denom_ms(40, 1);
+            encoder
+                .encode_frame(Frame::from_parts(image, 0, 0, delay))
+                .unwrap();
+        }
+        drop(encoder);
+
+        let mut port = open().unwrap();
+        thread::sleep(Duration::from_millis(500));
+        protocol::reset(&mut port).unwrap();
+        thread::sleep(Duration::from_millis(200));
+        let info = protocol::read_info(&mut port).unwrap();
+        info.check_supported().unwrap();
+        // Noise gives the largest frames the driver sends.
+        let mut seed = 1u32;
+        let noise = RgbImage::from_fn(640, 480, |_, _| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            image::Rgb([(seed >> 24) as u8, (seed >> 16) as u8, (seed >> 8) as u8])
+        });
+        let frame = protocol::encode_frame(&noise).unwrap();
+        port.set_timeout(Duration::from_secs(3)).unwrap();
+        protocol::start_stream(&mut port).unwrap();
+        let start = Instant::now();
+        for _ in 0..50 {
+            std::io::Write::write_all(&mut port, &frame).unwrap();
+        }
+        println!(
+            "{} bytes per frame: {:?} each",
+            frame.len(),
+            start.elapsed() / 50
+        );
+        protocol::stop_stream(&mut port).unwrap();
+        drop(port);
+
+        let shared = Arc::<Shared>::default();
+        let lcd = Lcd {
+            shared: shared.clone(),
+        };
+        lcd.set_picture(Some(Picture::open(&path).unwrap()));
+        let worker = thread::spawn(move || stream(&shared));
+        thread::sleep(Duration::from_secs(10));
+        lcd.set_picture(None);
+        assert_eq!(worker.join().unwrap(), Ok(()));
+    }
+
+    /// Shows red, green, blue and white quarters on the real display.
+    /// Run with `cargo test real_display -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the display"]
+    fn real_display_accepts_a_picture() {
+        let picture = image::RgbImage::from_fn(640, 480, |x, y| {
+            image::Rgb(match (x < 320, y < 240) {
+                (true, true) => [255, 0, 0],
+                (false, true) => [0, 255, 0],
+                (true, false) => [0, 0, 255],
+                (false, false) => [255, 255, 255],
+            })
+        });
+        let shared = Arc::<Shared>::default();
+        let lcd = Lcd {
+            shared: shared.clone(),
+        };
+        lcd.set_picture(Some(Picture::Still(picture)));
+        let worker = thread::spawn(move || stream(&shared));
+        thread::sleep(Duration::from_secs(15));
+        let stopped_early = worker.is_finished();
+        lcd.set_picture(None);
+        assert_eq!(worker.join().unwrap(), Ok(()));
+        assert!(!stopped_early);
     }
 }

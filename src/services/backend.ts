@@ -1,12 +1,11 @@
 import { getVersion } from '@tauri-apps/api/app';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
-// These types mirror src-tauri/src/devices/mod.rs.
+// These types mirror src-tauri/src/devices/mod.rs and src-tauri/src/profiles/mod.rs.
 
 export type Rgb = [number, number, number];
 
-export type IntegrationState =
-  'notImplemented' | 'connected' | 'disconnected' | 'error';
+export type IntegrationState = 'connected' | 'disconnected' | 'error';
 
 export interface Integration {
   id: string;
@@ -60,6 +59,21 @@ export interface DeviceSnapshot {
 export type Lighting =
   { type: 'off' } | { type: 'static'; color: Rgb; brightness: number };
 
+export interface Profile {
+  id: number;
+  name: string;
+  colors: Rgb[];
+  /** Data URL of a thumbnail. */
+  picture: string | null;
+  animated: boolean;
+}
+
+export interface Profiles {
+  profiles: Profile[];
+  active: number | null;
+  applyOnStart: boolean;
+}
+
 function requireTauri() {
   if (!isTauri()) {
     throw new Error(
@@ -80,6 +94,46 @@ export async function applyLighting(
 ): Promise<void> {
   requireTauri();
   return invoke('apply_lighting', { ...target, lighting });
+}
+
+export async function getProfiles(): Promise<Profiles> {
+  requireTauri();
+  return invoke<Profiles>('get_profiles');
+}
+
+/** Resolves to a list of problems, for example devices that are missing. */
+export async function applyProfile(id: number): Promise<string[]> {
+  return invoke<string[]>('apply_profile', { id });
+}
+
+export async function createProfile(name: string): Promise<void> {
+  return invoke('create_profile', { name });
+}
+
+/** Replaces the profile's colors with the current lighting. */
+export async function updateProfileLighting(id: number): Promise<void> {
+  return invoke('update_profile_lighting', { id });
+}
+
+export async function renameProfile(id: number, name: string): Promise<void> {
+  return invoke('rename_profile', { id, name });
+}
+
+export async function deleteProfile(id: number): Promise<void> {
+  return invoke('delete_profile', { id });
+}
+
+export async function setApplyOnStart(enabled: boolean): Promise<void> {
+  return invoke('set_apply_on_start', { enabled });
+}
+
+/** Opens a file dialog; resolves without changes if it is cancelled. */
+export async function chooseProfilePicture(id: number): Promise<void> {
+  return invoke('choose_profile_picture', { id });
+}
+
+export async function removeProfilePicture(id: number): Promise<void> {
+  return invoke('remove_profile_picture', { id });
 }
 
 export async function getAppVersion(): Promise<string> {

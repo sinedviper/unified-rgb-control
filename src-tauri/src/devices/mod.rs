@@ -5,14 +5,11 @@ pub mod adapters;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ocypus::OcypusLcdAdapter, rgb::openrgb::OpenRgbAdapter};
 use adapters::DeviceAdapter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum IntegrationState {
-    /// The app contains no code that talks to this hardware yet.
-    NotImplemented,
     Connected,
     Disconnected,
     Error,
@@ -75,7 +72,7 @@ pub struct Device {
     pub zones: Vec<DeviceZone>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Lighting {
     Off,
@@ -106,13 +103,6 @@ pub struct AdapterRegistry {
 impl AdapterRegistry {
     pub fn new(adapters: Vec<Box<dyn DeviceAdapter>>) -> Self {
         Self { adapters }
-    }
-
-    pub fn with_default_adapters() -> Self {
-        Self::new(vec![
-            Box::new(OpenRgbAdapter::default()),
-            Box::new(OcypusLcdAdapter),
-        ])
     }
 
     pub fn snapshot(&self) -> DeviceSnapshot {
@@ -159,7 +149,7 @@ mod tests {
                 integration: Integration {
                     id: self.0.into(),
                     name: self.0.into(),
-                    state: IntegrationState::NotImplemented,
+                    state: IntegrationState::Connected,
                     message: None,
                 },
                 devices: vec![Device {
@@ -193,7 +183,7 @@ mod tests {
         assert_eq!(json["devices"][1]["integrationId"], "b");
         assert_eq!(json["devices"][0]["color"], serde_json::json!([1, 2, 3]));
         assert_eq!(json["devices"][0]["kind"], "gpu");
-        assert_eq!(json["integrations"][0]["state"], "notImplemented");
+        assert_eq!(json["integrations"][0]["state"], "connected");
     }
 
     #[test]

@@ -2,7 +2,6 @@ import type { IntegrationState } from '@/services/backend';
 import { useDeviceStore } from '@/stores/deviceStore';
 
 const STATE_LABELS: Record<IntegrationState, string> = {
-  notImplemented: 'Not implemented',
   connected: 'Connected',
   disconnected: 'Not connected',
   error: 'Error',

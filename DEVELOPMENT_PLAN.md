@@ -13,7 +13,7 @@ with read-only Windows queries and from the running OpenRGB 1.1 server.
 | G.Skill Trident Z5 RGB | `F5-6000J3636F16G`, 2 modules | OpenRGB, "ENE SMBus DRAM" | Likely, but carries the **most serious risk** (R2) |
 | Ocypus L24 Pro fans and pump | No identity of their own | Motherboard JARGB 1 and JARGB 3 (reported by the user) | **Confirmed working**, lit completely |
 | Logitech PRO 2 LIGHTSPEED mouse | USB `046D:C543` | OpenRGB | Detected; not in the original spec |
-| Ocypus L24 Pro LCD | USB serial `33C3:7789`, currently COM3 | Own adapter | Transport identified, protocol unknown |
+| Ocypus L24 Pro LCD | USB serial `33C3:7789`, currently COM3 | Own adapter (`src-tauri/src/ocypus`) | Protocol known and implemented; pictures and animations confirmed on the display by the user |
 
 ### Motherboard and ARGB
 
@@ -46,10 +46,19 @@ with read-only Windows queries and from the running OpenRGB 1.1 server.
 
 - The device reports itself as `MONITOR` and uses Windows' standard `usbser`
   driver. It is a serial port, not HID or WinUSB as the spec assumed.
-- The link to Ocypus is an inference with good support: the installed Ocypus
-  Display 1.0.76 lists vendor `33C3` and product `7789`, commented as Ocypus.
-- No public protocol documentation was found. GIF, image and layout support are
-  all unknown. The COM number can change, so match on VID/PID.
+- Model "TXW818-NV3052C-3.5inch-hor", 640x480, firmware 4.6, according to the vendor
+  software's saved settings on this PC.
+- The protocol was read from the scripts of the installed Ocypus Display 1.0.76.
+  No vendor code is copied into this repository.
+  - Command: `55 AA`, u16 total length, key, payload, u16 sum of all bytes before it.
+  - `06` returns model, size and firmware as JSON. `11` starts streaming and is
+    repeated every 1.5 s. `FF D9 FF D9` ends a stream.
+  - Picture: u32 length, JPEG (at most 80 KB, 4:2:0), u16 sum of all bytes before it.
+- **Never implement** `01` restart, `0C` firmware update, `20` region and `23` serial
+  number.
+- The driver asks for the model first and refuses anything it does not know.
+- Only one program can hold the port. The COM number can change, so the device is
+  found by VID/PID.
 
 ## 2. OpenRGB SDK
 
@@ -76,7 +85,7 @@ with read-only Windows queries and from the running OpenRGB 1.1 server.
 | R4 | MSI Center, `Mystic_Light_Service` and `LightKeeperService` are running here and may fight over the same controller. | Detect and warn. Never stop services without the user's consent. |
 | R5 | Software effects stop when the app closes, and `Direct` streaming adds bus traffic. | Run in the tray, limit the frame rate, measure per device. |
 | R6 | `SaveMode` writes to device memory. | Do not use it until there is a clear need. |
-| R7 | The LCD protocol is unknown and the Ocypus app may hold the port open. | Send nothing until the protocol is documented from observation. |
+| R7 | The LCD protocol comes from reading the vendor's software, not from documentation, and Ocypus Display holds the port while it runs. | Send only the three harmless commands listed in section 1, and only when a profile with a picture is active. |
 | R8 | OpenRGB needs admin rights for RAM only. | Keep this app unprivileged; OpenRGB can run as its own service. |
 
 ### RAM procedure (only with the user's explicit go-ahead)
@@ -104,9 +113,9 @@ commands/ → devices/AdapterRegistry → DeviceAdapter
 - `DeviceAdapter` is the only interface the rest of the backend knows.
 - Adapters report capabilities (modes, zones, ranges) and the UI renders controls
   from those, so unsupported effects never appear.
-- To come: `rgb/effects` (software renderer), `rgb/profiles` (JSON files in the app
-  data folder; the data is small and does not justify SQLite) and `system`
-  (sensors, autostart).
+- `profiles` stores profiles in `profiles.json` and pictures as PNG in the app data
+  folder. Devices are stored by name, because OpenRGB IDs change on restart.
+- To come: `rgb/effects` (software renderer) and `system` (sensors, autostart).
 - Folders are created when they get code, not in advance.
 
 ## 5. Milestones
@@ -141,16 +150,24 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
 - Hardware modes as reported by each device; software renderer for `Direct`.
 - Verify: colour maths unit tests; one hour of streaming with CPU use recorded.
 
-### M4: Profiles
+### M4: Profiles (done, except effects)
 
-- Save, load, apply last profile on start, fall back to the last working one.
-- Verify: a corrupt or outdated profile file never blocks startup.
+- Done: four starting themes, save current lighting, rename, delete, picture for the
+  display, optional apply on start. A damaged file is set aside, not lost.
+- Verified on the hardware: saving the lighting, applying a theme and going back
+  restored every device and zone exactly.
+- Open: profiles store fixed colours only until M3.
 
-### M5: Ocypus LCD
+### M5: Ocypus LCD (picture implemented)
 
-- Observe the official app's serial traffic, write the protocol down, and get
-  the document reviewed before any code sends data.
-- Verify: replay a captured frame first; sensors, images and GIF only as confirmed.
+- Verified: unit tests for packets and pictures; a clear message while Ocypus
+  Display holds the port.
+- Verified on the display: it reports its model and accepts 15 s of pictures without
+  errors (`cargo test real_display -- --ignored`). The largest frames (about 70 KB)
+  take 26 ms each, so animations can run at up to about 38 frames per second.
+- Animated GIF and WebP are implemented.
+- The user confirmed that it works on the real display.
+- Open: sensor values.
 
 ### M6: Integration and polish
 
