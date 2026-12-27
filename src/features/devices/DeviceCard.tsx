@@ -11,7 +11,7 @@ import {
 import { Swatch } from '@/features/lighting/Swatch';
 import type { Device, DeviceKind } from '@/services/backend';
 
-const KIND_ICONS: Record<DeviceKind, LucideIcon> = {
+export const KIND_ICONS: Record<DeviceKind, LucideIcon> = {
   motherboard: CircuitBoard,
   memory: MemoryStick,
   gpu: Gpu,

@@ -4,17 +4,8 @@ import { Button } from '@/components/ui/button';
 import type { Device, LightingTarget, Rgb } from '@/services/backend';
 import { deviceKey, useDeviceStore } from '@/stores/deviceStore';
 import { parseHex, toHex } from './color';
+import { Palette } from './Palette';
 import { Swatch } from './Swatch';
-
-const PRESETS: { name: string; color: Rgb }[] = [
-  { name: 'White', color: [255, 255, 255] },
-  { name: 'Ice blue', color: [120, 210, 255] },
-  { name: 'Blue', color: [0, 60, 255] },
-  { name: 'Purple', color: [140, 0, 255] },
-  { name: 'Red', color: [255, 0, 0] },
-  { name: 'Orange', color: [255, 90, 0] },
-  { name: 'Green', color: [0, 255, 60] },
-];
 
 const focusRing =
   'outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
@@ -159,22 +150,7 @@ export function LightingControls({ devices }: { devices: Device[] }) {
               className="h-10 w-28 rounded-md border bg-background px-3 text-sm tabular-nums outline-none focus-visible:border-ring aria-invalid:border-destructive"
             />
           </div>
-          <div className="mt-4 flex flex-wrap gap-2.5">
-            {PRESETS.map((preset) => (
-              <button
-                key={preset.name}
-                type="button"
-                title={preset.name}
-                aria-label={preset.name}
-                onClick={() => changeColor(preset.color)}
-                style={{ backgroundColor: toHex(preset.color) }}
-                className={cn(
-                  'size-8 cursor-pointer rounded-full transition-transform hover:scale-110',
-                  focusRing,
-                )}
-              />
-            ))}
-          </div>
+          <Palette current={color} onPick={changeColor} />
         </div>
 
         <div>

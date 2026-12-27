@@ -1,9 +1,12 @@
+pub mod background;
 pub mod commands;
 pub mod devices;
 pub mod ocypus;
+pub mod overlay;
 pub mod picture;
 pub mod profiles;
 pub mod rgb;
+pub mod system;
 
 use tauri::Manager;
 
@@ -14,12 +17,22 @@ use rgb::{msi_memory::MsiMemoryAdapter, nuphy::NuphyAdapter, openrgb::OpenRgbAda
 
 pub fn run() {
     tauri::Builder::default()
+        // Has to be the first plugin. A second start only shows the window.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            background::show_window(app);
+        }))
         .plugin(
             tauri_plugin_log::Builder::new()
                 .level(log::LevelFilter::Info)
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .arg(background::HIDDEN_ARGUMENT)
+                .build(),
+        )
+        .on_window_event(background::on_window_event)
         .setup(|app| {
             let lcd = Lcd::start();
             app.manage(AdapterRegistry::new(vec![
@@ -30,6 +43,8 @@ pub fn run() {
             ]));
             app.manage(lcd);
             app.manage(ProfileStore::load(app.path().app_data_dir()?));
+            commands::apply_start_profile(app.handle().clone());
+            background::set_up(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -47,6 +62,12 @@ pub fn run() {
             commands::remove_profile_picture,
             commands::get_crop_source,
             commands::set_profile_crop,
+            commands::get_profile_layers,
+            commands::set_profile_layers,
+            commands::get_readings,
+            commands::get_system_info,
+            commands::get_autostart,
+            commands::set_autostart,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,0 +1,149 @@
+import { useRef } from 'react';
+import type {
+  CropSource,
+  DisplaySize,
+  Layer,
+  Readings,
+} from '@/services/backend';
+import { toHex } from '@/features/lighting/color';
+import { layerName, layerText } from './layers';
+
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-0.01, 0],
+  ArrowRight: [0.01, 0],
+  ArrowUp: [0, -0.01],
+  ArrowDown: [0, 0.01],
+};
+
+const SHIFT = { left: '0%', center: '-50%', right: '-100%' };
+
+const SNAP = 0.015;
+
+function clamp(value: number) {
+  return Math.min(Math.max(value, 0), 1);
+}
+
+/** Sticks to the middle of the display. */
+function snap(value: number) {
+  return Math.abs(value - 0.5) < SNAP ? 0.5 : clamp(value);
+}
+
+export function DisplayCanvas({
+  display,
+  picture,
+  layers,
+  readings,
+  selected,
+  onSelect,
+  onMove,
+}: {
+  display: DisplaySize;
+  picture: CropSource | null;
+  layers: Layer[];
+  readings: Readings | null;
+  selected: number | null;
+  onSelect: (id: number | null) => void;
+  onMove: (id: number, x: number, y: number) => void;
+}) {
+  const canvas = useRef<HTMLDivElement>(null);
+  /** Where the layer is relative to the pointer, in pixels. */
+  const drag = useRef<{ id: number; dx: number; dy: number } | null>(null);
+
+  function startDrag(event: React.PointerEvent, layer: Layer) {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    onSelect(layer.id);
+    const box = canvas.current!.getBoundingClientRect();
+    drag.current = {
+      id: layer.id,
+      dx: layer.x * box.width - event.clientX,
+      dy: layer.y * box.height - event.clientY,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  return (
+    <div
+      ref={canvas}
+      className="relative w-full touch-none overflow-hidden rounded-xl border bg-black select-none"
+      style={{
+        aspectRatio: `${display.width} / ${display.height}`,
+        containerType: 'size',
+        fontFamily: "'Segoe UI'",
+      }}
+      onPointerDown={() => onSelect(null)}
+      onPointerMove={(event) => {
+        if (!drag.current) return;
+        const { id, dx, dy } = drag.current;
+        const box = canvas.current!.getBoundingClientRect();
+        onMove(
+          id,
+          snap((event.clientX + dx) / box.width),
+          snap((event.clientY + dy) / box.height),
+        );
+      }}
+      onPointerUp={() => (drag.current = null)}
+      onPointerCancel={() => (drag.current = null)}
+    >
+      {picture && <Backdrop source={picture} />}
+      {layers.map((layer) => (
+        <button
+          key={layer.id}
+          type="button"
+          aria-label={`${layerName(layer)}. Move it with the arrow keys.`}
+          aria-pressed={layer.id === selected}
+          className="absolute cursor-move leading-none whitespace-pre outline-offset-4 outline-primary focus-visible:outline-2 aria-pressed:outline-2 aria-pressed:outline-dashed"
+          style={{
+            left: `${layer.x * 100}%`,
+            top: `${layer.y * 100}%`,
+            transform: `translate(${SHIFT[layer.align]}, -50%)`,
+            fontSize: `${layer.size * 100}cqh`,
+            fontWeight: layer.bold ? 700 : 400,
+            color: toHex(layer.color),
+          }}
+          onPointerDown={(event) => startDrag(event, layer)}
+          onFocus={() => onSelect(layer.id)}
+          onKeyDown={(event) => {
+            const step = ARROWS[event.key];
+            if (!step) return;
+            event.preventDefault();
+            onMove(
+              layer.id,
+              clamp(layer.x + step[0]),
+              clamp(layer.y + step[1]),
+            );
+          }}
+        >
+          {layerText(layer, readings) || ' '}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Backdrop({ source: { picture, crop } }: { source: CropSource }) {
+  if (!crop) {
+    return (
+      <img
+        src={picture}
+        alt=""
+        draggable={false}
+        className="absolute size-full object-cover"
+      />
+    );
+  }
+  return (
+    <img
+      src={picture}
+      alt=""
+      draggable={false}
+      className="absolute max-w-none"
+      style={{
+        width: `${100 / crop.width}%`,
+        height: `${100 / crop.height}%`,
+        left: `${(-crop.x / crop.width) * 100}%`,
+        top: `${(-crop.y / crop.height) * 100}%`,
+      }}
+    />
+  );
+}

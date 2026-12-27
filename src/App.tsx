@@ -7,36 +7,32 @@ import { LcdPage } from '@/pages/LcdPage';
 import { LightingPage } from '@/pages/LightingPage';
 import { ProfilesPage } from '@/pages/ProfilesPage';
 import { SettingsPage } from '@/pages/SettingsPage';
+import { isWindowVisible } from '@/services/backend';
 import { useDeviceStore } from '@/stores/deviceStore';
-import { useProfileStore } from '@/stores/profileStore';
 
 const REFRESH_INTERVAL_MS = 3000;
 
 export function App() {
   const refresh = useDeviceStore((state) => state.refresh);
-  const connected = useDeviceStore((state) => state.devices.length > 0);
-  const applyStartProfile = useProfileStore((state) => state.applyStartProfile);
 
   // Picks up devices and OpenRGB starting or stopping. Each refresh waits for
-  // the previous one.
+  // the previous one. Nothing is read while the window is hidden in the tray.
   useEffect(() => {
     let timer: number | undefined;
     let stopped = false;
     async function poll() {
-      await refresh();
+      if (await isWindowVisible()) await refresh();
       if (!stopped) timer = window.setTimeout(poll, REFRESH_INTERVAL_MS);
     }
     void poll();
+    const refreshNow = () => void refresh();
+    window.addEventListener('focus', refreshNow);
     return () => {
+      window.removeEventListener('focus', refreshNow);
       stopped = true;
       window.clearTimeout(timer);
     };
   }, [refresh]);
-
-  // OpenRGB may start later than this app, so wait for its devices.
-  useEffect(() => {
-    if (connected) void applyStartProfile();
-  }, [connected, applyStartProfile]);
 
   return (
     <Routes>

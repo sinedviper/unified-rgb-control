@@ -21,11 +21,7 @@ interface ProfileState {
     busy: ProfileState['busy'],
     action: () => Promise<string[] | void>,
   ) => Promise<boolean>;
-  /** Applies the last used profile once, if the user turned that on. */
-  applyStartProfile: () => Promise<void>;
 }
-
-let startHandled = false;
 
 export const useProfileStore = create<ProfileState>((set, get) => ({
   data: null,
@@ -61,15 +57,5 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
   apply: async (id) => {
     await get().run(id, () => applyProfile(id));
     await useDeviceStore.getState().refresh();
-  },
-
-  applyStartProfile: async () => {
-    if (startHandled) return;
-    startHandled = true;
-    await get().load();
-    const data = get().data;
-    if (data?.applyOnStart && data.active !== null) {
-      await get().apply(data.active);
-    }
   },
 }));

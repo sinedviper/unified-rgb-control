@@ -161,7 +161,8 @@ commands/ → devices/AdapterRegistry → DeviceAdapter
   from those, so unsupported effects never appear.
 - `profiles` stores profiles in `profiles.json` and pictures as PNG in the app data
   folder. Devices are stored by name, because OpenRGB IDs change on restart.
-- To come: `rgb/effects` (software renderer) and `system` (sensors, autostart).
+- `overlay` draws layers on display frames, `system` reads load and temperature.
+- To come: `rgb/effects` (software renderer).
 - Folders are created when they get code, not in advance.
 
 ## 5. Milestones
@@ -214,11 +215,16 @@ Tauri 2, React and Rust project, dark shell, navigation, empty dashboard.
 - Animated GIF and WebP are implemented.
 - The user confirmed that it works on the real display.
 - The visible area of a picture can be chosen in the shape of the display.
-- Open: sensor values.
+- Text and system readings are layers over the picture, stored per profile. Readings
+  come from `sysinfo` and NVML. In an isolated test copy, the display accepted frames
+  with layers without errors; how they look on it is not confirmed yet.
+- Open: CPU temperature, which needs a kernel driver.
 
 ### M6: Integration and polish
 
-- Tray, Windows autostart, device loss handling, signed installer, user docs.
+- Done: tray, single instance, autostart (current user's `Run` key, `--hidden`). The
+  start profile waits up to 3 minutes for devices, each gets its color once.
+- To do: device loss handling, signed installer, user docs.
 - Verify: clean install and uninstall; sleep and wake; no MSI or Ocypus software
   running.
 

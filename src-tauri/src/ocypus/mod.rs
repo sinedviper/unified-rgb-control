@@ -15,7 +15,9 @@ use protocol::DisplayInfo;
 
 use crate::{
     devices::{AdapterSnapshot, Integration, IntegrationState, Lighting, adapters::DeviceAdapter},
-    picture::{Crop, FrameSource, Picture, fit},
+    overlay::{self, Layer},
+    picture::{self, Crop, FrameSource, Picture, fit},
+    system,
 };
 
 const ID: &str = "ocypus-lcd";
@@ -25,7 +27,17 @@ const BAUD_RATE: u32 = 2_000_000;
 /// still picture is sent repeatedly too.
 const RESEND_INTERVAL: Duration = Duration::from_millis(100);
 const KEEP_ALIVE_INTERVAL: Duration = Duration::from_millis(1500);
+/// How often system readings on the display are updated.
+const READING_INTERVAL: Duration = Duration::from_secs(1);
 const RETRY_INTERVAL: Duration = Duration::from_secs(3);
+
+/// What a profile shows on the display.
+#[derive(Clone)]
+pub struct Content {
+    pub picture: Picture,
+    pub crop: Option<Crop>,
+    pub layers: Vec<Layer>,
+}
 
 /// Pixels of the display. Assumed until the display was asked once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -45,8 +57,9 @@ const ASSUMED_SIZE: DisplaySize = DisplaySize {
 #[derive(Default)]
 struct State {
     picture: Option<Arc<(Picture, Option<Crop>)>>,
+    layers: Arc<Vec<Layer>>,
     size: Option<DisplaySize>,
-    /// Increases whenever `picture` changes.
+    /// Increases whenever the picture changes.
     revision: u64,
     error: Option<String>,
 }
@@ -86,16 +99,27 @@ impl Lcd {
     }
 
     /// `None` releases the display for other programs.
-    pub fn set_picture(&self, picture: Option<(Picture, Option<Crop>)>) {
+    pub fn show(&self, content: Option<Content>) {
         let mut state = self.shared.lock();
-        state.picture = picture.map(Arc::new);
+        state.picture = None;
+        if let Some(content) = content {
+            state.picture = Some(Arc::new((content.picture, content.crop)));
+            state.layers = Arc::new(content.layers);
+        }
         state.revision += 1;
         state.error = None;
         self.shared.changed.notify_all();
     }
-}
 
-impl Lcd {
+    pub fn is_showing(&self) -> bool {
+        self.shared.lock().picture.is_some()
+    }
+
+    /// Changes the layers without starting an animation again.
+    pub fn set_layers(&self, layers: Vec<Layer>) {
+        self.shared.lock().layers = Arc::new(layers);
+    }
+
     pub fn size(&self) -> DisplaySize {
         self.shared.lock().size.unwrap_or(ASSUMED_SIZE)
     }
@@ -147,6 +171,16 @@ struct Playback {
     source: Option<FrameSource>,
     prepared: Vec<(Vec<u8>, Duration)>,
     position: usize,
+    overlay: Overlay,
+}
+
+/// The current frame with layers drawn over it.
+#[derive(Default)]
+struct Overlay {
+    layers: Arc<Vec<Layer>>,
+    readings: system::Readings,
+    read_at: Option<Instant>,
+    frame: Option<Vec<u8>>,
 }
 
 impl Playback {
@@ -156,11 +190,13 @@ impl Playback {
             source: Some(picture.frames().map_err(|e| e.to_string())?),
             prepared: vec![],
             position: 0,
+            overlay: Overlay::default(),
         })
     }
 
     /// Moves to the next frame and returns how long to show it.
     fn advance(&mut self, width: u32, height: u32) -> Result<Duration, String> {
+        self.overlay.frame = None;
         match self.source.as_mut().and_then(Iterator::next) {
             Some(Ok((image, delay))) => {
                 let frame = protocol::encode_frame(&fit(image, self.crop, width, height))
@@ -179,8 +215,42 @@ impl Playback {
         Ok(self.prepared[self.position].1)
     }
 
-    fn frame(&self) -> &[u8] {
-        &self.prepared[self.position].0
+    /// Uses new layers and readings from now on.
+    fn update_overlay(&mut self, layers: &Arc<Vec<Layer>>) {
+        let overlay = &mut self.overlay;
+        if !Arc::ptr_eq(&overlay.layers, layers) {
+            overlay.layers = layers.clone();
+            overlay.frame = None;
+        }
+        let outdated = |time: Instant| time.elapsed() >= READING_INTERVAL;
+        if !layers.is_empty() && overlay.read_at.is_none_or(outdated) {
+            let readings = system::readings();
+            if readings != overlay.readings {
+                overlay.readings = readings;
+                overlay.frame = None;
+            }
+            overlay.read_at = Some(Instant::now());
+        }
+    }
+
+    fn frame(&mut self) -> Result<&[u8], String> {
+        let plain = &self.prepared[self.position].0;
+        let Overlay {
+            layers,
+            readings,
+            frame,
+            ..
+        } = &mut self.overlay;
+        if layers.is_empty() {
+            return Ok(plain);
+        }
+        if frame.is_none() {
+            let mut image =
+                picture::from_jpeg(protocol::jpeg_of(plain)).map_err(|e| e.to_string())?;
+            overlay::draw(&mut image, layers, readings);
+            *frame = Some(protocol::encode_frame(&image).map_err(|e| e.to_string())?);
+        }
+        Ok(frame.as_deref().unwrap_or(plain))
     }
 }
 
@@ -216,9 +286,9 @@ fn stream(shared: &Shared) -> Result<(), String> {
     let mut next_frame = Instant::now();
     let mut started: Option<Instant> = None;
     loop {
-        let (picture, revision) = {
+        let (picture, layers, revision) = {
             let state = shared.lock();
-            (state.picture.clone(), state.revision)
+            (state.picture.clone(), state.layers.clone(), state.revision)
         };
         let Some(picture) = picture else {
             return protocol::stop_stream(&mut port).map_err(lost);
@@ -235,11 +305,12 @@ fn stream(shared: &Shared) -> Result<(), String> {
             next_frame =
                 (next_frame + playback.advance(info.width, info.height)?).max(Instant::now());
         }
+        playback.update_overlay(&layers);
         if started.is_none_or(|time| time.elapsed() >= KEEP_ALIVE_INTERVAL) {
             protocol::start_stream(&mut port).map_err(lost)?;
             started = Some(Instant::now());
         }
-        std::io::Write::write_all(&mut port, playback.frame()).map_err(lost)?;
+        std::io::Write::write_all(&mut port, playback.frame()?).map_err(lost)?;
         shared.lock().error = None;
         let until_next = next_frame.saturating_duration_since(Instant::now());
         shared.wait(revision, until_next.min(RESEND_INTERVAL));
@@ -323,13 +394,28 @@ mod tests {
         let mut shown = vec![];
         for _ in 0..5 {
             assert_eq!(playback.advance(64, 48), Ok(Duration::from_millis(40)));
-            shown.push(playback.frame().to_vec());
+            shown.push(playback.frame().unwrap().to_vec());
         }
         assert_ne!(shown[0], shown[1]);
         assert_eq!(shown[0], shown[2]);
         assert_eq!(shown[1], shown[3]);
         assert_eq!(shown[0], shown[4]);
         assert_eq!(playback.prepared.len(), 2);
+    }
+
+    #[test]
+    fn layers_are_drawn_and_removed_without_restarting() {
+        let picture = Picture::Still(image::RgbImage::new(64, 48));
+        let mut playback = Playback::new(&picture, None).unwrap();
+        playback.advance(640, 480).unwrap();
+        let plain = playback.frame().unwrap().to_vec();
+        playback.update_overlay(&Arc::new(overlay::tests::load_layer()));
+        let start = Instant::now();
+        let with_layer = playback.frame().unwrap().to_vec();
+        println!("one frame with a layer: {:?}", start.elapsed());
+        assert_ne!(plain, with_layer);
+        playback.update_overlay(&Arc::default());
+        assert_eq!(playback.frame().unwrap(), plain);
     }
 
     /// Plays a moving bar at 25 frames per second on the real display.
@@ -381,10 +467,14 @@ mod tests {
         let lcd = Lcd {
             shared: shared.clone(),
         };
-        lcd.set_picture(Some((Picture::open(&path).unwrap(), None)));
+        lcd.show(Some(Content {
+            picture: Picture::open(&path).unwrap(),
+            crop: None,
+            layers: overlay::tests::load_layer(),
+        }));
         let worker = thread::spawn(move || stream(&shared));
         thread::sleep(Duration::from_secs(10));
-        lcd.set_picture(None);
+        lcd.show(None);
         assert_eq!(worker.join().unwrap(), Ok(()));
     }
 
@@ -405,11 +495,15 @@ mod tests {
         let lcd = Lcd {
             shared: shared.clone(),
         };
-        lcd.set_picture(Some((Picture::Still(picture), None)));
+        lcd.show(Some(Content {
+            picture: Picture::Still(picture),
+            crop: None,
+            layers: vec![],
+        }));
         let worker = thread::spawn(move || stream(&shared));
         thread::sleep(Duration::from_secs(15));
         let stopped_early = worker.is_finished();
-        lcd.set_picture(None);
+        lcd.show(None);
         assert_eq!(worker.join().unwrap(), Ok(()));
         assert!(!stopped_early);
     }

@@ -1,26 +1,16 @@
-import {
-  Check,
-  Crop,
-  ImagePlus,
-  Pencil,
-  RefreshCw,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { Check, ImagePlus, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { toHex } from '@/features/lighting/color';
 import {
-  chooseProfilePicture,
   deleteProfile,
-  removeProfilePicture,
   renameProfile,
   updateProfileLighting,
   type DisplaySize,
   type Profile,
 } from '@/services/backend';
 import { useProfileStore } from '@/stores/profileStore';
-import { CropDialog } from './CropDialog';
 
 export function ProfileCard({
   profile,
@@ -34,63 +24,39 @@ export function ProfileCard({
   const { apply, run, busy } = useProfileStore();
   const [newName, setNewName] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [cropping, setCropping] = useState(false);
+  const navigate = useNavigate();
+  const editor = `/lcd?profile=${profile.id}`;
   const { id, name, picture, animated } = profile;
   const disabled = busy !== null;
 
-  async function choosePicture() {
-    let chosen = false;
-    const worked = await run(id, async () => {
-      chosen = await chooseProfilePicture(id);
-    });
-    if (worked && chosen) setCropping(true);
+  async function editColors() {
+    // Colors are chosen on the devices themselves, so show this profile there.
+    if (!active) await apply(id);
+    void navigate('/lighting');
   }
 
   return (
     <li className="flex flex-col overflow-hidden rounded-xl border bg-card">
-      {cropping && (
-        <CropDialog id={id} name={name} onClose={() => setCropping(false)} />
-      )}
-      <div
-        className="relative bg-background"
+      <Link
+        to={editor}
+        aria-label={`Edit the display of ${name}`}
+        className="relative flex flex-col items-center justify-center gap-2 bg-background text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         style={{ aspectRatio: `${display.width} / ${display.height}` }}
       >
         {picture ? (
-          <>
-            <img
-              src={picture}
-              alt={`Display picture of ${name}`}
-              className="size-full object-cover"
-            />
-            {animated && (
-              <span className="absolute bottom-2 left-2 rounded-md bg-background/80 px-2 py-0.5 text-xs">
-                Animated
-              </span>
-            )}
-            <Button
-              variant="secondary"
-              size="icon-sm"
-              className="absolute top-2 right-2"
-              aria-label={`Remove picture from ${name}`}
-              title="Remove picture"
-              disabled={disabled}
-              onClick={() => void run(id, () => removeProfilePicture(id))}
-            >
-              <X />
-            </Button>
-          </>
+          <img src={picture} alt="" className="size-full object-cover" />
         ) : (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => void choosePicture()}
-            className="flex size-full cursor-pointer flex-col items-center justify-center gap-2 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-          >
+          <>
             <ImagePlus className="size-6" strokeWidth={1.5} aria-hidden />
-            Add display picture
-          </button>
+            Design the display
+          </>
         )}
-      </div>
+        {animated && (
+          <span className="absolute bottom-2 left-2 rounded-md bg-background/80 px-2 py-0.5 text-xs text-foreground">
+            Animated
+          </span>
+        )}
+      </Link>
       <div className="flex h-2" aria-hidden>
         {profile.colors.map((color) => (
           <span
@@ -104,13 +70,29 @@ export function ProfileCard({
       <div className="flex flex-1 flex-col gap-4 p-4">
         {newName === null ? (
           <h2 className="flex h-8 items-center gap-2 text-sm font-medium">
-            <span className="truncate">{name}</span>
+            <span className="truncate" title={name}>
+              {name}
+            </span>
             {active && (
               <span className="flex items-center gap-1 font-normal text-primary">
                 <Check className="size-4" aria-hidden />
                 Active
               </span>
             )}
+            <span className="-mr-2 ml-auto flex shrink-0">
+              <IconAction
+                label="Replace colors with current lighting"
+                onClick={() => void run(id, () => updateProfileLighting(id))}
+              >
+                <RefreshCw />
+              </IconAction>
+              <IconAction label="Rename" onClick={() => setNewName(name)}>
+                <Pencil />
+              </IconAction>
+              <IconAction label="Delete" onClick={() => setConfirmDelete(true)}>
+                <Trash2 />
+              </IconAction>
+            </span>
           </h2>
         ) : (
           <form
@@ -159,43 +141,25 @@ export function ProfileCard({
             </Button>
           </div>
         ) : (
-          <div className="mt-auto flex items-center gap-1">
+          <div className="mt-auto flex items-center gap-2">
             <Button
               size="sm"
-              className="mr-auto"
               disabled={disabled}
               onClick={() => void apply(id)}
             >
               {busy === id ? 'Working…' : 'Apply'}
             </Button>
-            {picture && (
-              <>
-                <IconAction
-                  label="Choose visible area"
-                  onClick={() => setCropping(true)}
-                >
-                  <Crop />
-                </IconAction>
-                <IconAction
-                  label="Change picture"
-                  onClick={() => void choosePicture()}
-                >
-                  <ImagePlus />
-                </IconAction>
-              </>
-            )}
-            <IconAction
-              label="Replace colors with current lighting"
-              onClick={() => void run(id, () => updateProfileLighting(id))}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              onClick={() => void editColors()}
             >
-              <RefreshCw />
-            </IconAction>
-            <IconAction label="Rename" onClick={() => setNewName(name)}>
-              <Pencil />
-            </IconAction>
-            <IconAction label="Delete" onClick={() => setConfirmDelete(true)}>
-              <Trash2 />
-            </IconAction>
+              Edit colors
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link to={editor}>Edit display</Link>
+            </Button>
           </div>
         )}
       </div>

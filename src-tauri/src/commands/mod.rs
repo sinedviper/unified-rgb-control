@@ -1,16 +1,64 @@
 //! Tauri commands: the only entry points the frontend can call.
 //! They wait for I/O, so they are marked async to stay off the UI thread.
 
-use tauri::{AppHandle, State};
+use std::{
+    collections::HashSet,
+    thread,
+    time::{Duration, Instant},
+};
+
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::{
+    background::{self, Autostart},
     devices::{AdapterRegistry, DeviceSnapshot, Lighting},
     ocypus::Lcd,
+    overlay::Layer,
     picture::Crop,
     profiles::{self, CropSource, ProfileStore, ProfilesView},
     rgb::msi_memory,
+    system::{self, Readings, SystemInfo},
 };
+
+/// After Windows starts, OpenRGB and MSI Center can take a while to get ready.
+const START_TIMEOUT: Duration = Duration::from_secs(180);
+const START_INTERVAL: Duration = Duration::from_secs(3);
+
+/// Applies the last profile in the background, if the user turned that on. Each
+/// device gets its color once, as soon as it is available.
+pub fn apply_start_profile(app: AppHandle) {
+    thread::spawn(move || {
+        let store = app.state::<ProfileStore>();
+        let Some((id, entries)) = store.start_profile() else {
+            return;
+        };
+        if let Err(problem) = show_active_picture(&store, &app.state::<Lcd>()) {
+            log::warn!("start profile: {problem}");
+        }
+        let registry = app.state::<AdapterRegistry>();
+        let mut done = HashSet::new();
+        let start = Instant::now();
+        // Stops when the user chooses another profile.
+        while store.is_active(id) && start.elapsed() < START_TIMEOUT {
+            if profiles::apply_to_new_devices(&registry, &entries, &mut done) {
+                break;
+            }
+            thread::sleep(START_INTERVAL);
+        }
+        log::info!("start profile: changed {} devices or zones", done.len());
+    });
+}
+
+#[tauri::command(async)]
+pub fn get_autostart(app: AppHandle) -> Result<Autostart, String> {
+    background::autostart(&app)
+}
+
+#[tauri::command(async)]
+pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
+    background::set_autostart(&app, enabled)
+}
 
 #[tauri::command(async)]
 pub fn get_device_snapshot(registry: State<'_, AdapterRegistry>) -> DeviceSnapshot {
@@ -36,7 +84,7 @@ pub fn set_memory_access(allow: bool) -> Result<(), String> {
 
 #[tauri::command(async)]
 pub fn get_profiles(store: State<'_, ProfileStore>, lcd: State<'_, Lcd>) -> ProfilesView {
-    store.view(lcd.size())
+    store.view(lcd.size(), &system::readings())
 }
 
 /// Returns a list of problems, for example devices that are not connected.
@@ -89,7 +137,7 @@ pub fn delete_profile(
     let was_active = store.is_active(id);
     store.delete(id)?;
     if was_active {
-        lcd.set_picture(None);
+        lcd.show(None);
     }
     Ok(())
 }
@@ -155,13 +203,48 @@ pub fn remove_profile_picture(
 ) -> Result<(), String> {
     store.set_picture(id, None)?;
     if store.is_active(id) {
-        lcd.set_picture(None);
+        show_active_picture(&store, &lcd)?;
     }
     Ok(())
 }
 
+#[tauri::command(async)]
+pub fn get_profile_layers(store: State<'_, ProfileStore>, id: u32) -> Result<Vec<Layer>, String> {
+    store.layers(id)
+}
+
+#[tauri::command(async)]
+pub fn set_profile_layers(
+    store: State<'_, ProfileStore>,
+    lcd: State<'_, Lcd>,
+    id: u32,
+    layers: Vec<Layer>,
+) -> Result<(), String> {
+    // Showing everything again would restart an animation.
+    let keep_playing = !layers.is_empty() && lcd.is_showing();
+    store.set_layers(id, layers.clone())?;
+    if store.is_active(id) {
+        if keep_playing {
+            lcd.set_layers(layers);
+        } else {
+            show_active_picture(&store, &lcd)?;
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn get_readings() -> Readings {
+    system::readings()
+}
+
+#[tauri::command(async)]
+pub fn get_system_info() -> SystemInfo {
+    system::info()
+}
+
 fn show_active_picture(store: &ProfileStore, lcd: &Lcd) -> Result<(), String> {
-    let picture = store.active_picture();
-    lcd.set_picture(picture.as_ref().ok().cloned().flatten());
-    picture.map(|_| ())
+    let content = store.active_content();
+    lcd.show(content.as_ref().ok().cloned().flatten());
+    content.map(|_| ())
 }

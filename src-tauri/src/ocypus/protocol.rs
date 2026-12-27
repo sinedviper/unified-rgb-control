@@ -99,6 +99,11 @@ pub fn encode_frame(picture: &RgbImage) -> Result<Vec<u8>, EncodingError> {
     }
 }
 
+/// The JPEG inside an encoded frame.
+pub fn jpeg_of(frame: &[u8]) -> &[u8] {
+    &frame[4..frame.len() - 2]
+}
+
 /// Brings the display into a known state.
 pub fn reset(port: &mut impl Write) -> io::Result<()> {
     port.write_all(END_OF_IMAGE)?;

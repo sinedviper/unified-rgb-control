@@ -32,6 +32,10 @@ If `cargo` is not found, reopen the terminal or IDE after installing Rust.
 `npm run dev` alone serves the UI in a browser, where it shows a "backend is not
 running" error by design.
 
+Closing the window keeps the app in the tray; quit it from the tray icon's menu. The
+installed app can start with Windows, hidden in the tray (Settings). Turn on "Apply the
+last profile when the app starts" on the Profiles page to get your colors back.
+
 ## Checks
 
 ```powershell
@@ -52,6 +56,7 @@ cargo test
 | `src-tauri/src/devices` | Device model, adapter interface and registry |
 | `src-tauri/src/rgb/openrgb`, `src-tauri/src/ocypus` | OpenRGB client and Ocypus display driver |
 | `src-tauri/src/profiles` | Profile storage |
+| `src-tauri/src/overlay.rs`, `src-tauri/src/system.rs` | Text on the display, system readings |
 
 ## Known limitations
 
@@ -64,6 +69,9 @@ cargo test
 - The display can be used by one program at a time: quit Ocypus Display, including
   its tray icon, before applying a profile with a picture.
 - The picture is shown only while this app runs. GIF and WebP can be animated
-  (up to 900 frames and 64 MB). Video and sensor values are not supported yet.
+  (up to 900 frames and 64 MB). Video is not supported.
+- Text and live readings can be placed over the picture on the LCD Display page: CPU
+  load, RAM usage, and load, temperature and memory usage of an NVIDIA card. The CPU
+  temperature is missing because Windows does not give it without a kernel driver.
 
 Profiles are stored in `%APPDATA%\io.github.unified-rgb-control`.

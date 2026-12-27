@@ -4,6 +4,7 @@
 //! or `.gif` and `.webp` for animations.
 
 use std::{
+    collections::HashSet,
     fs, io,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
@@ -15,8 +16,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     devices::{AdapterRegistry, Device, Lighting, Rgb},
-    ocypus::DisplaySize,
+    ocypus::{Content, DisplaySize},
+    overlay::{self, Layer},
     picture::{self, Crop, Picture},
+    system::Readings,
 };
 
 /// Larger pictures are scaled down when added.
@@ -47,6 +50,8 @@ struct Profile {
     has_picture: bool,
     /// `None` shows as much as possible of the middle.
     crop: Option<Crop>,
+    #[serde(default)]
+    layers: Vec<Layer>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -72,6 +77,7 @@ impl Default for Data {
             }],
             has_picture: false,
             crop: None,
+            layers: vec![],
         };
         Self {
             profiles: vec![
@@ -93,8 +99,9 @@ pub struct ProfileView {
     name: String,
     /// The distinct colors of the profile, without dimming.
     colors: Vec<Rgb>,
-    /// Data URL of a thumbnail.
+    /// Data URL of a thumbnail of the display, with the layers.
     picture: Option<String>,
+    has_picture: bool,
     animated: bool,
 }
 
@@ -145,13 +152,13 @@ impl ProfileStore {
         }
     }
 
-    pub fn view(&self, display: DisplaySize) -> ProfilesView {
+    pub fn view(&self, display: DisplaySize, readings: &Readings) -> ProfilesView {
         let data = self.lock();
         ProfilesView {
             profiles: data
                 .profiles
                 .iter()
-                .map(|p| self.view_profile(p, display))
+                .map(|p| self.view_profile(p, display, readings))
                 .collect(),
             active: data.active,
             apply_on_start: data.apply_on_start,
@@ -159,7 +166,12 @@ impl ProfileStore {
         }
     }
 
-    fn view_profile(&self, profile: &Profile, display: DisplaySize) -> ProfileView {
+    fn view_profile(
+        &self,
+        profile: &Profile,
+        display: DisplaySize,
+        readings: &Readings,
+    ) -> ProfileView {
         let mut colors = vec![];
         for entry in &profile.entries {
             if let Lighting::Static { color, .. } = entry.lighting
@@ -179,9 +191,8 @@ impl ProfileStore {
             animated: path
                 .as_ref()
                 .is_some_and(|p| p.extension().is_some_and(|e| e != "png")),
-            picture: path
-                .as_deref()
-                .and_then(|p| thumbnail(p, profile.crop, display)),
+            picture: thumbnail(path.as_deref(), profile, display, readings),
+            has_picture: path.is_some(),
         }
     }
 
@@ -197,6 +208,7 @@ impl ProfileStore {
                 entries,
                 has_picture: false,
                 crop: None,
+                layers: vec![],
             });
             data.active = Some(id);
             Ok(())
@@ -204,8 +216,18 @@ impl ProfileStore {
     }
 
     pub fn update_lighting(&self, id: u32, devices: &[Device]) -> Result<(), String> {
-        let entries = capture(devices)?;
-        self.update_profile(id, |profile| profile.entries = entries)
+        let mut entries = capture(devices)?;
+        self.update_profile(id, |profile| {
+            // Devices that are not connected now keep their colors.
+            let is_missing = |entry: &Entry| {
+                entry
+                    .device
+                    .as_ref()
+                    .is_some_and(|name| devices.iter().all(|d| d.name != *name))
+            };
+            entries.extend(profile.entries.iter().filter(|e| is_missing(e)).cloned());
+            profile.entries = entries;
+        })
     }
 
     pub fn rename(&self, id: u32, name: &str) -> Result<(), String> {
@@ -308,25 +330,52 @@ impl ProfileStore {
         }
     }
 
-    /// Returns the picture of the active profile.
-    pub fn active_picture(&self) -> Result<Option<(Picture, Option<Crop>)>, String> {
+    /// What the active profile shows on the display, if anything.
+    pub fn active_content(&self) -> Result<Option<Content>, String> {
         let active = {
             let data = self.lock();
             data.profiles
                 .iter()
-                .find(|p| Some(p.id) == data.active && p.has_picture)
-                .map(|p| (p.id, p.crop))
+                .find(|p| Some(p.id) == data.active)
+                .map(|p| (p.id, p.has_picture, p.crop, p.layers.clone()))
         };
-        active
-            .map(|(id, crop)| {
-                let path = self.find_picture(id).ok_or("The picture file is missing")?;
-                Ok((Picture::open(&path)?, crop))
-            })
-            .transpose()
+        let Some((id, has_picture, crop, layers)) = active else {
+            return Ok(None);
+        };
+        let picture = if has_picture {
+            let path = self.find_picture(id).ok_or("The picture file is missing")?;
+            Picture::open(&path)?
+        } else if layers.is_empty() {
+            return Ok(None);
+        } else {
+            Picture::Still(RgbImage::new(4, 3)) // Black.
+        };
+        Ok(Some(Content {
+            picture,
+            crop,
+            layers,
+        }))
+    }
+
+    pub fn layers(&self, id: u32) -> Result<Vec<Layer>, String> {
+        Ok(find(&mut self.lock(), id)?.layers.clone())
+    }
+
+    pub fn set_layers(&self, id: u32, layers: Vec<Layer>) -> Result<(), String> {
+        overlay::check(&layers)?;
+        self.update_profile(id, |profile| profile.layers = layers)
     }
 
     pub fn is_active(&self, id: u32) -> bool {
         self.lock().active == Some(id)
+    }
+
+    /// The active profile and its colors, if it is applied at the start.
+    pub fn start_profile(&self) -> Option<(u32, Vec<Entry>)> {
+        let data = self.lock();
+        let id = data.active.filter(|_| data.apply_on_start)?;
+        let profile = data.profiles.iter().find(|p| p.id == id)?;
+        Some((id, profile.entries.clone()))
     }
 
     /// Makes a profile active and returns its colors.
@@ -400,6 +449,38 @@ pub fn apply_entries(registry: &AdapterRegistry, entries: &[Entry]) -> Vec<Strin
         }
     }
     problems
+}
+
+/// Integration, device and zone.
+pub type Changed = HashSet<(String, String, Option<usize>)>;
+
+/// Applies colors to devices that did not get theirs yet. Returns whether no
+/// more devices are expected.
+pub fn apply_to_new_devices(
+    registry: &AdapterRegistry,
+    entries: &[Entry],
+    done: &mut Changed,
+) -> bool {
+    let devices = registry.snapshot().devices;
+    let (targets, problems) = resolve(entries, &devices);
+    // An entry for all devices does not tell which ones are still missing.
+    let mut complete = problems.is_empty() && entries.iter().all(|e| e.device.is_some());
+    let mut changed = vec![];
+    for (device, zone, lighting) in targets {
+        let target = (device.integration_id.clone(), device.id.clone(), zone);
+        if done.contains(&target) {
+            continue;
+        }
+        match registry.apply(&device.integration_id, &device.id, zone, lighting) {
+            Ok(()) => changed.push(target),
+            Err(problem) => {
+                log::warn!("start profile: {problem}");
+                complete = false;
+            }
+        }
+    }
+    done.extend(changed);
+    complete
 }
 
 type Target<'a> = (&'a Device, Option<usize>, Lighting);
@@ -492,12 +573,25 @@ fn valid_name(name: &str) -> Result<String, String> {
     Ok(name.into())
 }
 
-fn thumbnail(path: &Path, crop: Option<Crop>, display: DisplaySize) -> Option<String> {
-    let picture = picture::open_first_frame(path)
-        .inspect_err(|error| log::warn!("{}: {error}", path.display()))
-        .ok()?;
+fn thumbnail(
+    path: Option<&Path>,
+    profile: &Profile,
+    display: DisplaySize,
+    readings: &Readings,
+) -> Option<String> {
     let height = (320 * display.height / display.width).max(1);
-    jpeg_url(&picture::fit(picture, crop, 320, height)).ok()
+    let mut image = match path {
+        Some(path) => {
+            let picture = picture::open_first_frame(path)
+                .inspect_err(|error| log::warn!("{}: {error}", path.display()))
+                .ok()?;
+            picture::fit(picture, profile.crop, 320, height)
+        }
+        None if profile.layers.is_empty() => return None,
+        None => RgbImage::new(320, height),
+    };
+    overlay::draw(&mut image, &profile.layers, readings);
+    jpeg_url(&image).ok()
 }
 
 fn jpeg_url(image: &RgbImage) -> Result<String, String> {
@@ -519,7 +613,12 @@ fn data_url(format: ImageFormat, data: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::devices::{DeviceKind, DeviceZone};
+    use std::sync::Arc;
+
+    use crate::devices::{
+        AdapterSnapshot, DeviceKind, DeviceZone, Integration, IntegrationState,
+        adapters::DeviceAdapter,
+    };
 
     const DISPLAY: DisplaySize = DisplaySize {
         width: 640,
@@ -577,6 +676,62 @@ mod tests {
         assert_eq!(problems, ["Board is not connected"]);
     }
 
+    struct LateAdapter {
+        /// Devices that are available at each snapshot.
+        steps: Mutex<Vec<Vec<Device>>>,
+        applied: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl DeviceAdapter for LateAdapter {
+        fn id(&self) -> &'static str {
+            "test"
+        }
+
+        fn snapshot(&self) -> AdapterSnapshot {
+            AdapterSnapshot {
+                integration: Integration {
+                    id: "test".into(),
+                    name: "Test".into(),
+                    state: IntegrationState::Connected,
+                    message: None,
+                },
+                devices: self.steps.lock().unwrap().remove(0),
+            }
+        }
+
+        fn apply(&self, id: &str, _: Option<usize>, _: Lighting) -> Result<(), String> {
+            let mut applied = self.applied.lock().unwrap();
+            applied.push(id.into());
+            // The first change of the board fails.
+            if id == "1" && applied.iter().filter(|a| *a == "1").count() == 1 {
+                return Err("not ready".into());
+            }
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn devices_that_appear_late_get_their_color_once() {
+        let both = [device("1", "Board", &[]), device("2", "Mouse", &[])];
+        let entries = capture(&both).unwrap();
+        let applied = Arc::<Mutex<Vec<String>>>::default();
+        let registry = AdapterRegistry::new(vec![Box::new(LateAdapter {
+            steps: Mutex::new(vec![
+                vec![],
+                both[1..].to_vec(),
+                both.to_vec(),
+                both.to_vec(),
+            ]),
+            applied: applied.clone(),
+        })]);
+        let mut done = Changed::new();
+        let complete: Vec<_> = (0..4)
+            .map(|_| apply_to_new_devices(&registry, &entries, &mut done))
+            .collect();
+        assert_eq!(complete, [false, false, false, true]);
+        assert_eq!(*applied.lock().unwrap(), ["2", "1", "1"]);
+    }
+
     #[test]
     fn devices_with_the_same_name_keep_their_own_colors() {
         let mut modules = [device("1", "ENE DRAM", &[]), device("2", "ENE DRAM", &[])];
@@ -631,7 +786,12 @@ mod tests {
         assert!(store.set_picture(5, Some(&source)).is_err());
 
         let store = ProfileStore::load(folder.path().into());
-        let Some((Picture::Still(picture), None)) = store.active_picture().unwrap() else {
+        let Some(Content {
+            picture: Picture::Still(picture),
+            crop: None,
+            ..
+        }) = store.active_content().unwrap()
+        else {
             panic!("expected a still picture");
         };
         assert_eq!(picture.width(), 2560);
@@ -641,8 +801,8 @@ mod tests {
         let source = store.crop_source(5, DISPLAY).unwrap();
         assert_eq!((source.width, source.height), (2560, 1280));
         assert_eq!(source.crop, Some(crop));
-        assert_eq!(store.active_picture().unwrap().unwrap().1, Some(crop));
-        let view = store.view(DISPLAY);
+        assert_eq!(store.active_content().unwrap().unwrap().crop, Some(crop));
+        let view = store.view(DISPLAY, &Readings::default());
         assert_eq!(view.profiles[4].name, "Mine");
         assert_eq!(view.profiles[4].colors, [Rgb([1, 2, 3])]);
         assert!(view.profiles[4].picture.is_some());
@@ -652,18 +812,72 @@ mod tests {
         crate::picture::tests::write_gif(&gif, &[[255, 0, 0, 255], [0, 0, 255, 255]], 50);
         store.set_picture(5, Some(&gif)).unwrap();
         assert!(!store.picture_path(5, "png").exists());
-        assert!(store.view(DISPLAY).profiles[4].animated);
-        assert!(store.view(DISPLAY).profiles[4].picture.is_some());
+        assert!(store.view(DISPLAY, &Readings::default()).profiles[4].animated);
+        assert!(
+            store.view(DISPLAY, &Readings::default()).profiles[4]
+                .picture
+                .is_some()
+        );
         assert!(matches!(
-            store.active_picture(),
+            store.active_content(),
             // A new picture starts without the old area.
-            Ok(Some((Picture::Animated { .. }, None)))
+            Ok(Some(Content {
+                picture: Picture::Animated { .. },
+                crop: None,
+                ..
+            }))
         ));
 
         store.delete(5).unwrap();
-        assert_eq!(store.view(DISPLAY).active, None);
+        assert_eq!(store.view(DISPLAY, &Readings::default()).active, None);
         assert!(store.find_picture(5).is_none());
         assert!(store.activate(5).is_err());
+    }
+
+    #[test]
+    fn layers_are_saved_and_shown_without_a_picture() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = ProfileStore::load(folder.path().into());
+        store.activate(1).unwrap();
+        assert!(store.active_content().unwrap().is_none());
+        let layers = overlay::tests::load_layer();
+        store.set_layers(1, layers.clone()).unwrap();
+        let store = ProfileStore::load(folder.path().into());
+        assert_eq!(store.layers(1).unwrap(), layers);
+        assert_eq!(store.active_content().unwrap().unwrap().layers, layers);
+        let view = &store.view(DISPLAY, &Readings::default()).profiles[0];
+        assert!(view.picture.is_some() && !view.has_picture);
+    }
+
+    #[test]
+    fn profiles_of_older_versions_have_no_layers() {
+        let old = r#"{"id":1,"name":"A","entries":[],"has_picture":false,"crop":null}"#;
+        assert!(
+            serde_json::from_str::<Profile>(old)
+                .unwrap()
+                .layers
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn updating_colors_keeps_those_of_missing_devices() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = ProfileStore::load(folder.path().into());
+        let mut both = [device("1", "Board", &[]), device("2", "Keyboard", &[])];
+        store.create("Mine", &both).unwrap();
+        both[0].color = Some(Rgb([9, 9, 9]));
+        store.update_lighting(5, &both[..1]).unwrap();
+        let entries = store.activate(5).unwrap();
+        let names: Vec<_> = entries.iter().map(|e| e.device.as_deref()).collect();
+        assert_eq!(names, [Some("Board"), Some("Keyboard")]);
+        assert!(matches!(
+            entries[0].lighting,
+            Lighting::Static {
+                color: Rgb([9, 9, 9]),
+                ..
+            }
+        ));
     }
 
     #[test]
@@ -671,7 +885,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         fs::write(folder.path().join("profiles.json"), "{").unwrap();
         let store = ProfileStore::load(folder.path().into());
-        assert_eq!(store.view(DISPLAY).profiles.len(), 4);
+        assert_eq!(store.view(DISPLAY, &Readings::default()).profiles.len(), 4);
         assert!(folder.path().join("profiles.damaged.json").exists());
     }
 }

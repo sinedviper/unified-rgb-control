@@ -127,6 +127,10 @@ pub fn open_first_frame(path: &Path) -> ImageResult<RgbImage> {
     open_reader(path)?.decode().map(on_black)
 }
 
+pub fn from_jpeg(data: &[u8]) -> ImageResult<RgbImage> {
+    image::load_from_memory_with_format(data, ImageFormat::Jpeg).map(DynamicImage::into_rgb8)
+}
+
 fn open_reader(path: &Path) -> io::Result<ImageReader<io::BufReader<fs::File>>> {
     ImageReader::open(path)?.with_guessed_format()
 }

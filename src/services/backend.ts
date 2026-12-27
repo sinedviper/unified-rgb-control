@@ -1,7 +1,8 @@
 import { getVersion } from '@tauri-apps/api/app';
 import { invoke, isTauri } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
-// These types mirror src-tauri/src/devices/mod.rs and src-tauri/src/profiles/mod.rs.
+// These types mirror devices, profiles, overlay and system in src-tauri/src.
 
 export type Rgb = [number, number, number];
 
@@ -65,8 +66,9 @@ export interface Profile {
   id: number;
   name: string;
   colors: Rgb[];
-  /** Data URL of a thumbnail. */
+  /** Data URL of a thumbnail of the display, with the layers. */
   picture: string | null;
+  hasPicture: boolean;
   animated: boolean;
 }
 
@@ -99,6 +101,45 @@ export interface CropSource {
   height: number;
   crop: Crop | null;
   display: DisplaySize;
+}
+
+/** Percent and degrees Celsius. Null if it cannot be read on this PC. */
+export interface Readings {
+  cpuLoad: number | null;
+  memoryLoad: number | null;
+  gpuLoad: number | null;
+  gpuTemperature: number | null;
+  gpuMemoryLoad: number | null;
+}
+
+/** What the readings belong to. Null if it cannot be read on this PC. */
+export interface SystemInfo {
+  os: string | null;
+  cpu: string | null;
+  memoryBytes: number;
+  gpu: string | null;
+  gpuMemoryBytes: number | null;
+}
+
+export type Sensor = keyof Readings;
+
+export type LayerContent =
+  | { type: 'text'; text: string }
+  /** The label is shown before the value. */
+  | { type: 'sensor'; sensor: Sensor; label: string };
+
+/** Drawn over the display picture. Later layers cover earlier ones. */
+export interface Layer {
+  id: number;
+  content: LayerContent;
+  /** Where the text is anchored, as fractions of the display. */
+  x: number;
+  y: number;
+  /** Font size as a fraction of the display's height. */
+  size: number;
+  color: Rgb;
+  bold: boolean;
+  align: 'left' | 'center' | 'right';
 }
 
 function requireTauri() {
@@ -167,6 +208,25 @@ export async function setProfileCrop(id: number, crop: Crop): Promise<void> {
   return invoke('set_profile_crop', { id, crop });
 }
 
+export async function getProfileLayers(id: number): Promise<Layer[]> {
+  return invoke<Layer[]>('get_profile_layers', { id });
+}
+
+export async function setProfileLayers(
+  id: number,
+  layers: Layer[],
+): Promise<void> {
+  return invoke('set_profile_layers', { id, layers });
+}
+
+export async function getReadings(): Promise<Readings> {
+  return invoke<Readings>('get_readings');
+}
+
+export async function getSystemInfo(): Promise<SystemInfo> {
+  return invoke<SystemInfo>('get_system_info');
+}
+
 /** Opens a file dialog; resolves to false if it is cancelled. */
 export async function chooseProfilePicture(id: number): Promise<boolean> {
   return invoke('choose_profile_picture', { id });
@@ -174,6 +234,26 @@ export async function chooseProfilePicture(id: number): Promise<boolean> {
 
 export async function removeProfilePicture(id: number): Promise<void> {
   return invoke('remove_profile_picture', { id });
+}
+
+export interface Autostart {
+  enabled: boolean;
+  /** False in the development version, which cannot start alone. */
+  available: boolean;
+}
+
+export async function getAutostart(): Promise<Autostart> {
+  requireTauri();
+  return invoke<Autostart>('get_autostart');
+}
+
+export async function setAutostart(enabled: boolean): Promise<void> {
+  return invoke('set_autostart', { enabled });
+}
+
+/** False while the app is hidden in the tray. */
+export async function isWindowVisible(): Promise<boolean> {
+  return !isTauri() || getCurrentWindow().isVisible();
 }
 
 export async function getAppVersion(): Promise<string> {

@@ -1,0 +1,141 @@
+//! Load and temperature of the PC, as far as Windows and the NVIDIA driver tell
+//! them without administrator rights. The CPU temperature is not among them.
+
+use std::{
+    sync::{Mutex, MutexGuard, OnceLock},
+    time::{Duration, Instant},
+};
+
+use nvml_wrapper::{Nvml, enum_wrappers::device::TemperatureSensor};
+use serde::Serialize;
+use sysinfo::{MINIMUM_CPU_UPDATE_INTERVAL, System};
+
+const MAX_AGE: Duration = Duration::from_secs(1);
+
+/// Percent and degrees Celsius. `None` if it cannot be read on this PC.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Readings {
+    pub cpu_load: Option<u8>,
+    pub memory_load: Option<u8>,
+    pub gpu_load: Option<u8>,
+    pub gpu_temperature: Option<u8>,
+    pub gpu_memory_load: Option<u8>,
+}
+
+/// What the readings belong to. `None` if it cannot be read on this PC.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemInfo {
+    os: Option<String>,
+    cpu: Option<String>,
+    memory_bytes: u64,
+    gpu: Option<String>,
+    gpu_memory_bytes: Option<u64>,
+}
+
+struct Monitor {
+    system: System,
+    nvml: Option<Nvml>,
+    readings: Readings,
+    /// The CPU load is an average since the previous reading.
+    read_at: Instant,
+}
+
+impl Monitor {
+    fn new() -> Self {
+        let mut system = System::new();
+        system.refresh_cpu_usage();
+        let nvml = Nvml::init()
+            .inspect_err(|error| log::info!("no NVIDIA readings: {error}"))
+            .ok();
+        std::thread::sleep(MINIMUM_CPU_UPDATE_INTERVAL);
+        let mut monitor = Self {
+            system,
+            nvml,
+            readings: Readings::default(),
+            read_at: Instant::now(),
+        };
+        monitor.refresh();
+        monitor
+    }
+
+    fn refresh(&mut self) {
+        self.system.refresh_cpu_usage();
+        self.system.refresh_memory();
+        self.readings = Readings {
+            cpu_load: Some(self.system.global_cpu_usage().round().clamp(0.0, 100.0) as u8),
+            memory_load: percent(self.system.used_memory(), self.system.total_memory()),
+            ..Readings::default()
+        };
+        // With several cards, only the first one is read.
+        if let Some(gpu) = self.nvml.as_ref().and_then(|n| n.device_by_index(0).ok()) {
+            let small = |value: u32| u8::try_from(value).ok();
+            self.readings.gpu_load = gpu.utilization_rates().ok().and_then(|u| small(u.gpu));
+            self.readings.gpu_temperature =
+                gpu.temperature(TemperatureSensor::Gpu).ok().and_then(small);
+            self.readings.gpu_memory_load = gpu
+                .memory_info()
+                .ok()
+                .and_then(|memory| percent(memory.used, memory.total));
+        }
+        self.read_at = Instant::now();
+    }
+}
+
+fn percent(part: u64, whole: u64) -> Option<u8> {
+    (whole > 0).then(|| (part as f64 / whole as f64 * 100.0).round().min(100.0) as u8)
+}
+
+fn monitor() -> MutexGuard<'static, Monitor> {
+    static MONITOR: OnceLock<Mutex<Monitor>> = OnceLock::new();
+    MONITOR
+        .get_or_init(|| Mutex::new(Monitor::new()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
+pub fn info() -> SystemInfo {
+    let monitor = monitor();
+    let gpu = monitor
+        .nvml
+        .as_ref()
+        .and_then(|nvml| nvml.device_by_index(0).ok());
+    let cpu = monitor.system.cpus().first().map(|cpu| cpu.brand().trim());
+    SystemInfo {
+        os: System::long_os_version(),
+        cpu: cpu.filter(|name| !name.is_empty()).map(Into::into),
+        memory_bytes: monitor.system.total_memory(),
+        gpu: gpu.as_ref().and_then(|gpu| gpu.name().ok()),
+        gpu_memory_bytes: gpu.and_then(|gpu| gpu.memory_info().ok()).map(|m| m.total),
+    }
+}
+
+/// At most a second old.
+pub fn readings() -> Readings {
+    let mut monitor = monitor();
+    if monitor.read_at.elapsed() >= MAX_AGE {
+        monitor.refresh();
+    }
+    monitor.readings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_this_pc() {
+        let readings = readings();
+        println!("{readings:?} {:?}", info());
+        assert!(info().cpu.is_some() && info().memory_bytes > 0);
+        assert!(readings.cpu_load.is_some_and(|load| load <= 100));
+        assert!(readings.memory_load.is_some_and(|load| load > 0));
+    }
+
+    #[test]
+    fn percent_of_nothing_is_unknown() {
+        assert_eq!(percent(1, 0), None);
+        assert_eq!(percent(1, 3), Some(33));
+    }
+}
