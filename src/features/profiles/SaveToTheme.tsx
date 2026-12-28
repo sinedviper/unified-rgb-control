@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { updateProfileLighting } from '@/services/backend';
 import { useProfileStore } from '@/stores/profileStore';
 
 /** Lets the user keep the current lighting in the active theme. */
 export function SaveToTheme() {
-  const { data, busy, run } = useProfileStore();
+  const { data, busy, saveLights } = useProfileStore();
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -32,10 +31,7 @@ export function SaveToTheme() {
       {theme ? (
         <Button
           disabled={busy !== null}
-          onClick={async () => {
-            const { id } = theme;
-            setSaved(await run(id, () => updateProfileLighting(id)));
-          }}
+          onClick={async () => setSaved(await saveLights(theme.id))}
         >
           {saved ? 'Saved' : 'Save to theme'}
         </Button>

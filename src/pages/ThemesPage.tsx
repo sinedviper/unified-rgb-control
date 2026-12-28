@@ -1,15 +1,15 @@
 import { Plus, SwatchBook } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { EmptyState } from '@/components/EmptyState';
 import { Page } from '@/components/Page';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
-import { Field } from '@/components/ui/field';
 import { Problems } from '@/components/ui/message';
 import { Switch } from '@/components/ui/switch';
-import { ProfileCard } from '@/features/profiles/ProfileCard';
-import { createProfile, setApplyOnStart } from '@/services/backend';
+import { choiceKey } from '@/features/fans/curves';
+import { ThemeCard } from '@/features/profiles/ThemeCard';
+import { NewTheme } from '@/features/profiles/ThemeDialogs';
+import { getFans, setApplyOnStart, type FanProfile } from '@/services/backend';
 import { useDeviceStore } from '@/stores/deviceStore';
 import { useProfileStore } from '@/stores/profileStore';
 
@@ -22,9 +22,14 @@ export function ThemesPage() {
       state.integrations.find((i) => i.id === 'ocypus-lcd')?.message ?? null,
   );
   const [creating, setCreating] = useState(false);
+  const [fans, setFans] = useState<FanProfile[]>([]);
 
   useEffect(() => {
     void load();
+    getFans().then(
+      (view) => setFans(view.profiles),
+      (reason: unknown) => console.error(reason),
+    );
   }, [load]);
 
   const usesDisplay = data?.profiles.some(
@@ -75,65 +80,20 @@ export function ThemesPage() {
           lighting”.
         </EmptyState>
       )}
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-5">
-        {data?.profiles.map((profile) => (
-          <ProfileCard
-            key={profile.id}
-            profile={profile}
-            active={profile.id === data.active}
+      <ul className="tgrid">
+        {data?.profiles.map((theme) => (
+          <ThemeCard
+            key={theme.id}
+            theme={theme}
+            active={theme.id === data.active}
             display={data.display}
+            fans={
+              fans.find((p) => choiceKey(p.choice) === choiceKey(theme.fans))
+                ?.name ?? null
+            }
           />
         ))}
       </ul>
     </Page>
-  );
-}
-
-function NewTheme({ onClose }: { onClose: () => void }) {
-  const { busy, run } = useProfileStore();
-  const navigate = useNavigate();
-  const [name, setName] = useState('');
-  const disabled = busy !== null || name.trim() === '';
-
-  async function create() {
-    if (disabled) return;
-    const worked = await run('new', () => createProfile(name));
-    onClose();
-    const { data } = useProfileStore.getState();
-    // A new theme is active, because the devices show its lights.
-    if (worked && data?.active) void navigate(`/themes/${data.active}/display`);
-  }
-
-  return (
-    <Dialog
-      title="New theme"
-      onClose={onClose}
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button disabled={disabled} onClick={() => void create()}>
-            Create theme
-          </Button>
-        </>
-      }
-    >
-      <Field
-        label="Name"
-        placeholder="Name"
-        data-first
-        maxLength={40}
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') void create();
-        }}
-      />
-      <p className="muted">
-        It starts with the lights you have on now. Add a display picture and a
-        Windows look next.
-      </p>
-    </Dialog>
   );
 }

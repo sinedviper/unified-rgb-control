@@ -1,10 +1,12 @@
 import { create } from 'zustand';
+import { lampKeysOf, type LampState } from '@/features/lamps/rig';
 import {
   applyLighting,
   getDeviceSnapshot,
   type Device,
   type Integration,
   type Lighting,
+  type LightAnswer,
   type LightingTarget,
 } from '@/services/backend';
 
@@ -15,12 +17,25 @@ interface DeviceState {
   integrations: Integration[];
   /** One message per device that rejected the last lighting change. */
   applyErrors: string[];
+  /** Lamps that are waiting for an answer or did not get one. */
+  lampStates: Record<string, LampState>;
+  /** Whether the devices show lights that are not in the active theme. */
+  unsavedLights: boolean;
+  answer: (answer: LightAnswer) => void;
+  stopWaiting: () => void;
   refresh: () => Promise<void>;
   apply: (targets: LightingTarget[], lighting: Lighting) => Promise<void>;
 }
 
 export function deviceKey(device: Device) {
   return `${device.integrationId}:${device.id}`;
+}
+
+/** Null until the devices have been read for the first time. */
+export function useKnownDevices() {
+  return useDeviceStore(({ status, devices }) =>
+    status === 'loading' ? null : devices,
+  );
 }
 
 function errorMessage(error: unknown) {
@@ -42,6 +57,25 @@ export const useDeviceStore = create<DeviceState>((set, get) => ({
   devices: [],
   integrations: [],
   applyErrors: [],
+  lampStates: {},
+  unsavedLights: false,
+
+  answer: ({ worked, ...target }) =>
+    set(({ lampStates, devices }) => {
+      const next = { ...lampStates };
+      for (const key of lampKeysOf(target, devices)) {
+        if (worked) delete next[key];
+        else next[key] = 'gone';
+      }
+      return { lampStates: next };
+    }),
+
+  stopWaiting: () =>
+    set(({ lampStates }) => ({
+      lampStates: Object.fromEntries(
+        Object.entries(lampStates).filter(([, state]) => state !== 'waiting'),
+      ),
+    })),
 
   refresh: async () => {
     try {
@@ -69,6 +103,8 @@ export const useDeviceStore = create<DeviceState>((set, get) => ({
         for (const target of change.targets) {
           try {
             await applyLighting(target, change.lighting);
+            set({ unsavedLights: true });
+            get().answer({ ...target, worked: true });
           } catch (error) {
             applyErrors.push(errorMessage(error));
           }

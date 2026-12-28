@@ -18,10 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     desktop::{self, Desktop, Glass, Mode, Wallpaper, engine, smooth},
-    devices::{
-        AdapterRegistry, Device, LedCount, Lighting, Rgb,
-        effects::{ActiveEffect, Effect},
-    },
+    devices::{AdapterRegistry, Device, LedCount, Lighting, Rgb, effects::ActiveEffect},
     fans::{self, curve::Curves},
     mouse,
     ocypus::{Content, DisplaySize},
@@ -33,6 +30,7 @@ use crate::{
 
 /// Larger pictures are scaled down when added.
 const MAX_PICTURE_SIDE: u32 = 2560;
+const THUMBNAIL_WIDTH: u32 = 480;
 const STILL_QUALITY: u8 = 95;
 const MAX_PREVIEW_SIDE: u32 = 1024;
 /// Larger animations are previewed as a still picture.
@@ -132,10 +130,9 @@ impl Default for Data {
 pub struct ProfileView {
     id: u32,
     name: String,
-    /// The distinct colors of the profile, without dimming.
-    colors: Vec<Rgb>,
-    /// Names of the effects of the profile.
-    effects: Vec<&'static str>,
+    lights: Vec<Entry>,
+    /// The accent color it gives Windows.
+    accent: Option<Rgb>,
     /// Data URL of a thumbnail of the display, with the layers.
     picture: Option<String>,
     has_picture: bool,
@@ -271,23 +268,6 @@ impl ProfileStore {
         display: DisplaySize,
         readings: &Readings,
     ) -> ProfileView {
-        let mut colors = vec![];
-        let mut effects = vec![];
-        for entry in &profile.entries {
-            match entry.lighting {
-                Lighting::Static { color, .. } if !colors.contains(&color) => colors.push(color),
-                Lighting::Effect { effect, color, .. } => {
-                    if !effects.contains(&effect.name()) {
-                        effects.push(effect.name());
-                    }
-                    let own_colors = matches!(effect, Effect::ColorCycle | Effect::Rainbow);
-                    if !own_colors && !colors.contains(&color) {
-                        colors.push(color);
-                    }
-                }
-                _ => {}
-            }
-        }
         let path = profile
             .has_picture
             .then(|| self.find_picture(profile.id))
@@ -295,8 +275,8 @@ impl ProfileStore {
         ProfileView {
             id: profile.id,
             name: profile.name.clone(),
-            colors,
-            effects,
+            lights: profile.entries.clone(),
+            accent: profile.desktop.accent,
             animated: path
                 .as_ref()
                 .is_some_and(|p| p.extension().is_some_and(|e| e != "png")),
@@ -897,14 +877,35 @@ impl ProfileStore {
     }
 }
 
+/// How a device took its new light.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Answer<'a> {
+    integration_id: &'a str,
+    device_id: &'a str,
+    /// `None` stands for the whole device.
+    zone: Option<usize>,
+    worked: bool,
+}
+
 /// Applies colors to the connected devices and returns what did not work.
-pub fn apply_entries(registry: &AdapterRegistry, entries: &[Entry]) -> Vec<String> {
+/// Tells `answered` about every device or zone right away.
+pub fn apply_entries(
+    registry: &AdapterRegistry,
+    entries: &[Entry],
+    answered: impl Fn(Answer),
+) -> Vec<String> {
     let devices = registry.snapshot().devices;
     let (targets, mut problems) = resolve(entries, &devices);
     for (device, zone, lighting) in targets {
-        if let Err(problem) = registry.apply(&device.integration_id, &device.id, zone, lighting) {
-            problems.push(problem);
-        }
+        let result = registry.apply(&device.integration_id, &device.id, zone, lighting);
+        answered(Answer {
+            integration_id: &device.integration_id,
+            device_id: &device.id,
+            zone,
+            worked: result.is_ok(),
+        });
+        problems.extend(result.err());
     }
     problems
 }
@@ -1066,16 +1067,16 @@ fn thumbnail(
     display: DisplaySize,
     readings: &Readings,
 ) -> Option<String> {
-    let height = (320 * display.height / display.width).max(1);
+    let height = (THUMBNAIL_WIDTH * display.height / display.width).max(1);
     let mut image = match path {
         Some(path) => {
             let picture = picture::open_first_frame(path)
                 .inspect_err(|error| log::warn!("{}: {error}", path.display()))
                 .ok()?;
-            picture::fit(picture, profile.crop, 320, height)
+            picture::fit(picture, profile.crop, THUMBNAIL_WIDTH, height)
         }
         None if profile.layers.is_empty() => return None,
-        None => RgbImage::new(320, height),
+        None => RgbImage::new(THUMBNAIL_WIDTH, height),
     };
     overlay::draw(&mut image, &profile.layers, readings);
     jpeg_url(&image).ok()
@@ -1216,6 +1217,27 @@ mod tests {
     }
 
     #[test]
+    fn tells_about_every_answer() {
+        let both = [device("1", "Board", &[]), device("2", "Mouse", &[])];
+        let registry = AdapterRegistry::new(vec![Box::new(LateAdapter {
+            steps: Mutex::new(vec![both.to_vec()]),
+            applied: Arc::default(),
+        })]);
+        let answers = Mutex::new(vec![]);
+        let problems = apply_entries(&registry, &capture(&both).unwrap(), |answer| {
+            answers
+                .lock()
+                .unwrap()
+                .push((answer.device_id.to_owned(), answer.worked));
+        });
+        assert_eq!(
+            *answers.lock().unwrap(),
+            [("1".into(), false), ("2".into(), true)]
+        );
+        assert_eq!(problems, ["not ready"]);
+    }
+
+    #[test]
     fn devices_that_appear_late_get_their_color_once() {
         let both = [device("1", "Board", &[]), device("2", "Mouse", &[])];
         let entries = capture(&both).unwrap();
@@ -1309,7 +1331,7 @@ mod tests {
         assert_eq!(store.active_content().unwrap().unwrap().crop, Some(crop));
         let view = store.view(DISPLAY, &Readings::default());
         assert_eq!(view.profiles[4].name, "Mine");
-        assert_eq!(view.profiles[4].colors, [Rgb([1, 2, 3])]);
+        assert_eq!(view.profiles[4].lights.len(), 1);
         assert!(view.profiles[4].picture.is_some());
 
         // An animation replaces the still picture and is kept as it is.

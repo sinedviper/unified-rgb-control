@@ -11,7 +11,7 @@ import { SettingsPage } from '@/pages/SettingsPage';
 import { ThemePage } from '@/pages/ThemePage';
 import { ThemesPage } from '@/pages/ThemesPage';
 import { WallpapersPage } from '@/pages/WallpapersPage';
-import { isWindowVisible } from '@/services/backend';
+import { isWindowVisible, onLightAnswer } from '@/services/backend';
 import { useDeviceStore } from '@/stores/deviceStore';
 
 const REFRESH_INTERVAL_MS = 3000;
@@ -38,6 +38,13 @@ export function App() {
       window.clearTimeout(timer);
     };
   }, [refresh]);
+
+  useEffect(() => {
+    const { answer } = useDeviceStore.getState();
+    const listening = onLightAnswer(answer);
+    listening.catch((reason: unknown) => console.error(reason));
+    return () => void listening.then((stop) => stop()).catch(() => {});
+  }, []);
 
   return (
     <Routes>

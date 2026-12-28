@@ -99,12 +99,28 @@ export type Lighting =
       speed: number;
     };
 
+/** A light saved in a theme. Devices are known by name. */
+export interface ThemeLight {
+  /** Null stands for every device. */
+  device: string | null;
+  /** Tells devices with the same name apart. Null stands for all of them. */
+  position: number | null;
+  /** Null stands for the whole device. */
+  zone: string | null;
+  lighting: Lighting;
+}
+
+/** Whether a device took its light while a theme is applied. */
+export interface LightAnswer extends LightingTarget {
+  worked: boolean;
+}
+
 export interface Profile {
   id: number;
   name: string;
-  colors: Rgb[];
-  /** Names of the effects of the profile. */
-  effects: string[];
+  lights: ThemeLight[];
+  /** The accent color it gives Windows. */
+  accent: Rgb | null;
   /** Data URL of a thumbnail of the display, with the layers. */
   picture: string | null;
   hasPicture: boolean;
@@ -805,6 +821,14 @@ export async function setGlass(glass: Glass): Promise<void> {
 export async function getWindowLook(): Promise<WindowLook> {
   requireTauri();
   return invoke<WindowLook>('get_window_look');
+}
+
+/** Resolves to a function that ends it. */
+export async function onLightAnswer(
+  handler: (answer: LightAnswer) => void,
+): Promise<() => void> {
+  requireTauri();
+  return listen<LightAnswer>('light-answer', ({ payload }) => handler(payload));
 }
 
 /** Resolves to a function that ends it. */

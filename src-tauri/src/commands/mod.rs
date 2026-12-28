@@ -12,7 +12,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use tauri::{
-    AppHandle, Manager, State,
+    AppHandle, Emitter, Manager, State,
     ipc::{InvokeBody, Request, Response},
 };
 use tauri_plugin_dialog::DialogExt;
@@ -38,6 +38,8 @@ use crate::{
 
 /// After Windows starts, OpenRGB and MSI Center can take a while to get ready.
 const START_TIMEOUT: Duration = Duration::from_secs(180);
+/// Sent for every device or zone while a profile is applied.
+const LIGHT_ANSWER: &str = "light-answer";
 const START_INTERVAL: Duration = Duration::from_secs(3);
 
 /// The look of Windows survives a restart, except that Wallpaper Engine brings
@@ -177,6 +179,7 @@ pub fn get_profiles(store: State<'_, ProfileStore>, lcd: State<'_, Lcd>) -> Prof
 /// Returns a list of problems, for example devices that are not connected.
 #[tauri::command(async)]
 pub fn apply_profile(
+    app: AppHandle,
     registry: State<'_, AdapterRegistry>,
     store: State<'_, ProfileStore>,
     lcd: State<'_, Lcd>,
@@ -184,7 +187,9 @@ pub fn apply_profile(
     id: u32,
 ) -> Result<Vec<String>, String> {
     let entries = store.activate(id)?;
-    let mut problems = profiles::apply_entries(&registry, &entries);
+    let mut problems = profiles::apply_entries(&registry, &entries, |answer| {
+        let _ = app.emit(LIGHT_ANSWER, answer);
+    });
     if let Err(problem) = show_active_picture(&store, &lcd) {
         problems.push(problem);
     }

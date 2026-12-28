@@ -8,6 +8,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
+import { ApplyMessage } from '@/features/profiles/ApplyMessage';
+import { UnsavedLights } from '@/features/profiles/UnsavedLights';
 import { ErrorBoundary } from './ErrorBoundary';
 
 const NAV_ITEMS = [
@@ -34,6 +36,8 @@ export function AppShell() {
         <ErrorBoundary key={pathname}>
           <Outlet />
         </ErrorBoundary>
+        <ApplyMessage />
+        <UnsavedLights />
       </main>
     </div>
   );

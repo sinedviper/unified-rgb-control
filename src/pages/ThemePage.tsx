@@ -61,7 +61,7 @@ export function ThemePage() {
       : problems;
   const applyButton = (label: string) => (
     <Button disabled={busy !== null} onClick={() => void apply(theme.id)}>
-      {applying && busy === theme.id ? 'Applying' : label}
+      {applying?.id === theme.id ? 'Applying' : label}
     </Button>
   );
 

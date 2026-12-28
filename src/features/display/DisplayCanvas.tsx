@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { useRef } from 'react';
 import type {
   CropSource,
@@ -36,6 +37,7 @@ export function DisplayCanvas({
   selected,
   onSelect,
   onMove,
+  className = 'rounded-xl border',
 }: {
   display: DisplaySize;
   picture: CropSource | null;
@@ -44,6 +46,7 @@ export function DisplayCanvas({
   selected: number | null;
   onSelect: (id: number | null) => void;
   onMove: (id: number, x: number, y: number) => void;
+  className?: string;
 }) {
   const canvas = useRef<HTMLDivElement>(null);
   /** Where the layer is relative to the pointer, in pixels. */
@@ -65,7 +68,10 @@ export function DisplayCanvas({
   return (
     <div
       ref={canvas}
-      className="relative w-full touch-none overflow-hidden rounded-xl border bg-black select-none"
+      className={cn(
+        'relative w-full touch-none overflow-hidden bg-black select-none',
+        className,
+      )}
       style={{
         aspectRatio: `${display.width} / ${display.height}`,
         containerType: 'size',

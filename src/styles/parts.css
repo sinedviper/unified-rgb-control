@@ -186,7 +186,7 @@
   width: 24px;
   height: 28px;
 }
-:is(.btn, .sel, .switch, .slider):disabled,
+:is(.btn, .sel, .switch, .slider, .tsw):disabled,
 :is(.seg, .fld):has(:disabled) {
   opacity: 0.45;
   pointer-events: none;
@@ -741,7 +741,257 @@
   stroke-width: 1.75;
 }
 
+/* lamps: the one place light is drawn, always from real data */
+.lamp {
+  display: block;
+  width: 100%;
+  height: 10px;
+  border-radius: 3px;
+}
+.lamp.off {
+  background: var(--lamp-off);
+}
+.lamp.gone {
+  border: 1px dashed var(--input);
+}
+.rig {
+  display: flex;
+  gap: 3px;
+}
+.rig > * {
+  flex: 1;
+  min-width: 0;
+}
+.dev {
+  display: grid;
+  grid-template-columns: 18px minmax(110px, 176px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 42px;
+}
+.zones {
+  display: flex;
+  gap: 10px;
+}
+.zones > div {
+  flex: 1;
+  min-width: 0;
+}
+.zones .cap {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+/* the display of the cooler */
+.lcd {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: #000;
+}
+.lcd > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* home */
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-6);
+  padding: var(--space-5);
+  overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 120% at 0% 40%, var(--wash), transparent 72%);
+  opacity: 0.34;
+  pointer-events: none;
+}
+.hero > * {
+  position: relative;
+}
+.hero .screen {
+  align-self: center;
+  width: 420px;
+}
+.hero .lcd {
+  box-shadow:
+    0 0 0 5px #0a0a0b,
+    0 0 0 6px var(--border);
+}
+.big {
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.switcher {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
+  gap: 12px;
+}
+.tsw {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 8px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--border);
+  cursor: default;
+  text-align: left;
+  transition: background var(--duration-fast);
+}
+.tsw:hover {
+  background: var(--popover);
+}
+.tsw[aria-pressed='true'] {
+  border-color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--foreground);
+}
+.tsw .lcd {
+  width: 72px;
+  border-radius: 7px;
+}
+.tsw.new {
+  justify-content: center;
+  background: none;
+  border-style: dashed;
+}
+.tsw.new:hover {
+  background: var(--accent);
+}
+/* Every cell draws the line before it, and the card cuts off the outer ones. */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(188px, 1fr));
+  overflow: hidden;
+}
+.metric {
+  min-width: 0;
+  margin: -1px 0 0 -1px;
+  padding: 14px 16px;
+  border: solid var(--border);
+  border-width: 1px 0 0 1px;
+}
+.metric .n {
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+.metric .nm {
+  height: 32px;
+  overflow: hidden;
+}
+.metric dl {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  font-size: 12px;
+  line-height: 17px;
+}
+.metric dt {
+  color: var(--muted-foreground);
+}
+.metric dd {
+  text-align: right;
+  white-space: nowrap;
+}
+.meter {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: var(--input);
+}
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--foreground);
+  transition: width var(--duration-slow) var(--ease-out);
+}
+
+/* theme cards */
+.tgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 20px;
+}
+.tcard {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.tcard.active {
+  border-color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--foreground);
+}
+.tcard .lcd {
+  border-radius: 0;
+}
+.tcard .rig {
+  gap: 2px;
+}
+.tcard .rig .lamp {
+  height: 12px;
+  border-radius: 0;
+}
+.tcard .bd {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+}
+
 @container app (max-width: 1040px) {
+  .hero {
+    gap: 20px;
+    padding: 16px;
+  }
+  .hero .screen {
+    width: 282px;
+    margin: 5px;
+  }
+  .big {
+    font-size: 30px;
+    line-height: 36px;
+  }
+  .dev {
+    grid-template-columns: 18px 118px minmax(0, 1fr);
+    min-height: 38px;
+    gap: 10px;
+  }
+  .hero .btn {
+    padding: 0 9px;
+    gap: 6px;
+  }
+  .metrics {
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  }
+  .zones.many .v {
+    display: none;
+  }
+  .switcher {
+    grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  }
+  .tsw .lcd {
+    width: 54px;
+  }
   .scroll {
     padding: var(--space-5);
   }
@@ -749,5 +999,12 @@
 @container app (min-width: 1500px) {
   .scroll {
     padding: 32px 40px;
+  }
+  .hero .screen {
+    width: 560px;
+  }
+  .big {
+    font-size: 52px;
+    line-height: 60px;
   }
 }

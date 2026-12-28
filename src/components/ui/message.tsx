@@ -29,7 +29,7 @@ export function Message({
   onClose,
 }: {
   kind: keyof typeof ICONS | 'error';
-  title: string;
+  title: ReactNode;
   children?: ReactNode;
   action?: ReactNode;
   className?: string;
