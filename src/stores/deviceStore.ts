@@ -41,10 +41,10 @@ export function deviceKey(device: Device) {
   return `${device.integrationId}:${device.id}`;
 }
 
-/** Null until the devices have been read for the first time. */
+/** Null while it is not known which devices are connected. */
 export function useKnownDevices() {
   return useDeviceStore(({ status, devices }) =>
-    status === 'loading' ? null : devices,
+    status === 'ready' ? devices : null,
   );
 }
 

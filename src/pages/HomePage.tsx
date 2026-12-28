@@ -1,6 +1,7 @@
 import { Plus, SwatchBook } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { DevicesError, ThemesError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { Problems } from '@/components/ui/message';
 import { SystemLoad } from '@/features/dashboard/SystemLoad';
@@ -25,6 +26,8 @@ export function HomePage() {
   return (
     <div className="scroll flex flex-col gap-4 *:flex-none">
       {creating && <NewTheme onClose={() => setCreating(false)} />}
+      <ThemesError />
+      <DevicesError />
       <Problems problems={problems} />
       {theme && (
         <ThemeHero

@@ -2,6 +2,7 @@ import { cn } from 'cn';
 import { Fan, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/EmptyState';
+import { LoadError } from '@/components/LoadError';
 import { Page } from '@/components/Page';
 import { Button } from '@/components/ui/button';
 import { Choice } from '@/components/ui/choice';
@@ -47,6 +48,8 @@ export function FansPage() {
     null,
   );
 
+  /** Counts up to read again. */
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let ignore = false;
     getFans().then(
@@ -56,7 +59,7 @@ export function FansPage() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [attempt]);
 
   /** Resolves to whether it worked. */
   async function run(action: () => Promise<unknown>) {
@@ -82,7 +85,16 @@ export function FansPage() {
   if (!view || view.helper === 'unsupported') {
     return (
       <Page title="Fans">
-        <Problems problems={problems} />
+        {!view && error && (
+          <LoadError
+            what="the fans"
+            error={error}
+            onRetry={() => {
+              setError(null);
+              setAttempt(attempt + 1);
+            }}
+          />
+        )}
         {view && (
           <EmptyState icon={Fan} title="Not available on this PC">
             Fans can only be controlled on the motherboard MSI PRO B850M-A WIFI

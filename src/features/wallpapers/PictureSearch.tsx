@@ -144,6 +144,7 @@ export function PictureSearch({
         {...rest}
         site="wallhaven.cc"
         text={text}
+        note="Your own wallpapers still work."
         count={items.length}
         onMore={loadMore}
         onClear={text ? onClear : undefined}

@@ -15,6 +15,8 @@ const SETTLE_MS = 700;
 export function useMouse() {
   const [view, setView] = useState<MouseView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Ends by itself, because the mouse is read again and again. */
+  const [readError, setReadError] = useState<string | null>(null);
   const changes = useRef(0);
   const settled = useRef(0);
 
@@ -28,10 +30,11 @@ export function useMouse() {
           const next = await getMouse();
           const isCurrent =
             before === changes.current && Date.now() > settled.current;
+          if (!stopped) setReadError(null);
           if (!stopped && isCurrent) setView(next);
         }
       } catch (reason) {
-        if (!stopped) setError(String(reason));
+        if (!stopped) setReadError(String(reason));
       }
       if (!stopped) timer = window.setTimeout(poll, REFRESH_INTERVAL_MS);
     }
@@ -61,5 +64,5 @@ export function useMouse() {
     }
   }
 
-  return { view, error, change };
+  return { view, error: error ?? readError, change };
 }

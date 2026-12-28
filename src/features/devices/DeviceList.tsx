@@ -1,5 +1,6 @@
-import { CircleAlert, RefreshCw, Unplug } from 'lucide-react';
+import { RefreshCw, Unplug } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
+import { DevicesError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { themeRig } from '@/features/lamps/rig';
 import type { ThemeLight } from '@/services/backend';
@@ -9,7 +10,7 @@ import { DeviceCard, MissingCard } from './DeviceCard';
 
 /** The connected devices, and those the active theme would light. */
 export function DeviceList({ lights }: { lights: ThemeLight[] }) {
-  const { status, error, devices, lampStates, refresh } = useDeviceStore();
+  const { status, devices, lampStates, refresh } = useDeviceStore();
 
   if (status === 'loading') {
     return (
@@ -25,17 +26,7 @@ export function DeviceList({ lights }: { lights: ThemeLight[] }) {
       Look again
     </Button>
   );
-  if (status === 'error') {
-    return (
-      <EmptyState
-        icon={CircleAlert}
-        title="Could not read the devices"
-        action={again}
-      >
-        <p role="alert">{error}</p>
-      </EmptyState>
-    );
-  }
+  if (status === 'error') return <DevicesError />;
 
   const missing = themeRig(lights, devices).filter((device) => device.missing);
   if (devices.length + missing.length === 0) {

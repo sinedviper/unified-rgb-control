@@ -153,6 +153,7 @@ export function WorkshopSearch({
         {...rest}
         site="The Steam Workshop"
         text={text}
+        note="Your own wallpapers still work."
         count={items.length}
         onMore={loadMore}
         onClear={text ? onClear : undefined}

@@ -2,6 +2,7 @@ import { Plus, SwatchBook } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { EmptyState } from '@/components/EmptyState';
+import { ThemesError } from '@/components/LoadError';
 import { Page } from '@/components/Page';
 import { Button } from '@/components/ui/button';
 import { Problems } from '@/components/ui/message';
@@ -58,6 +59,7 @@ export function ThemesPage() {
       }
     >
       {creating && <NewTheme onClose={() => setCreating(false)} />}
+      <ThemesError className="mb-5" />
       <Problems
         className="mb-5"
         problems={

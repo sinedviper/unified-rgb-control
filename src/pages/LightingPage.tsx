@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Navigate } from 'react-router';
+import { ThemesError } from '@/components/LoadError';
 import { BackButton } from '@/components/Page';
 import { Problems } from '@/components/ui/message';
 import { Lighting } from '@/features/lighting/Lighting';
@@ -22,6 +23,7 @@ export function LightingPage() {
         <BackButton to="/themes" label="Back to Themes" />
         <h1 className="title">Lighting</h1>
       </header>
+      <ThemesError className="mx-6 mt-4" />
       <Problems problems={problems} className="mx-6 mt-4" />
       {data && <Lighting />}
     </>

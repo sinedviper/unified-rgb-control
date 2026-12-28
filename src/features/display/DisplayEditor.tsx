@@ -2,6 +2,7 @@ import { Gauge, Type } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button } from '@/components/ui/button';
 import { Problems } from '@/components/ui/message';
+import { LoadError } from '@/components/LoadError';
 import { Progress } from '@/components/ui/progress';
 import { CropDialog } from '@/features/profiles/CropDialog';
 import {
@@ -57,6 +58,8 @@ export function DisplayEditor({
   const readings = useReadings();
   const save = useSavedLayers(id, setError, load);
 
+  /** Counts up to read again. */
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let ignore = false;
     getProfileLayers(id).then(
@@ -66,7 +69,7 @@ export function DisplayEditor({
     return () => {
       ignore = true;
     };
-  }, [id]);
+  }, [id, attempt]);
 
   useEffect(() => {
     if (!hasPicture) return;
@@ -78,9 +81,23 @@ export function DisplayEditor({
     return () => {
       ignore = true;
     };
-  }, [id, hasPicture, pictureVersion]);
+  }, [id, hasPicture, pictureVersion, attempt]);
 
-  if (!layers) return error && <Problems problems={[error]} />;
+  if (!layers) {
+    return (
+      error && (
+        <LoadError
+          what="the display of this theme"
+          error={error}
+          className="mx-6 mt-4"
+          onRetry={() => {
+            setError(null);
+            setAttempt(attempt + 1);
+          }}
+        />
+      )
+    );
+  }
 
   const layer = layers.find((l) => l.id === selected);
 

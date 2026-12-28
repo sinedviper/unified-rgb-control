@@ -8,6 +8,7 @@ import {
 import { useEffect } from 'react';
 import { Navigate, NavLink, useNavigate, useParams } from 'react-router';
 import { EmptyState } from '@/components/EmptyState';
+import { ThemesError } from '@/components/LoadError';
 import { BackButton } from '@/components/Page';
 import { Button } from '@/components/ui/button';
 import { CommitLine } from '@/components/ui/commit-line';
@@ -44,7 +45,7 @@ export function ThemePage() {
   if (!data) {
     return (
       <div className="scroll">
-        <Problems problems={problems} />
+        <ThemesError />
       </div>
     );
   }
@@ -94,6 +95,7 @@ export function ThemePage() {
           </NavLink>
         ))}
       </nav>
+      <ThemesError className="mx-6 mt-4" />
       <Problems problems={shown} className="mx-6 mt-4" />
       {tab === 'lighting' &&
         (active ? (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { showLook } from '@/components/useWindowLook';
+import { LoadError } from '@/components/LoadError';
 import { Choice } from '@/components/ui/choice';
 import { Problems } from '@/components/ui/message';
 import { Slider } from '@/components/ui/slider';
@@ -22,6 +23,8 @@ export function AppearanceSettings() {
   const [look, setLook] = useState<WindowLook | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** Counts up to read again. */
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let ignore = false;
     getWindowLook().then(
@@ -31,7 +34,7 @@ export function AppearanceSettings() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [attempt]);
 
   async function save(glass: Glass) {
     setError(null);
@@ -47,7 +50,19 @@ export function AppearanceSettings() {
   const [saveLater, saveNow] = useDelayed((glass: Glass) => void save(glass));
 
   if (!look) {
-    return error && <Problems problems={[error]} className="m-3" />;
+    return (
+      error && (
+        <LoadError
+          what="the look of the window"
+          error={error}
+          className="m-3"
+          onRetry={() => {
+            setError(null);
+            setAttempt(attempt + 1);
+          }}
+        />
+      )
+    );
   }
   const { glass, transparency, windowsTransparency } = look;
 

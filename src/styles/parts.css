@@ -1367,7 +1367,7 @@
     line-height: 36px;
   }
   .dev {
-    grid-template-columns: 18px 118px minmax(0, 1fr);
+    grid-template-columns: 18px 140px minmax(0, 1fr);
     min-height: 38px;
     gap: 10px;
   }
@@ -1392,6 +1392,13 @@
   .fan-row {
     grid-template-columns: minmax(0, 1fr) 52px;
     padding: 6px 12px;
+  }
+  .wcard .acts {
+    gap: 3px;
+    padding-inline: 6px;
+  }
+  .wcard .acts .btn:not(.icon) {
+    padding: 0 6px;
   }
   .tsw .lcd {
     width: 54px;

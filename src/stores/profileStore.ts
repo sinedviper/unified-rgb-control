@@ -14,6 +14,8 @@ import { useDeviceStore } from './deviceStore';
 interface ProfileState {
   /** Null until loaded. */
   data: Profiles | null;
+  /** Why the themes could not be read. */
+  loadError: string | null;
   /** What went wrong with the last change. */
   problems: string[];
   /** The profile being changed, "new", or null when idle. */
@@ -67,6 +69,7 @@ async function showNewLights(worked: boolean) {
 
 export const useProfileStore = create<ProfileState>((set, get) => ({
   data: null,
+  loadError: null,
   problems: [],
   busy: null,
   applying: null,
@@ -75,9 +78,9 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
 
   load: async () => {
     try {
-      set({ data: await getProfiles() });
+      set({ data: await getProfiles(), loadError: null });
     } catch (error) {
-      set({ problems: [message(error)] });
+      set({ loadError: message(error) });
     }
   },
 

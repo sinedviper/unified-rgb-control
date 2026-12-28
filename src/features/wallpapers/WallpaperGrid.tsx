@@ -123,6 +123,7 @@ export function SearchEnd({
   more,
   loading,
   error,
+  note,
   onMore,
   onClear,
 }: {
@@ -133,6 +134,8 @@ export function SearchEnd({
   more: boolean;
   loading: boolean;
   error: string | null;
+  /** What still works after an error. */
+  note?: string;
   onMore: () => void;
   onClear?: () => void;
 }) {
@@ -157,7 +160,7 @@ export function SearchEnd({
           </Button>
         }
       >
-        {error} Your own wallpapers still work.
+        {error} {note}
       </Message>
     );
   }

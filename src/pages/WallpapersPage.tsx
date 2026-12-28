@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
+import { ThemesError } from '@/components/LoadError';
 import { Page } from '@/components/Page';
 import { Button } from '@/components/ui/button';
 import { Choice } from '@/components/ui/choice';
@@ -78,10 +79,21 @@ export function WallpapersPage() {
         )
       }
     >
+      <ThemesError className="mb-4" />
       {data && !profile && (
-        <p className="muted mb-4">
-          Create a theme to set wallpapers. You can already save them.
-        </p>
+        <Message
+          kind="info"
+          title="Wallpapers belong to a theme"
+          className="mb-4"
+          action={
+            <Button asChild variant="outline">
+              <Link to="/themes">Go to Themes</Link>
+            </Button>
+          }
+        >
+          Create a theme first, then set its desktop and lock screen here. You
+          can already save pictures.
+        </Message>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <Choice

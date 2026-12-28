@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Problems } from '@/components/ui/message';
+import { LoadError } from '@/components/LoadError';
 import {
   getFans,
   setProfileFans,
@@ -18,6 +18,8 @@ export function ThemeFans({ theme }: { theme: Profile }) {
   const [view, setView] = useState<FansView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** Counts up to read again. */
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let ignore = false;
     getFans().then(
@@ -27,9 +29,20 @@ export function ThemeFans({ theme }: { theme: Profile }) {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [attempt]);
 
-  if (error) return <Problems problems={[error]} />;
+  if (error) {
+    return (
+      <LoadError
+        what="the fan profiles"
+        error={error}
+        onRetry={() => {
+          setError(null);
+          setAttempt(attempt + 1);
+        }}
+      />
+    );
+  }
   if (!view) return null;
   if (view.helper === 'unsupported') {
     return (

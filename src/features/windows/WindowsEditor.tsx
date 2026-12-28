@@ -1,10 +1,10 @@
 import { FolderOpen, ImageOff } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { LoadError } from '@/components/LoadError';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Choice } from '@/components/ui/choice';
 import { ColorButton } from '@/components/ui/color-button';
-import { Problems } from '@/components/ui/message';
 import { Slider } from '@/components/ui/slider';
 import {
   chooseProfileWallpaper,
@@ -59,6 +59,7 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
   const load = useCallback(async () => {
     try {
       setDesktop(await getProfileDesktop(id));
+      setError(null);
     } catch (reason) {
       setError(String(reason));
     }
@@ -77,7 +78,17 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
     (volume: number) => void run(id, () => setEngineVolume(id, volume)),
   );
 
-  if (!desktop) return error && <Problems problems={[error]} />;
+  if (!desktop) {
+    return (
+      error && (
+        <LoadError
+          what="the Windows look of this theme"
+          error={error}
+          onRetry={() => void load()}
+        />
+      )
+    );
+  }
 
   const disabled = busy !== null;
   const { wallpaper, lockScreen, accent, mode, transparency } = desktop;

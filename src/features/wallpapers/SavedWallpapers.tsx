@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/EmptyState';
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Switch } from '@/components/ui/switch';
@@ -71,15 +72,23 @@ export function SavedWallpapers({
   const [deleting, setDeleting] = useState<SavedWallpaper | null>(null);
   const { id, busy, run } = target;
 
-  const loadSaved = useCallback(
-    () => getSavedWallpapers().then(setSaved, () => setSaved([])),
-    [],
-  );
+  const [error, setError] = useState<string | null>(null);
 
-  const loadEngine = useCallback(
-    () => getEngineWallpapers().then(setEngine, () => setEngine(null)),
-    [],
-  );
+  const loadSaved = useCallback(async () => {
+    try {
+      setSaved(await getSavedWallpapers());
+    } catch (reason) {
+      setError(String(reason));
+    }
+  }, []);
+
+  const loadEngine = useCallback(async () => {
+    try {
+      setEngine(await getEngineWallpapers());
+    } catch (reason) {
+      setError(String(reason));
+    }
+  }, []);
 
   const loadDesktop = useCallback(async () => {
     setDesktop(id === null ? null : await getProfileDesktop(id));
@@ -129,6 +138,19 @@ export function SavedWallpapers({
   }
   const loading = saved === null || engine === undefined;
 
+  if (error) {
+    return (
+      <LoadError
+        what="your wallpapers"
+        error={error}
+        onRetry={() => {
+          setError(null);
+          void loadSaved();
+          void loadEngine();
+        }}
+      />
+    );
+  }
   if (loading) return <LoadingCards />;
 
   const isFiltered = words !== '' || type !== '';
