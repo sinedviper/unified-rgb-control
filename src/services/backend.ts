@@ -692,7 +692,14 @@ export interface Shortcut {
 
 export type MouseAction =
   | {
-      type: 'factory' | 'nothing' | 'cycleDpi' | 'nextDpi' | 'previousDpi';
+      type:
+        | 'factory'
+        | 'nothing'
+        /** A cap is in the place of this side button. */
+        | 'cap'
+        | 'cycleDpi'
+        | 'nextDpi'
+        | 'previousDpi';
     }
   /** 1 left, 2 right, 3 middle, 4 back, 5 forward. */
   | { type: 'click'; button: number }

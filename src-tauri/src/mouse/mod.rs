@@ -37,6 +37,8 @@ const FACTORY: [Action; CHANGEABLE] = [
     Action::Click { button: 4 },
     Action::Click { button: 5 },
 ];
+/// Its index in `FACTORY`. It is under the mouse and has no cap.
+const DPI_BUTTON: usize = 2;
 /// How the mouse starts in host mode.
 const UNCHANGED: ButtonMap = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -62,6 +64,8 @@ const SHOW_PRESS: Duration = Duration::from_millis(400);
 pub enum Action {
     Factory,
     Nothing,
+    /// A cap is in the place of this side button. The mouse cannot tell.
+    Cap,
     /// 1 left, 2 right, 3 middle, 4 back, 5 forward.
     Click {
         button: u8,
@@ -93,11 +97,16 @@ impl Settings {
             && self.levels.iter().all(|dpi| *dpi > 0)
             && self.level < self.levels.len()
             && self.buttons.len() == CHANGEABLE
-            && self.buttons.iter().all(|action| match action {
-                Action::Click { button } => (1..=5).contains(button),
-                Action::Keys { shortcut } => shortcut.is_valid(),
-                _ => true,
-            });
+            && self
+                .buttons
+                .iter()
+                .enumerate()
+                .all(|(index, action)| match action {
+                    Action::Click { button } => (1..=5).contains(button),
+                    Action::Cap => index != DPI_BUTTON,
+                    Action::Keys { shortcut } => shortcut.is_valid(),
+                    _ => true,
+                });
         is_valid
             .then_some(())
             .ok_or_else(|| "These mouse settings are not valid".into())
@@ -122,7 +131,7 @@ impl Settings {
     fn needs_events(&self) -> bool {
         (0..BUTTONS)
             .filter_map(|button| self.action(button))
-            .any(|action| !matches!(action, Action::Click { .. } | Action::Nothing))
+            .any(|action| !matches!(action, Action::Click { .. } | Action::Nothing | Action::Cap))
     }
 
     /// For the time when this app does not run: buttons it handles do what they
@@ -130,7 +139,7 @@ impl Settings {
     fn map_without_app(&self) -> ButtonMap {
         std::array::from_fn(|button| match self.action(button) {
             Some(Action::Click { button }) => *button,
-            Some(Action::Nothing) => 0,
+            Some(Action::Nothing | Action::Cap) => 0,
             None => UNCHANGED[button],
             Some(_) => match FACTORY[button - FIRST] {
                 Action::Click { button } => button,
@@ -635,6 +644,18 @@ mod tests {
     }
 
     #[test]
+    fn places_with_a_cap_do_nothing() {
+        let mut capped = settings([const { Action::Factory }; CHANGEABLE]);
+        capped.buttons[3] = Action::Cap;
+        capped.buttons[4] = Action::Cap;
+        capped.check().unwrap();
+        assert_eq!(capped.map(), [1, 2, 3, 4, 5, 0, 0, 0]);
+        assert_eq!(capped.map_without_app(), [1, 2, 3, 4, 5, 6, 0, 0]);
+        let json = serde_json::to_string(&capped.buttons[3]).unwrap();
+        assert_eq!(json, r#"{"type":"cap"}"#);
+    }
+
+    #[test]
     fn refuses_settings_the_mouse_cannot_have() {
         let good = settings([const { Action::Factory }; CHANGEABLE]);
         let change = |change: fn(&mut Settings)| {
@@ -646,6 +667,7 @@ mod tests {
         assert!(change(|s| s.levels.clear()).is_err());
         assert!(change(|s| s.levels = vec![800; 6]).is_err());
         assert!(change(|s| s.level = 2).is_err());
+        assert!(change(|s| s.buttons[DPI_BUTTON] = Action::Cap).is_err());
         assert!(change(|s| s.buttons.truncate(2)).is_err());
         assert!(change(|s| s.buttons[0] = Action::Click { button: 6 }).is_err());
     }

@@ -303,9 +303,14 @@ export const texts: Record<keyof typeof ruTexts, string> = {
   'Remove {hex} from the palette': 'Прибрати {hex} з палітри',
   'Restore original': 'Повернути початкову',
   Buttons: 'Кнопки',
-  'Press a button on the mouse and its row lights up here. DPI, media and keyboard actions work while the app runs, also in the tray.':
-    'Натисніть кнопку на миші, і її рядок тут підсвітиться. Дії DPI, медіа та клавіатури працюють, поки застосунок запущено, зокрема в треї.',
-  'Button {number}': 'Кнопка {number}',
+  'Press a button on the mouse and its row lights up here. DPI, media and keyboard actions work while the app runs, also in the tray. Choose “Cap, no button” where the mouse has a cap instead of a button.':
+    'Натисніть кнопку на миші, і її рядок тут підсвітиться. Дії DPI, медіа та клавіатури працюють, поки застосунок запущено, зокрема в треї. Якщо замість кнопки стоїть заглушка, виберіть «Заглушка, кнопки немає».',
+  'Cap, no button': 'Заглушка, кнопки немає',
+  'Left side, back': 'Ліворуч ззаду',
+  'Left side, front': 'Ліворуч спереду',
+  'Under the mouse': 'Знизу миші',
+  'Right side, back': 'Праворуч ззаду',
+  'Right side, front': 'Праворуч спереду',
   'Action of {name}': 'Дія: {name}',
   'Default ({action})': 'Типово ({action})',
   'Pressed now': 'Натиснуто',

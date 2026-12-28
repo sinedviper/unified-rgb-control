@@ -362,7 +362,9 @@ come from its source code; no code was copied, because it is GPL.
   frame can hang the display until its power is cut.
 - The tray panel asks the main window to apply a theme, which knows about unsaved lights.
 - Giphy is left out: its rules forbid storing the GIFs, which the display needs.
-- To do: places of the mouse buttons, user docs.
+- Places of the mouse buttons come from the drawing in Logitech's quick start guide.
+  That buttons 4 and 5 are the left ones follows from their order, not from a test.
+- To do: user docs.
 - Verify: clean install and uninstall; sleep and wake; no MSI or Ocypus software
   running.
 

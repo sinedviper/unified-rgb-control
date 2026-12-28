@@ -7,7 +7,7 @@ import {
   actionId,
   FACTORY,
   findAction,
-  FIRST_BUTTON,
+  PLACES,
 } from './actions';
 import { ShortcutInput } from './ShortcutInput';
 
@@ -26,19 +26,23 @@ export function ButtonActions({
         <h2 className="h2">{t('Buttons')}</h2>
         <p className="small muted">
           {t(
-            'Press a button on the mouse and its row lights up here. DPI, media and keyboard actions work while the app runs, also in the tray.',
+            'Press a button on the mouse and its row lights up here. DPI, media and keyboard actions work while the app runs, also in the tray. Choose “Cap, no button” where the mouse has a cap instead of a button.',
           )}
         </p>
       </div>
       <ul className="rows border-t">
         {buttons.map((action, index) => {
-          const name = t('Button {number}', { number: index + FIRST_BUTTON });
+          const name = t(PLACES[index]);
           const isPressed = pressed.includes(index);
           const change = (next: MouseAction) =>
             onChange(buttons.map((old, i) => (i === index ? next : old)));
           return (
             <li key={index} className={cn('row flex-wrap', isPressed && 'hit')}>
-              <span className="lab w-22">{name}</span>
+              <span
+                className={cn('lab w-36', action.type === 'cap' && 'muted')}
+              >
+                {name}
+              </span>
               <Select
                 label={t('Action of {name}', { name })}
                 className="w-57"
@@ -50,6 +54,10 @@ export function ButtonActions({
                       action: t(FACTORY[index]),
                     }),
                   },
+                  // The button under the mouse has no cap.
+                  ...(FACTORY[index] === 'Cycle DPI'
+                    ? []
+                    : [{ value: 'cap', label: t('Cap, no button') }]),
                 ]}
                 groups={ACTION_GROUPS.map((group) => ({
                   label: t(group.label),

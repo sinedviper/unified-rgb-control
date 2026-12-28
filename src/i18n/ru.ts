@@ -297,9 +297,14 @@ export const texts = {
   'Remove {hex} from the palette': 'Убрать {hex} из палитры',
   'Restore original': 'Вернуть исходную',
   Buttons: 'Кнопки',
-  'Press a button on the mouse and its row lights up here. DPI, media and keyboard actions work while the app runs, also in the tray.':
-    'Нажмите кнопку на мыши, и её строка здесь подсветится. Действия DPI, медиа и клавиатуры работают, пока приложение запущено, в том числе в трее.',
-  'Button {number}': 'Кнопка {number}',
+  'Press a button on the mouse and its row lights up here. DPI, media and keyboard actions work while the app runs, also in the tray. Choose “Cap, no button” where the mouse has a cap instead of a button.':
+    'Нажмите кнопку на мыши, и её строка здесь подсветится. Действия DPI, медиа и клавиатуры работают, пока приложение запущено, в том числе в трее. Если вместо кнопки стоит заглушка, выберите «Заглушка, кнопки нет».',
+  'Cap, no button': 'Заглушка, кнопки нет',
+  'Left side, back': 'Слева сзади',
+  'Left side, front': 'Слева спереди',
+  'Under the mouse': 'Снизу мыши',
+  'Right side, back': 'Справа сзади',
+  'Right side, front': 'Справа спереди',
   'Action of {name}': 'Действие: {name}',
   'Default ({action})': 'По умолчанию ({action})',
   'Pressed now': 'Нажата',

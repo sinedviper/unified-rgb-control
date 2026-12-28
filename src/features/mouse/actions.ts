@@ -9,7 +9,17 @@ export const FACTORY: Text[] = [
   'Back',
   'Forward',
 ];
-export const FIRST_BUTTON = 4;
+/**
+ * Where these buttons are, from the drawing in Logitech's quick start guide of the
+ * PRO 2 LIGHTSPEED. Logitech calls the side buttons G4 to G7.
+ */
+export const PLACES: Text[] = [
+  'Left side, back',
+  'Left side, front',
+  'Under the mouse',
+  'Right side, back',
+  'Right side, front',
+];
 export const MAX_LEVELS = 5;
 
 const START_SHORTCUT: Shortcut = {
@@ -73,6 +83,7 @@ export function actionId(action: MouseAction): string {
 }
 
 export function findAction(id: string): MouseAction {
+  if (id === 'cap') return { type: 'cap' };
   const options = ACTION_GROUPS.flatMap(({ actions }) => actions);
   const found = options.find(({ action }) => actionId(action) === id);
   return found?.action ?? { type: 'factory' };
