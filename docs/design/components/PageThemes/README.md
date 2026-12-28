@@ -1,0 +1,1 @@
+All themes. A card shows the picture on the cooler display, one lamp per zone, and what else the theme sets. Apply is the main action; the active one shows Edit in its place. Rename, replace colors and delete are in the menu.

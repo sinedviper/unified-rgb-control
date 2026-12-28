@@ -1,0 +1,1 @@
+The hex value is always visible next to the swatch. The plus adds the present color, up to 40. The remove button appears on hover and focus. Swatches keep a light edge so black and dark colors are visible.

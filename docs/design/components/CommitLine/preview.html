@@ -1,0 +1,5 @@
+<!-- @dsCard group="Components" height=310 -->
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>CommitLine</title></head><body><div id="r"></div><script>
+const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
+show(h("div",{style:{display:"flex",flexDirection:"column",gap:10}},h(U.CommitLine,{mode:"live",name:"Red Night"}),h(U.CommitLine,{mode:"file",name:"Arctic Blue"}),h(U.CommitLine,{mode:"saved",name:"Red Night"}),h(U.CommitLine,{bar:true,mode:"unsaved",name:"Red Night"},h(U.Button,{variant:"ghost"},"Undo changes"),h(U.Button,{variant:"primary",icon:I.Save},"Save to theme")),h(U.CommitLine,{bar:true,mode:"wait",name:"Your changes to My fans are not saved"},h(U.Button,{variant:"ghost"},"Discard"),h(U.Button,null,"Save"),h(U.Button,{variant:"primary"},"Save and use"))))
+</script></body></html>

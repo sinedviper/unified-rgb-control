@@ -1,0 +1,1 @@
+For confirming and for short tasks such as naming or cropping. The title is the question, the button repeats the verb. Focus starts on Cancel when something would be lost. Escape cancels, except while importing. Build on Radix Dialog.

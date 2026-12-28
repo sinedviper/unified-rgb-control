@@ -1,0 +1,5 @@
+<!-- @dsCard group="Components" height=238 width=1120 -->
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>WallpaperCard</title></head><body><div id="r"></div><script>
+const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
+const w=D.WALLS;show(h("div",{style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:16}},h(U.WallpaperCard,{wall:w[0],used:"Desktop"}),h(U.WallpaperCard,{wall:w[3],force:"hover"}),h(U.WallpaperCard,{wall:w[2],force:"hover"}),h(U.WallpaperCard,{wall:w[4],source:"steam",force:"hover"})),{background:"var(--background)"})
+</script></body></html>

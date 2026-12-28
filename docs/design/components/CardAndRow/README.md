@@ -1,0 +1,1 @@
+A panel groups settings that belong together. Rows inside are divided by hairlines, not boxed again. Never put a panel in a panel. A page has at most one panel larger than the others; that is the one that matters.

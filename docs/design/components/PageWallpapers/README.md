@@ -1,0 +1,1 @@
+My wallpapers. The picture carries the card; actions appear on it when you point at it or reach it with Tab. The third card shows that state. Pictures can also go to the lock screen; Wallpaper Engine wallpapers only to the desktop.

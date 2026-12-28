@@ -1,0 +1,5 @@
+<!-- @dsCard group="Components" height=205 width=860 -->
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Metric</title></head><body><div id="r"></div><script>
+const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
+show(h("div",{className:"card metrics",style:{gridTemplateColumns:"repeat(3,1fr)"}},h(U.Metric,{icon:I.Cpu,title:"Processor",name:"AMD Ryzen 7 9800X3D 8-Core Processor",value:50,unit:"°C",rows:[["Load","14%"]],meter:14}),h(U.Metric,{icon:I.HardDrive,title:"SSD",name:"GIGABYTE G325E1TB",value:92,unit:"%",caption:"of 931.5 GB",meter:92,rows:[["C: free","24.1 of 212.8 GB"]]}),h(U.Metric,{icon:I.Gpu,title:"Unknown value",name:"The sensor gives no reading",value:null,unit:"°C",rows:[["Load",null]]})),{background:"var(--background)"})
+</script></body></html>

@@ -1,0 +1,1 @@
+The whole app, clickable. It opens on Home. Switch a theme to see the lamps come on one by one and the accent follow. Data is the sample content of the brief; nothing here talks to hardware, and file pickers do nothing.

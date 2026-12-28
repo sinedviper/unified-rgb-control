@@ -1,0 +1,1 @@
+The fan service is not allowed yet. Speeds and curves can be read, controls are disabled. The same message carries the other service states: “The fan service does not answer” with Restart, “The fan service is outdated” with Update, and “Fans of this PC are not supported” with no action.

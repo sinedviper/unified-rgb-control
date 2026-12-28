@@ -1,0 +1,1 @@
+Text and number fields share one shape; numbers are right-aligned in tabular figures. Correct a number when the field loses focus, not while typing. For a value that cannot be corrected, turn the edge to `destructive` and say below what is allowed.

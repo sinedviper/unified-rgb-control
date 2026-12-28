@@ -1,0 +1,1 @@
+Files for building the design into the app. `prototype.html` opens in any Chromium browser without a connection. `theme.css` holds the color recipes and `tailwind.css` the Tailwind mapping. `Onest-license.txt` belongs next to the bundled font.

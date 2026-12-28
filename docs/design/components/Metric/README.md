@@ -1,0 +1,1 @@
+One main value, its unit, and a few smaller ones. The meter is white and only drawn for a known share of a whole. No thresholds are colored, because the app does not know which values are bad for this hardware.

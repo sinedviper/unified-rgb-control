@@ -1,0 +1,60 @@
+/* Unified RGB Control: colour recipes. Everything hangs off two inputs:
+   --windows-accent  the Windows accent colour, pushed by the app whenever it changes
+   --glass           window transparency, 0 to 1 (0.4 = the default 40%)
+   Tokens.json holds the resolved values for two sample accents; these formulas are the source. */
+@property --windows-accent { syntax: "<color>"; inherits: true; initial-value: #78d2ff; }
+@property --glass { syntax: "<number>"; inherits: true; initial-value: 0.4; }
+
+:root {
+  color-scheme: dark;
+  transition: --windows-accent var(--duration-sweep, 700ms) var(--ease-out, cubic-bezier(.2,.8,.2,1));
+
+  /* surfaces: glass. Panels are dark tints, never white ones, so they pull a bright backdrop back down */
+  --background: oklch(from var(--windows-accent) 0.165 min(c, 0.014) h / calc(1 - var(--glass) * 0.5));
+  --rail: oklch(from var(--windows-accent) 0.13 min(c, 0.012) h / 0.5);
+  --card: oklch(from var(--windows-accent) 0.215 min(c, 0.014) h / 0.72);
+  --well: oklch(from var(--windows-accent) 0.12 min(c, 0.01) h / 0.6);
+  --popover: oklch(from var(--windows-accent) 0.25 min(c, 0.016) h);
+  --secondary: rgb(255 255 255 / 0.08);
+  --accent: rgb(255 255 255 / 0.06);        /* shadcn "accent" = hover surface, not the Windows accent */
+  --pressed: rgb(255 255 255 / 0.03);
+  --selected: rgb(255 255 255 / 0.13);
+  --border: rgb(255 255 255 / 0.1);
+  --input: rgb(255 255 255 / 0.44);
+
+  /* text */
+  --foreground: oklch(from var(--windows-accent) 0.97 min(c, 0.004) h);
+  --muted-foreground: oklch(from var(--windows-accent) 0.79 min(c, 0.012) h);
+
+  /* Windows accent, three jobs */
+  /* Below lightness 0.61 a fill takes white text and is held at 0.512 or darker; above it, near-black text.
+     clamp(0, (0.61 - l) * 1000000, 1) is that switch: 1 = white text, 0 = black text. */
+  --primary: oklch(from var(--windows-accent) calc(clamp(0.45, l, 0.9) - clamp(0, (0.61 - l) * 1000000, 1) * max(0, l - 0.512)) c h);
+  --primary-hover: oklch(from var(--windows-accent) calc(clamp(0.45, l, 0.9) - clamp(0, (0.61 - l) * 1000000, 1) * (max(0, l - 0.512) + 0.09) + 0.05) c h);
+  --primary-foreground: oklch(from var(--windows-accent) clamp(0.13, (0.61 - l) * 1000000, 0.995) 0 h);
+  --primary-line: oklch(from var(--windows-accent) max(l, 0.74) min(c, 0.17) h);             /* lines and icons, never text */
+  --primary-soft: oklch(from var(--windows-accent) 0.42 min(c, 0.15) h / 0.34);              /* selected ground */
+  --ring: oklch(0.98 0 0);
+
+  /* status: always with its own icon and a word. The hatch is reserved for errors and deleting */
+  --success: oklch(0.86 0.12 165);
+  --warning: oklch(0.88 0.12 92);
+  --destructive: oklch(0.84 0.07 45);
+  --hatch: repeating-linear-gradient(-45deg, var(--destructive) 0 3px, oklch(0.25 0.03 45) 3px 6px);
+
+  --lamp-off: oklch(0.3 0.004 260);
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+  --muted: var(--secondary);
+}
+/* solid window: transparency off in Windows, on battery saver, or in Settings */
+:root[data-theme$="solid"], :root[data-window="solid"] {
+  --glass: 0;
+  --background: oklch(from var(--windows-accent) 0.165 min(c, 0.014) h);
+  --rail: oklch(from var(--windows-accent) 0.14 min(c, 0.012) h);
+  --card: oklch(from var(--windows-accent) 0.215 min(c, 0.014) h);
+  --well: oklch(from var(--windows-accent) 0.145 min(c, 0.01) h);
+}
+@media (prefers-reduced-motion: reduce) { :root { transition: none; } }

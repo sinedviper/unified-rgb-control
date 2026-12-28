@@ -1,0 +1,5 @@
+<!-- @dsCard group="Components" height=264 -->
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lamps</title></head><body><div id="r"></div><script>
+const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
+const r=D.THEMES[1].lights;const W=n=>h("div",{style:{width:300}},n);show(S(["Red Night: one lamp per zone",W(h(U.RigStrip,{lights:r}))],["Applying: three have not answered",W(h(U.RigStrip,{lights:r,state:{keys:"wait",side:"wait",ram:"wait"}}))],["Keyboard asleep",W(h(U.RigStrip,{lights:r,state:{keys:"gone",side:"gone"}}))],["Device line on Home",h("div",{style:{width:580}},h(U.DeviceLine,{device:D.DEVICES[3],lights:r}),h(U.DeviceLine,{device:D.DEVICES[1],lights:r}))]))
+</script></body></html>

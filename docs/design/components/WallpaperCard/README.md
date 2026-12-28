@@ -1,0 +1,1 @@
+In use, own picture on hover, Wallpaper Engine on hover, Steam Workshop on hover. Actions also appear when a button inside has focus. Load thumbnails lazily and give them a fixed 16:9 box so nothing jumps.

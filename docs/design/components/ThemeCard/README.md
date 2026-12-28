@@ -1,0 +1,1 @@
+Display picture at 4:3, lamps directly under it, name, what else it sets. States: active, hover (picture and lamps play; menu open here), busy. Names of any length and script are cut with an ellipsis and shown whole in a tooltip.

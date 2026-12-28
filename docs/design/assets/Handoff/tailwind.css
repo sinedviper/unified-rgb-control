@@ -1,0 +1,43 @@
+/* Tailwind CSS 4: maps the tokens to utilities. Load order: tailwindcss, tokens.css, theme.css, this file. */
+@theme inline {
+  --color-background: var(--background);
+  --color-rail: var(--rail);
+  --color-card: var(--card);
+  --color-well: var(--well);
+  --color-popover: var(--popover);
+  --color-secondary: var(--secondary);
+  --color-accent: var(--accent);
+  --color-pressed: var(--pressed);
+  --color-selected: var(--selected);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-line: var(--primary-line);
+  --color-primary-soft: var(--primary-soft);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-lamp-off: var(--lamp-off);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-lamp: 3px;
+  --shadow-pop: 0 8px 28px rgba(0,0,0,0.45), 0 1px 3px rgba(0,0,0,0.4);
+  --shadow-dialog: 0 24px 70px rgba(0,0,0,0.6);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --font-sans: var(--font-ui);
+}
+@custom-variant solid (:root[data-window="solid"] &);
+@custom-variant small (@container app (max-width: 1040px));
+@custom-variant large (@container app (min-width: 1500px));

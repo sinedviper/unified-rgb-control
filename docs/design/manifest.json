@@ -1,0 +1,430 @@
+{
+  "manifestVersion": 3,
+  "name": "Unified RGB Control",
+  "namespace": "URGB",
+  "files": [
+    "assets/Handoff/Onest-license.txt",
+    "assets/Handoff/README.md",
+    "assets/Handoff/prototype.html",
+    "assets/Handoff/tailwind.css",
+    "assets/Handoff/theme.css",
+    "build-guide.md",
+    "components/BlueLighting/README.md",
+    "components/Button/README.md",
+    "components/CardAndRow/README.md",
+    "components/ChoiceGroup/README.md",
+    "components/ColorPickerAndPalette/README.md",
+    "components/CommitLine/README.md",
+    "components/DeviceTile/README.md",
+    "components/Dialog/README.md",
+    "components/EffectTile/README.md",
+    "components/FanCurve/README.md",
+    "components/Field/README.md",
+    "components/Lamps/README.md",
+    "components/LayerList/README.md",
+    "components/Message/README.md",
+    "components/Metric/README.md",
+    "components/PageDevices/README.md",
+    "components/PageDisplay/README.md",
+    "components/PageDisplayBackground/README.md",
+    "components/PageFans/README.md",
+    "components/PageFindPictures/README.md",
+    "components/PageHome/README.md",
+    "components/PageLighting/README.md",
+    "components/PageMouse/README.md",
+    "components/PageSettings/README.md",
+    "components/PageThemeFans/README.md",
+    "components/PageThemes/README.md",
+    "components/PageWallpapers/README.md",
+    "components/PageWindows/README.md",
+    "components/PageWorkshop/README.md",
+    "components/Prototype/README.md",
+    "components/Select/README.md",
+    "components/Slider/README.md",
+    "components/StateApplying/README.md",
+    "components/StateConverting/README.md",
+    "components/StateCrop/README.md",
+    "components/StateDelete/README.md",
+    "components/StateDeviceError/README.md",
+    "components/StateEmptyDevices/README.md",
+    "components/StateEmptyHome/README.md",
+    "components/StateFanPermission/README.md",
+    "components/StateFanUnsaved/README.md",
+    "components/StateFindError/README.md",
+    "components/StateGifSearch/README.md",
+    "components/StateImport/README.md",
+    "components/StateImporting/README.md",
+    "components/StateLoading/README.md",
+    "components/StateMouseAsleep/README.md",
+    "components/StateNothingFound/README.md",
+    "components/StatePartial/README.md",
+    "components/StatePermission/README.md",
+    "components/StateSmooth/README.md",
+    "components/StateUnsaved/README.md",
+    "components/Switch/README.md",
+    "components/Tabs/README.md",
+    "components/ThemeCard/README.md",
+    "components/TrayPanel/README.md",
+    "components/WallpaperCard/README.md",
+    "components/WhiteBackdrop/README.md",
+    "components/bundle.css",
+    "components/bundle.js",
+    "concept.md",
+    "fonts/Onest-cyrillic-ext.woff2",
+    "fonts/Onest-cyrillic.woff2",
+    "fonts/Onest-latin-ext.woff2",
+    "fonts/Onest-latin.woff2",
+    "motion.md",
+    "tokens.css"
+  ],
+  "libraries": [
+    {
+      "name": "react",
+      "version": "18",
+      "global": "React"
+    },
+    {
+      "name": "react-dom",
+      "version": "18",
+      "global": "ReactDOM"
+    }
+  ],
+  "components": [
+    {
+      "name": "Prototype",
+      "group": "Prototype",
+      "summary": "The whole app, clickable."
+    },
+    {
+      "name": "PageHome",
+      "group": "Pages at 1200 × 780",
+      "summary": "Answers two questions without scrolling: which theme is on, and is the PC cool."
+    },
+    {
+      "name": "PageThemes",
+      "group": "Pages at 1200 × 780",
+      "summary": "All themes."
+    },
+    {
+      "name": "PageLighting",
+      "group": "Pages at 1200 × 780",
+      "summary": "First tab of a theme."
+    },
+    {
+      "name": "PageDisplay",
+      "group": "Pages at 1200 × 780",
+      "summary": "Second tab."
+    },
+    {
+      "name": "PageDisplayBackground",
+      "group": "Pages at 1200 × 780",
+      "summary": "The Display tab with Background selected."
+    },
+    {
+      "name": "PageWindows",
+      "group": "Pages at 1200 × 780",
+      "summary": "Third tab."
+    },
+    {
+      "name": "PageThemeFans",
+      "group": "Pages at 1200 × 780",
+      "summary": "Fourth tab."
+    },
+    {
+      "name": "PageFans",
+      "group": "Pages at 1200 × 780",
+      "summary": "One large curve in place of five small charts."
+    },
+    {
+      "name": "PageDevices",
+      "group": "Pages at 1200 × 780",
+      "summary": "Devices with the light of each zone, the LED counts of the motherboard, and the connections with their states."
+    },
+    {
+      "name": "PageMouse",
+      "group": "Pages at 1200 × 780",
+      "summary": "Opened from the mouse on Devices."
+    },
+    {
+      "name": "PageWallpapers",
+      "group": "Pages at 1200 × 780",
+      "summary": "My wallpapers."
+    },
+    {
+      "name": "PageWorkshop",
+      "group": "Pages at 1200 × 780",
+      "summary": "Steam Workshop."
+    },
+    {
+      "name": "PageFindPictures",
+      "group": "Pages at 1200 × 780",
+      "summary": "Pictures from wallhaven.cc."
+    },
+    {
+      "name": "PageSettings",
+      "group": "Pages at 1200 × 780",
+      "summary": "Start, transparency and backup."
+    },
+    {
+      "name": "SmallHome",
+      "group": "Small and maximized window"
+    },
+    {
+      "name": "SmallLighting",
+      "group": "Small and maximized window"
+    },
+    {
+      "name": "SmallFans",
+      "group": "Small and maximized window"
+    },
+    {
+      "name": "SmallDisplay",
+      "group": "Small and maximized window"
+    },
+    {
+      "name": "MaxHome",
+      "group": "Small and maximized window"
+    },
+    {
+      "name": "MaxWallpapers",
+      "group": "Small and maximized window"
+    },
+    {
+      "name": "RedHome",
+      "group": "Red accent"
+    },
+    {
+      "name": "RedThemes",
+      "group": "Red accent"
+    },
+    {
+      "name": "RedFans",
+      "group": "Red accent"
+    },
+    {
+      "name": "RedDisplay",
+      "group": "Red accent"
+    },
+    {
+      "name": "BlueLighting",
+      "group": "Red accent",
+      "summary": "Lighting with the light blue accent, to compare with the red one under Pages."
+    },
+    {
+      "name": "StateApplying",
+      "group": "States",
+      "summary": "Busy."
+    },
+    {
+      "name": "StatePartial",
+      "group": "States",
+      "summary": "Partly successful."
+    },
+    {
+      "name": "StateDelete",
+      "group": "States",
+      "summary": "Confirm before deleting."
+    },
+    {
+      "name": "StateUnsaved",
+      "group": "States",
+      "summary": "Lighting changes are on the devices but not in the theme."
+    },
+    {
+      "name": "StateFanUnsaved",
+      "group": "States",
+      "summary": "A draft made from a built-in fan profile."
+    },
+    {
+      "name": "StateFanPermission",
+      "group": "States",
+      "summary": "The fan service is not allowed yet."
+    },
+    {
+      "name": "StateDeviceError",
+      "group": "States",
+      "summary": "A device is held by another program."
+    },
+    {
+      "name": "StatePermission",
+      "group": "States",
+      "summary": "Memory needs permission, the keyboard has an error, the mouse sleeps."
+    },
+    {
+      "name": "StateMouseAsleep",
+      "group": "States",
+      "summary": "Waiting for the mouse."
+    },
+    {
+      "name": "StateEmptyHome",
+      "group": "States",
+      "summary": "No themes yet."
+    },
+    {
+      "name": "StateEmptyDevices",
+      "group": "States",
+      "summary": "No devices found."
+    },
+    {
+      "name": "StateNothingFound",
+      "group": "States",
+      "summary": "A search without results."
+    },
+    {
+      "name": "StateLoading",
+      "group": "States",
+      "summary": "First load."
+    },
+    {
+      "name": "StateFindError",
+      "group": "States",
+      "summary": "An error with a way to try again."
+    },
+    {
+      "name": "StateConverting",
+      "group": "States",
+      "summary": "Converting a video, with Cancel."
+    },
+    {
+      "name": "StateImport",
+      "group": "States",
+      "summary": "Import shows what the file holds before anything is replaced."
+    },
+    {
+      "name": "StateImporting",
+      "group": "States",
+      "summary": "Import in progress."
+    },
+    {
+      "name": "StateSmooth",
+      "group": "States",
+      "summary": "Smooth has changes that wait for “Apply to Smooth”."
+    },
+    {
+      "name": "StateCrop",
+      "group": "States",
+      "summary": "Choosing the visible area."
+    },
+    {
+      "name": "StateGifSearch",
+      "group": "States",
+      "summary": "Searching GIFs and pictures inside the app."
+    },
+    {
+      "name": "WhiteBackdrop",
+      "group": "States",
+      "summary": "Worst case for contrast: 40% transparency over a white window."
+    },
+    {
+      "name": "Button",
+      "group": "Components",
+      "summary": "One primary button per view at most."
+    },
+    {
+      "name": "ChoiceGroup",
+      "group": "Components",
+      "summary": "Two to five short choices that exclude each other."
+    },
+    {
+      "name": "Select",
+      "group": "Components",
+      "summary": "For more than five choices, or where names vary in length."
+    },
+    {
+      "name": "Slider",
+      "group": "Components",
+      "summary": "A whole number with its unit at the right."
+    },
+    {
+      "name": "Field",
+      "group": "Components",
+      "summary": "Text and number fields share one shape; numbers are right-aligned in tabular figures."
+    },
+    {
+      "name": "Switch",
+      "group": "Components",
+      "summary": "For one setting that is on or off and takes effect at once."
+    },
+    {
+      "name": "CardAndRow",
+      "group": "Components",
+      "summary": "A panel groups settings that belong together."
+    },
+    {
+      "name": "Tabs",
+      "group": "Components",
+      "summary": "The four parts of a theme."
+    },
+    {
+      "name": "Message",
+      "group": "Components",
+      "summary": "Each kind has its own shape: circle with check (done), triangle (partly), hatched tile with octagon (error), shield (permission), turning ring (busy)."
+    },
+    {
+      "name": "CommitLine",
+      "group": "Components",
+      "summary": "Says when a change takes effect, in the same words everywhere. live: at once, and saved. file: saved in a theme that is not on. unsaved: on the devices, not in…"
+    },
+    {
+      "name": "Dialog",
+      "group": "Components",
+      "summary": "For confirming and for short tasks such as naming or cropping."
+    },
+    {
+      "name": "ColorPickerAndPalette",
+      "group": "Components",
+      "summary": "The hex value is always visible next to the swatch."
+    },
+    {
+      "name": "Lamps",
+      "group": "Components",
+      "summary": "The only place light is drawn, and always from stored zone data."
+    },
+    {
+      "name": "EffectTile",
+      "group": "Components",
+      "summary": "Shows what an effect does on a small field of keys, in the chosen color."
+    },
+    {
+      "name": "DeviceTile",
+      "group": "Components",
+      "summary": "Kind, full name, vendor, and the light of each zone."
+    },
+    {
+      "name": "ThemeCard",
+      "group": "Components",
+      "summary": "Display picture at 4:3, lamps directly under it, name, what else it sets."
+    },
+    {
+      "name": "WallpaperCard",
+      "group": "Components",
+      "summary": "In use, own picture on hover, Wallpaper Engine on hover, Steam Workshop on hover."
+    },
+    {
+      "name": "Metric",
+      "group": "Components",
+      "summary": "One main value, its unit, and a few smaller ones."
+    },
+    {
+      "name": "FanCurve",
+      "group": "Components",
+      "summary": "Exactly four points."
+    },
+    {
+      "name": "LayerList",
+      "group": "Components",
+      "summary": "The top row is in front."
+    },
+    {
+      "name": "TrayPanel",
+      "group": "Idea: not part of the main design",
+      "summary": "An idea for the tray."
+    }
+  ],
+  "assetGroups": [
+    {
+      "name": "Handoff",
+      "tile": "s"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+Second tab. At 1200 px the stage shows the display at its true 640 × 480 pixels. Layers on the left, front one on top; settings of the selected layer on the right. Selecting Background swaps the settings for the picture controls. Drag a layer or move it with the arrow keys (Shift: 10 px).

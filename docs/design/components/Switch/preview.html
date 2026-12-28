@@ -1,0 +1,5 @@
+<!-- @dsCard group="Components" height=96 -->
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Switch</title></head><body><div id="r"></div><script>
+const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
+show(S(["Off",Keep(U.Switch,{label:"a",checked:false},"checked")],["On",Keep(U.Switch,{label:"b",checked:true},"checked")],["Hover",h(U.Switch,{label:"c",checked:true,force:"hover"})],["Focus",h(U.Switch,{label:"d",checked:true,force:"focus"})],["Disabled",h(U.Switch,{label:"e",checked:true,disabled:true})]))
+</script></body></html>

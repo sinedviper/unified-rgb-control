@@ -1,0 +1,5 @@
+<!-- @dsCard group="Components" height=445 width=1040 -->
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ThemeCard</title></head><body><div id="r"></div><script>
+const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
+const p={summary:"Fans stay as they are."};show(h("div",{className:"tgrid",style:{gridTemplateColumns:"repeat(3,1fr)"}},h(U.ThemeCard,{theme:D.THEMES[0],active:true,...p}),h(U.ThemeCard,{theme:D.THEMES[1],force:"hover",menuOpen:true,...p}),h(U.ThemeCard,{theme:D.THEMES[2],busy:true,summary:"Fans: Silent."})),{background:"var(--background)"})
+</script></body></html>

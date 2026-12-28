@@ -1,0 +1,1 @@
+A whole number with its unit at the right. The thumb is white, so it reads on every accent; the track fill is `primary-line`. Build on Radix Slider. Send to hardware at most 20 times a second while dragging, and always send the last value.

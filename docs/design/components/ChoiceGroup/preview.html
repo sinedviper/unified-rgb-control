@@ -1,0 +1,5 @@
+<!-- @dsCard group="Components" height=188 -->
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ChoiceGroup</title></head><body><div id="r"></div><script>
+const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
+const o=["Do not change","Dark","Light"];show(S(["Selected",Keep(U.ChoiceGroup,{label:"Windows mode",value:"Dark",options:o})],["Hover on Light",h(U.ChoiceGroup,{label:"b",value:"Dark",options:o,force:{Light:"hover"}})],["Focus",h(U.ChoiceGroup,{label:"c",value:"Dark",options:["Dark","Light"],force:{Dark:"focus"}})],["Disabled",h(U.ChoiceGroup,{label:"d",value:"On",options:["On","Off"],disabled:true})]))
+</script></body></html>
