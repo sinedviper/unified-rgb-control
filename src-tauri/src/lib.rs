@@ -137,6 +137,7 @@ pub fn run() {
         .expect("error while running tauri application")
         .run(|app, event| {
             if let RunEvent::Exit = event {
+                app.state::<Lcd>().stop();
                 app.state::<AdapterRegistry>().stop();
                 app.state::<Mouse>().stop();
             }

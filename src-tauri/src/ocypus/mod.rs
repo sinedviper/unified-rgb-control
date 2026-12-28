@@ -31,6 +31,8 @@ const KEEP_ALIVE_INTERVAL: Duration = Duration::from_millis(1500);
 /// How often system readings on the display are updated.
 const READING_INTERVAL: Duration = Duration::from_secs(1);
 const RETRY_INTERVAL: Duration = Duration::from_secs(3);
+/// Longer than a frame takes, but short enough not to hold up quitting.
+const STOP_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// What a profile shows on the display.
 #[derive(Clone)]
@@ -62,6 +64,8 @@ struct State {
     size: Option<DisplaySize>,
     /// Increases whenever the picture changes.
     revision: u64,
+    /// Whether the thread is using the port to show pictures.
+    streaming: bool,
     error: Option<String>,
 }
 
@@ -112,6 +116,20 @@ impl Lcd {
         self.shared.changed.notify_all();
     }
 
+    /// Ends after a whole frame. The display can hang until its power is cut if
+    /// the app quits in the middle of one.
+    pub fn stop(&self) {
+        self.show(None);
+        let (state, _) = self
+            .shared
+            .changed
+            .wait_timeout_while(self.shared.lock(), STOP_TIMEOUT, |s| s.streaming)
+            .unwrap_or_else(|e| e.into_inner());
+        if state.streaming {
+            log::warn!("display: still busy while quitting");
+        }
+    }
+
     pub fn is_showing(&self) -> bool {
         self.shared.lock().picture.is_some()
     }
@@ -144,13 +162,17 @@ impl Lcd {
 fn run(shared: &Shared) {
     loop {
         let revision = {
-            let state = shared
+            let mut state = shared
                 .changed
                 .wait_while(shared.lock(), |s| s.picture.is_none())
                 .unwrap_or_else(|e| e.into_inner());
+            state.streaming = true;
             state.revision
         };
-        if let Err(message) = stream(shared) {
+        let result = stream(shared);
+        shared.lock().streaming = false;
+        shared.changed.notify_all();
+        if let Err(message) = result {
             let mut state = shared.lock();
             // A failure is of no interest if the picture was just removed.
             if state.picture.is_some() {
@@ -388,6 +410,30 @@ impl DeviceAdapter for OcypusLcdAdapter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stopping_waits_for_the_last_frame() {
+        let shared = Arc::<Shared>::default();
+        let lcd = Lcd {
+            shared: shared.clone(),
+        };
+        // Nothing to wait for.
+        let start = Instant::now();
+        lcd.stop();
+        assert!(start.elapsed() < STOP_TIMEOUT / 2);
+
+        shared.lock().streaming = true;
+        let worker = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(200));
+            shared.lock().streaming = false;
+            shared.changed.notify_all();
+        });
+        let start = Instant::now();
+        lcd.stop();
+        assert!(!lcd.shared.lock().streaming);
+        assert!(start.elapsed() < STOP_TIMEOUT);
+        worker.join().unwrap();
+    }
 
     #[test]
     fn animations_loop_and_change_frames() {
