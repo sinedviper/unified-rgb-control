@@ -76,7 +76,9 @@ export function ThemePage() {
           onChange={(next) => void navigate(`/themes/${next}/${tab}`)}
         />
         <span className="min-w-0 flex-1" />
-        {tab !== 'lighting' && <CommitLine live={active} name={theme.name} />}
+        {tab !== 'lighting' && (
+          <CommitLine mode={active ? 'live' : 'file'} name={theme.name} />
+        )}
         {!active && tab !== 'lighting' && applyButton('Apply')}
       </header>
       <nav aria-label="Parts of the theme" className="tabs">
@@ -92,33 +94,38 @@ export function ThemePage() {
           </NavLink>
         ))}
       </nav>
-      <div className="scroll">
-        <Problems problems={shown} className="mb-5" />
-        {tab === 'lighting' &&
-          (active ? (
-            <Lighting />
-          ) : (
-            <EmptyState
-              icon={Palette}
-              title="Lights are edited live"
-              action={applyButton(`Apply ${theme.name} and edit`)}
-            >
-              You see every change on your devices, so {theme.name} has to be
-              the active theme first.
-            </EmptyState>
-          ))}
-        {tab === 'display' && (
-          <DisplayEditor
-            key={theme.id}
-            profile={theme}
-            display={data.display}
-          />
-        )}
-        {tab === 'windows' && (
+      <Problems problems={shown} className="mx-6 mt-4" />
+      {tab === 'lighting' &&
+        (active ? (
+          <Lighting />
+        ) : (
+          <EmptyState
+            icon={Palette}
+            title="Lights are edited live"
+            action={applyButton(`Apply ${theme.name} and edit`)}
+          >
+            You see every change on your devices, so {theme.name} has to be the
+            active theme first.
+          </EmptyState>
+        ))}
+      {tab === 'display' && (
+        <DisplayEditor
+          key={theme.id}
+          profile={theme}
+          display={data.display}
+          active={active}
+        />
+      )}
+      {tab === 'windows' && (
+        <div className="scroll">
           <WindowsEditor key={theme.id} id={theme.id} active={active} />
-        )}
-        {tab === 'fans' && <ThemeFans theme={theme} />}
-      </div>
+        </div>
+      )}
+      {tab === 'fans' && (
+        <div className="scroll">
+          <ThemeFans theme={theme} />
+        </div>
+      )}
     </>
   );
 }

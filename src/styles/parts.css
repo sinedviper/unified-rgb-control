@@ -577,6 +577,22 @@
   gap: 10px;
   min-height: 36px;
 }
+.commit.bar {
+  flex: none;
+  min-height: 57px;
+  padding: 10px var(--space-6);
+  border-top: 1px solid var(--border);
+}
+/* There is something to decide. */
+.commit.bar.open {
+  background: var(--popover);
+  animation: up var(--duration-base) var(--ease-out);
+}
+@keyframes up {
+  from {
+    transform: translateY(100%);
+  }
+}
 .prog {
   height: 6px;
   border-radius: 3px;
@@ -712,6 +728,184 @@
 }
 .swx:is(:hover, :focus-within) .x {
   opacity: 1;
+}
+
+/* lighting */
+.light {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+.targets {
+  min-width: 0;
+  overflow: auto;
+  padding: 12px;
+  border-right: 1px solid var(--border);
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+.tg {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 56px;
+  gap: 10px;
+  align-items: center;
+  min-height: 40px;
+  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  cursor: default;
+}
+.tg.zone {
+  grid-template-columns: minmax(0, 1fr) 56px;
+  min-height: 36px;
+  padding-left: 38px;
+}
+.tg:hover {
+  background: var(--accent);
+}
+.tg:has(:checked) {
+  background: var(--selected);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--input);
+}
+:is(.tg, .fxt):has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.fxs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+.fxt {
+  position: relative;
+  min-width: 0;
+  padding: 8px 8px 6px;
+  border-radius: 10px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  cursor: default;
+  transition: background var(--duration-fast);
+}
+.fxt canvas {
+  height: 48px;
+}
+.fxt .name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.fxt .ic {
+  width: 15px;
+  height: 15px;
+  color: var(--primary-line);
+  stroke-width: 2.5;
+}
+.fxt:hover {
+  background: var(--secondary);
+}
+.fxt:has(:checked) {
+  border-color: var(--primary-line);
+  box-shadow: inset 0 0 0 1px var(--primary-line);
+  background: var(--primary-soft);
+  font-weight: 600;
+}
+
+/* display editor */
+.editor {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr) 240px;
+}
+.side {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 12px;
+  overflow: auto;
+  background: var(--card);
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+.side.l {
+  border-right: 1px solid var(--border);
+}
+.side.r {
+  padding: 16px;
+  border-left: 1px solid var(--border);
+}
+.stage {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--well);
+  container-type: size;
+}
+/* At most the real pixels of the display, given as --w, with its shape --r. */
+.stage .screen {
+  flex: none;
+  width: min(var(--w), 100cqw, calc((100cqh - 48px) * var(--r)));
+}
+.lrow {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+  border-radius: var(--radius-md);
+}
+.lrow:hover {
+  background: var(--accent);
+}
+.lrow.on {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--input);
+  font-weight: 600;
+}
+/* Leaves room for the name. */
+.lrow:not(:hover, :focus-within, .on) .btn {
+  display: none;
+}
+.layer {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding-left: 10px;
+  text-align: left;
+  cursor: default;
+}
+
+/* Windows look */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.pictures {
+  display: grid;
+  gap: 16px;
+}
+.set {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 60px;
+  padding: 12px 16px;
 }
 
 /* fan profiles of a theme */
@@ -995,10 +1189,44 @@
   .scroll {
     padding: var(--space-5);
   }
+  .light {
+    grid-template-columns: 236px minmax(0, 1fr);
+  }
+  .fxs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .editor {
+    grid-template-columns: minmax(0, 1fr) 248px;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .side.l {
+    grid-area: 1 / 2;
+    max-height: 226px;
+    border-right: 0;
+    border-left: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .side.r {
+    grid-area: 2 / 2;
+  }
+  .stage {
+    grid-area: 1 / 1 / 3;
+  }
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pictures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
 }
 @container app (min-width: 1500px) {
   .scroll {
     padding: 32px 40px;
+  }
+  .fxs {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
   }
   .hero .screen {
     width: 560px;

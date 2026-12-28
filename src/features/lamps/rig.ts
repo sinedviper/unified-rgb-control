@@ -117,7 +117,10 @@ export function currentRig(devices: Device[]): RigDevice[] {
       .filter((device) => device.supportsColor)
       .map((device) =>
         toRigDevice(device, ({ color, brightness, effect }) => {
-          if (device.activeMode === 'Off' && !color) return { type: 'off' };
+          const isBlack = color?.every((part) => part === 0);
+          if (!effect && (isBlack || (device.activeMode === 'Off' && !color))) {
+            return { type: 'off' };
+          }
           if (effect) {
             return {
               type: 'effect',

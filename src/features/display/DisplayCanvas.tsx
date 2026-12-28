@@ -9,11 +9,12 @@ import type {
 import { toHex } from '@/features/lighting/color';
 import { layerName, layerText } from './layers';
 
+/** In pixels of the display. */
 const ARROWS: Record<string, [number, number]> = {
-  ArrowLeft: [-0.01, 0],
-  ArrowRight: [0.01, 0],
-  ArrowUp: [0, -0.01],
-  ArrowDown: [0, 0.01],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
 };
 
 const SHIFT = { left: '0%', center: '-50%', right: '-100%' };
@@ -37,7 +38,8 @@ export function DisplayCanvas({
   selected,
   onSelect,
   onMove,
-  className = 'rounded-xl border',
+  onDelete,
+  className,
 }: {
   display: DisplaySize;
   picture: CropSource | null;
@@ -46,6 +48,7 @@ export function DisplayCanvas({
   selected: number | null;
   onSelect: (id: number | null) => void;
   onMove: (id: number, x: number, y: number) => void;
+  onDelete?: (id: number) => void;
   className?: string;
 }) {
   const canvas = useRef<HTMLDivElement>(null);
@@ -98,7 +101,7 @@ export function DisplayCanvas({
           type="button"
           aria-label={`${layerName(layer)}. Move it with the arrow keys.`}
           aria-pressed={layer.id === selected}
-          className="absolute cursor-move leading-none whitespace-pre outline-offset-4 outline-primary focus-visible:outline-2 aria-pressed:outline-2 aria-pressed:outline-dashed"
+          className="absolute cursor-move leading-none whitespace-pre outline-offset-6 outline-white focus-visible:outline-2 aria-pressed:shadow-[0_0_0_9px_rgb(0_0_0/0.55)] aria-pressed:outline-2"
           style={{
             left: `${layer.x * 100}%`,
             top: `${layer.y * 100}%`,
@@ -110,13 +113,15 @@ export function DisplayCanvas({
           onPointerDown={(event) => startDrag(event, layer)}
           onFocus={() => onSelect(layer.id)}
           onKeyDown={(event) => {
+            if (event.key === 'Delete') onDelete?.(layer.id);
             const step = ARROWS[event.key];
             if (!step) return;
             event.preventDefault();
+            const pixels = event.shiftKey ? 10 : 1;
             onMove(
               layer.id,
-              clamp(layer.x + step[0]),
-              clamp(layer.y + step[1]),
+              clamp(layer.x + (step[0] * pixels) / display.width),
+              clamp(layer.y + (step[1] * pixels) / display.height),
             );
           }}
         >

@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { Choice } from '@/components/ui/choice';
+import { Dialog } from '@/components/ui/dialog';
+import { Problems } from '@/components/ui/message';
 import { Filter, SearchField } from '@/features/wallpapers/Filters';
 import {
   CATEGORIES,
@@ -39,22 +42,17 @@ export function DisplaySearch({
   id,
   display,
   onChanged,
+  onClose,
 }: {
   id: number;
   display: DisplaySize;
   onChanged: () => void;
+  onClose: () => void;
 }) {
-  const { run } = useProfileStore();
+  const { run, problems } = useProfileStore();
   const [site, setSite] = useState<Site>('workshop');
   const [chosen, setChosen] = useState<string | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
-  const section = useRef<HTMLElement>(null);
-
-  // It opens below the editor, which can fill the window.
-  useEffect(() => {
-    // Newer browsers return a promise, which React would take for a cleanup.
-    void section.current?.scrollIntoView({ block: 'nearest' });
-  }, []);
 
   async function choose(picture: string) {
     setLoading(picture);
@@ -69,12 +67,18 @@ export function DisplaySearch({
 
   const Results = site === 'workshop' ? GifResults : PictureResults;
   return (
-    <section
-      ref={section}
-      aria-label="Search"
-      className="card p-4 lg:col-span-2"
+    <Dialog
+      title="Search GIFs and pictures"
+      width={860}
+      onClose={onClose}
+      footer={
+        <Button variant="outline" onClick={onClose}>
+          Close
+        </Button>
+      }
     >
-      <div className="mb-4">
+      <Problems problems={problems} />
+      <div>
         <Choice
           legend="Kind"
           hideLegend
@@ -89,7 +93,7 @@ export function DisplaySearch({
         loading={loading}
         onChoose={(picture) => void choose(picture)}
       />
-    </section>
+    </Dialog>
   );
 }
 
@@ -103,7 +107,7 @@ function GifResults(props: Props) {
   );
   return (
     <>
-      <div className="mb-4 flex flex-wrap gap-3 text-sm">
+      <div className="flex flex-wrap gap-3">
         <SearchField label="Search GIFs" value={text} onChange={setText} />
         <Filter
           label="Genre"
@@ -118,7 +122,7 @@ function GifResults(props: Props) {
           onChange={(value) => setSort(value as SearchSort)}
         />
       </div>
-      <p className="mb-4 text-sm text-muted-foreground">
+      <p className="small muted">
         Small animated previews from the Steam Workshop. They are enlarged to
         fill the display, so they look softer than pictures.
       </p>
@@ -149,7 +153,7 @@ function PictureResults(props: Props) {
   );
   return (
     <>
-      <div className="mb-4 flex flex-wrap gap-3 text-sm">
+      <div className="flex flex-wrap gap-3">
         <SearchField label="Search pictures" value={text} onChange={setText} />
         <Filter
           label="Category"
@@ -170,7 +174,7 @@ function PictureResults(props: Props) {
           onChange={(value) => setSort(value as SearchSort)}
         />
       </div>
-      <p className="mb-4 text-sm text-muted-foreground">
+      <p className="small muted">
         Pictures from wallhaven.cc. English words find the most.
       </p>
       <Results
@@ -196,7 +200,7 @@ function Results({
   items: { id: string; title: string; preview: string | null }[];
 }) {
   return (
-    <ul className="grid grid-cols-3 gap-3 lg:grid-cols-4">
+    <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
       {items.map(({ id, title, preview }) => (
         <li key={id}>
           <button

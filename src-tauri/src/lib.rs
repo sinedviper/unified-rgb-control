@@ -78,6 +78,7 @@ pub fn run() {
             commands::apply_profile,
             commands::create_profile,
             commands::update_profile_lighting,
+            commands::restore_profile_lighting,
             commands::rename_profile,
             commands::delete_profile,
             commands::set_apply_on_start,

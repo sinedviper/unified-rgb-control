@@ -1,30 +1,46 @@
+import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Choice } from '@/components/ui/choice';
+import { Button } from '@/components/ui/button';
 import { ColorButton } from '@/components/ui/color-button';
 import { Field as Input } from '@/components/ui/field';
 import { Select } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
-import { Switch } from '@/components/ui/switch';
-import type { Layer, Sensor } from '@/services/backend';
+import type { DisplaySize, Layer, Sensor } from '@/services/backend';
 import { MAX_TEXT, SENSOR_IDS, SENSORS } from './layers';
 
-const ALIGNMENTS: { value: Layer['align']; label: string }[] = [
-  { value: 'left', label: 'Left' },
-  { value: 'center', label: 'Center' },
-  { value: 'right', label: 'Right' },
+const ALIGNMENTS: {
+  value: Layer['align'];
+  label: string;
+  icon: LucideIcon;
+}[] = [
+  { value: 'left', label: 'Align left', icon: AlignLeft },
+  { value: 'center', label: 'Align center', icon: AlignCenter },
+  { value: 'right', label: 'Align right', icon: AlignRight },
 ];
 
 export function LayerSettings({
   layer,
+  display,
   onChange,
+  onDelete,
 }: {
   layer: Layer;
+  display: DisplaySize;
   onChange: (changes: Partial<Layer>) => void;
+  onDelete: () => void;
 }) {
   const { content } = layer;
 
   return (
-    <div className="space-y-4 text-sm">
+    <>
+      <h2 className="lab">{content.type === 'text' ? 'Text' : 'Reading'}</h2>
       {content.type === 'text' ? (
         <Field label="Text">
           <Input
@@ -36,6 +52,9 @@ export function LayerSettings({
               onChange({ content: { ...content, text: event.target.value } })
             }
           />
+          <p className="cap muted mt-1">
+            {content.text.length} of {MAX_TEXT} characters
+          </p>
         </Field>
       ) : (
         <>
@@ -58,7 +77,7 @@ export function LayerSettings({
               }}
             />
           </Field>
-          <Field label="Label">
+          <Field label="Label in front">
             <Input
               label="Label"
               className="w-full"
@@ -88,22 +107,46 @@ export function LayerSettings({
           onChange={(color) => onChange({ color })}
         />
       </Field>
-      <Choice
-        legend="Alignment"
-        hideLegend
-        options={ALIGNMENTS}
-        value={layer.align}
-        onChange={(align) => onChange({ align })}
-      />
-      <div className="flex items-center justify-between">
-        Bold
-        <Switch
-          label="Bold"
-          checked={layer.bold}
-          onChange={(bold) => onChange({ bold })}
-        />
+      <div className="flex items-center justify-between gap-2">
+        <fieldset className="seg">
+          <legend className="sr-only">Alignment</legend>
+          {ALIGNMENTS.map(({ value, label, icon: Icon }) => (
+            <label key={value} className="px-2" title={label}>
+              <input
+                type="radio"
+                name="align"
+                aria-label={label}
+                className="sr-only"
+                checked={layer.align === value}
+                onChange={() => onChange({ align: value })}
+              />
+              <Icon aria-hidden />
+            </label>
+          ))}
+        </fieldset>
+        <div className="seg">
+          <label className="px-2" title="Bold">
+            <input
+              type="checkbox"
+              aria-label="Bold"
+              className="sr-only"
+              checked={layer.bold}
+              onChange={(event) => onChange({ bold: event.target.checked })}
+            />
+            <Bold aria-hidden />
+          </label>
+        </div>
       </div>
-    </div>
+      <p className="cap muted tn">
+        Position {Math.round(layer.x * display.width)},{' '}
+        {Math.round(layer.y * display.height)}. Drag it, or use the arrow keys.
+        Shift moves 10 pixels.
+      </p>
+      <Button variant="outline" onClick={onDelete}>
+        <Trash2 />
+        Delete layer
+      </Button>
+    </>
   );
 }
 

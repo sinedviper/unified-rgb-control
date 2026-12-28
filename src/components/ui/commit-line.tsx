@@ -1,19 +1,63 @@
-import { Check, Zap } from 'lucide-react';
+import { cn } from 'cn';
+import { Check, CircleCheck, TriangleAlert, Zap } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+/** What happened to a change, and what comes next. */
+const MODES = {
+  live: [
+    Zap,
+    'Changes apply at once',
+    (name: string) => `and are saved in ${name}`,
+  ],
+  file: [
+    Check,
+    'Changes are saved',
+    (name: string) => `in ${name}. Your PC changes when you apply it`,
+  ],
+  lights: [
+    Zap,
+    'Changes reach your devices at once',
+    (name: string) => `and wait here until you save them to ${name}`,
+  ],
+  homeless: [
+    Zap,
+    'Changes reach your devices at once',
+    () => 'but no theme is on to keep them',
+  ],
+  unsaved: [
+    Zap,
+    'On your devices now',
+    (name: string) => `but not saved in ${name} yet`,
+  ],
+  wait: [TriangleAlert, 'Not in use yet', () => ''],
+  saved: [CircleCheck, 'Saved', (name: string) => `in ${name}`],
+} as const;
 
 /** Says when a change takes effect, in the same words on every page. */
-export function CommitLine({ live, name }: { live: boolean; name: string }) {
-  const Icon = live ? Zap : Check;
+export function CommitLine({
+  mode,
+  name = '',
+  bar,
+  children,
+}: {
+  mode: keyof typeof MODES;
+  /** The theme that keeps the change. */
+  name?: string;
+  /** Below the page instead of in its header. */
+  bar?: boolean;
+  /** Buttons. */
+  children?: ReactNode;
+}) {
+  const [Icon, start, rest] = MODES[mode];
+  const text = rest(name);
   return (
-    <p className="commit small min-w-0">
+    <div className={cn('commit min-w-0', bar && 'bar', children && 'open')}>
       <Icon className="ic" aria-hidden />
-      <span className="muted">
-        <strong className="font-semibold text-foreground">
-          {live ? 'Changes apply at once' : 'Changes are saved'}
-        </strong>{' '}
-        {live
-          ? `and are saved in ${name}.`
-          : `in ${name}. Your PC changes when you apply it.`}
-      </span>
-    </p>
+      <p className="small muted min-w-0 flex-1" role="status">
+        <strong className="font-semibold text-foreground">{start}</strong>
+        {text && ` ${text}`}.
+      </p>
+      {children}
+    </div>
   );
 }

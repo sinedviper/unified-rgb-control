@@ -808,6 +808,10 @@ impl ProfileStore {
         self.lock().active == Some(id)
     }
 
+    pub fn entries(&self, id: u32) -> Result<Vec<Entry>, String> {
+        Ok(find(&mut self.lock(), id)?.entries.clone())
+    }
+
     /// The active profile and its colors, if it is applied at the start.
     pub fn start_profile(&self) -> Option<(u32, Vec<Entry>)> {
         let data = self.lock();
@@ -895,8 +899,20 @@ pub fn apply_entries(
     entries: &[Entry],
     answered: impl Fn(Answer),
 ) -> Vec<String> {
+    let (missing, rejected) = apply_connected(registry, entries, answered);
+    [missing, rejected].concat()
+}
+
+/// Like `apply_entries`, but returns the missing devices apart from those that
+/// did not take their light.
+pub fn apply_connected(
+    registry: &AdapterRegistry,
+    entries: &[Entry],
+    answered: impl Fn(Answer),
+) -> (Vec<String>, Vec<String>) {
     let devices = registry.snapshot().devices;
-    let (targets, mut problems) = resolve(entries, &devices);
+    let (targets, missing) = resolve(entries, &devices);
+    let mut rejected = Vec::new();
     for (device, zone, lighting) in targets {
         let result = registry.apply(&device.integration_id, &device.id, zone, lighting);
         answered(Answer {
@@ -905,9 +921,9 @@ pub fn apply_entries(
             zone,
             worked: result.is_ok(),
         });
-        problems.extend(result.err());
+        rejected.extend(result.err());
     }
-    problems
+    (missing, rejected)
 }
 
 /// Only changes devices of one integration. Missing devices are no problem.

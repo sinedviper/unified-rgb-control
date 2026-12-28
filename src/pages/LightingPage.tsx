@@ -1,24 +1,29 @@
+import { useEffect } from 'react';
 import { Navigate } from 'react-router';
-import { Page } from '@/components/Page';
+import { BackButton } from '@/components/Page';
+import { Problems } from '@/components/ui/message';
 import { Lighting } from '@/features/lighting/Lighting';
 import { useProfileStore } from '@/stores/profileStore';
-import { useEffect } from 'react';
 
 /** Lights without a theme, for example to create the first one from them. */
 export function LightingPage() {
-  const { data, load } = useProfileStore();
+  const { data, problems, load } = useProfileStore();
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  if (!data) return null;
-  if (data.active !== null) {
+  if (data && data.active !== null) {
     return <Navigate to={`/themes/${data.active}/lighting`} replace />;
   }
   return (
-    <Page title="Lighting" back={{ to: '/themes', label: 'Back to Themes' }}>
-      <Lighting />
-    </Page>
+    <>
+      <header className="flex min-h-14 items-center gap-3 border-b px-6 py-2.5">
+        <BackButton to="/themes" label="Back to Themes" />
+        <h1 className="title">Lighting</h1>
+      </header>
+      <Problems problems={problems} className="mx-6 mt-4" />
+      {data && <Lighting />}
+    </>
   );
 }

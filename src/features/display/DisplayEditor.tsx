@@ -1,14 +1,5 @@
-import {
-  ChevronDown,
-  ChevronUp,
-  Gauge,
-  Image,
-  Search,
-  Trash2,
-  Type,
-} from 'lucide-react';
-import { cn } from 'cn';
-import { useEffect, useRef, useState } from 'react';
+import { Gauge, Type } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button } from '@/components/ui/button';
 import { Problems } from '@/components/ui/message';
 import { Progress } from '@/components/ui/progress';
@@ -29,9 +20,11 @@ import {
 } from '@/services/backend';
 import { useReadings } from '@/features/system/useReadings';
 import { useProfileStore } from '@/stores/profileStore';
+import { BackgroundSettings } from './BackgroundSettings';
 import { DisplayCanvas } from './DisplayCanvas';
 import { DisplaySearch } from './DisplaySearch';
-import { layerName, MAX_LAYERS, newLayer, SENSORS } from './layers';
+import { LayerList } from './LayerList';
+import { MAX_LAYERS, newLayer, SENSORS } from './layers';
 import { LayerSettings } from './LayerSettings';
 import { convertVideo } from './video';
 
@@ -41,9 +34,11 @@ const SAVE_DELAY_MS = 250;
 export function DisplayEditor({
   profile,
   display,
+  active,
 }: {
   profile: Profile;
   display: DisplaySize;
+  active: boolean;
 }) {
   const { id, hasPicture } = profile;
   const { run, busy, load } = useProfileStore();
@@ -110,6 +105,11 @@ export function DisplayEditor({
     change(next);
   }
 
+  function remove(layerId: number) {
+    change(layers!.filter((l) => l.id !== layerId));
+    if (layerId === selected) setSelected(null);
+  }
+
   async function choosePicture() {
     let chosen = false;
     const worked = await run(id, async () => {
@@ -146,235 +146,136 @@ export function DisplayEditor({
   const full = layers.length >= MAX_LAYERS;
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <div className="editor">
       {cropping && (
         <CropDialog
           id={id}
           onClose={() => {
             setCropping(false);
-            setPictureVersion((version) => version + 1);
+            showNewPicture();
           }}
         />
       )}
-
-      <div>
-        <DisplayCanvas
+      {searching && (
+        <DisplaySearch
+          id={id}
           display={display}
-          picture={hasPicture ? picture : null}
-          layers={layers}
-          readings={readings}
-          selected={selected}
-          onSelect={setSelected}
-          onMove={(layerId, x, y) => edit(layerId, { x, y })}
+          onChanged={showNewPicture}
+          onClose={() => setSearching(false)}
         />
-        {error && <Problems problems={[error]} className="mt-3" />}
-      </div>
+      )}
 
-      <div className="card space-y-6 p-4">
-        <section>
-          <h2 className="lab">Layers</h2>
-          <div className="mt-3 flex gap-2">
+      <aside aria-label="Layers" className="side l">
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            title="Add a text"
+            disabled={full}
+            onClick={() => add({ type: 'text', text: 'Text' })}
+          >
+            <Type /> Text
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            title="Add a reading, for example a temperature"
+            disabled={full}
+            onClick={() =>
+              add({
+                type: 'sensor',
+                sensor: 'cpuLoad',
+                label: SENSORS.cpuLoad.label,
+              })
+            }
+          >
+            <Gauge /> Reading
+          </Button>
+        </div>
+        <LayerList
+          layers={layers}
+          selected={layer?.id ?? null}
+          onSelect={setSelected}
+          onSwap={swap}
+          onDelete={remove}
+        />
+      </aside>
+
+      <div className="stage">
+        <div
+          className="screen"
+          style={
+            {
+              '--w': `${display.width}px`,
+              '--r': display.width / display.height,
+            } as CSSProperties
+          }
+        >
+          <DisplayCanvas
+            className=""
+            display={display}
+            picture={hasPicture ? picture : null}
+            layers={layers}
+            readings={readings}
+            selected={selected}
+            onSelect={setSelected}
+            onMove={(layerId, x, y) => edit(layerId, { x, y })}
+            onDelete={remove}
+          />
+        </div>
+        {progress !== null ? (
+          <div className="flex w-full max-w-160 items-center gap-3">
+            <span role="status" className="small tn shrink-0">
+              {progress < 100
+                ? `Converting video, ${progress}%`
+                : 'Checking video…'}
+            </span>
+            <div className="flex-1">
+              <Progress label="Converting video" value={progress} />
+            </div>
             <Button
               variant="outline"
               size="sm"
-              className="flex-1"
-              disabled={full}
-              onClick={() => add({ type: 'text', text: 'Text' })}
+              disabled={progress === 100}
+              onClick={() => conversion.current?.abort()}
             >
-              <Type /> Add text
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="flex-1"
-              disabled={full}
-              onClick={() =>
-                add({
-                  type: 'sensor',
-                  sensor: 'cpuLoad',
-                  label: SENSORS.cpuLoad.label,
-                })
-              }
-            >
-              <Gauge /> Add reading
+              Cancel
             </Button>
           </div>
-
-          <ul className="mt-3 space-y-1">
-            {/* The front layer comes first. */}
-            {layers
-              .map((_, index) => index)
-              .reverse()
-              .map((index) => (
-                <LayerRow
-                  key={layers[index].id}
-                  layer={layers[index]}
-                  selected={layers[index].id === selected}
-                  onSelect={() => setSelected(layers[index].id)}
-                  onForward={
-                    index < layers.length - 1
-                      ? () => swap(index, index + 1)
-                      : undefined
-                  }
-                  onBackward={
-                    index > 0 ? () => swap(index, index - 1) : undefined
-                  }
-                  onDelete={() =>
-                    change(layers.filter((l) => l.id !== layers[index].id))
-                  }
-                />
-              ))}
-            <li
-              className={cn(
-                'flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm',
-                !layer && 'bg-selected font-semibold',
-              )}
-            >
-              <button
-                type="button"
-                className="flex min-w-0 flex-1 items-center gap-2.5"
-                aria-pressed={!layer}
-                onClick={() => setSelected(null)}
-              >
-                <Image className="size-4 text-muted-foreground" aria-hidden />
-                {hasPicture ? 'Picture' : 'Black background'}
-              </button>
-            </li>
-          </ul>
-        </section>
-
-        <section className="border-t pt-4">
-          {layer ? (
-            <LayerSettings
-              key={layer.id}
-              layer={layer}
-              onChange={(changes) => edit(layer.id, changes)}
-            />
-          ) : (
-            <div className="flex flex-col gap-2">
-              <Button
-                variant={hasPicture ? 'outline' : 'default'}
-                size="sm"
-                disabled={busy !== null}
-                onClick={() => void choosePicture()}
-              >
-                {hasPicture ? 'Change picture' : 'Choose picture or video'}
-              </Button>
-              {progress !== null && (
-                <Progress label="Converting video" value={progress} />
-              )}
-              {progress !== null && (
-                <div className="flex items-center justify-between gap-2 text-sm">
-                  <span role="status" className="tabular-nums">
-                    {progress < 100
-                      ? `Converting video: ${progress}%`
-                      : 'Checking video…'}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={progress === 100}
-                    onClick={() => conversion.current?.abort()}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                aria-expanded={searching}
-                onClick={() => setSearching(!searching)}
-              >
-                <Search />
-                {searching ? 'Close search' : 'Search GIFs and pictures'}
-              </Button>
-              {hasPicture && (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy !== null}
-                    onClick={() => setCropping(true)}
-                  >
-                    Choose visible area
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy !== null}
-                    onClick={() => void run(id, () => removeProfilePicture(id))}
-                  >
-                    Remove picture
-                  </Button>
-                </>
-              )}
-              <p className="mt-1 text-sm text-muted-foreground">
-                PNG, JPEG, BMP, WebP or GIF, also animated, and WebM videos of
-                up to a minute, without sound.
-              </p>
-            </div>
-          )}
-        </section>
+        ) : (
+          <p className="small muted text-center">
+            {display.width} × {display.height}, the full display.{' '}
+            {active
+              ? 'The cooler shows this now.'
+              : 'The cooler shows it when you apply this theme.'}
+          </p>
+        )}
       </div>
-      {searching && (
-        <DisplaySearch id={id} display={display} onChanged={showNewPicture} />
-      )}
-    </div>
-  );
-}
 
-function LayerRow({
-  layer,
-  selected,
-  onSelect,
-  onForward,
-  onBackward,
-  onDelete,
-}: {
-  layer: Layer;
-  selected: boolean;
-  onSelect: () => void;
-  onForward?: () => void;
-  onBackward?: () => void;
-  onDelete: () => void;
-}) {
-  const name = layerName(layer);
-  const Icon = layer.content.type === 'text' ? Type : Gauge;
-  return (
-    <li
-      className={cn(
-        'flex h-9 items-center rounded-md pr-1 pl-2.5 text-sm',
-        selected && 'bg-selected font-semibold',
-      )}
-    >
-      <button
-        type="button"
-        className="flex min-w-0 flex-1 items-center gap-2.5"
-        aria-pressed={selected}
-        onClick={onSelect}
-      >
-        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        <span className="truncate">{name}</span>
-      </button>
-      {[
-        { label: 'Bring forward', icon: ChevronUp, action: onForward },
-        { label: 'Send backward', icon: ChevronDown, action: onBackward },
-        { label: 'Delete', icon: Trash2, action: onDelete },
-      ].map(({ label, icon: ActionIcon, action }) => (
-        <Button
-          key={label}
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`${label}: ${name}`}
-          title={label}
-          disabled={!action}
-          onClick={action}
-        >
-          <ActionIcon />
-        </Button>
-      ))}
-    </li>
+      <aside aria-label="Settings" className="side r">
+        {error && <Problems problems={[error]} />}
+        {layer ? (
+          <LayerSettings
+            key={layer.id}
+            layer={layer}
+            display={display}
+            onChange={(changes) => edit(layer.id, changes)}
+            onDelete={() => remove(layer.id)}
+          />
+        ) : (
+          <BackgroundSettings
+            hasPicture={hasPicture}
+            disabled={busy !== null}
+            onChoose={() => void choosePicture()}
+            onSearch={() => setSearching(true)}
+            onCrop={() => setCropping(true)}
+            onRemove={() => void run(id, () => removeProfilePicture(id))}
+          />
+        )}
+      </aside>
+    </div>
   );
 }
 

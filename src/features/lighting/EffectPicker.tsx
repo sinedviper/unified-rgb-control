@@ -1,52 +1,94 @@
-import { Choice } from '@/components/ui/choice';
-import type { EffectInfo } from '@/services/backend';
+import { Check } from 'lucide-react';
+import { useId, useState } from 'react';
+import { EffectLamps } from '@/features/lamps/Lamps';
+import type { EffectInfo, Rgb } from '@/services/backend';
 
 /** Offers a fixed color and the effects that every target has. */
 export function EffectPicker({
   infos,
   value,
-  isShared,
-  drawn,
+  color,
+  speed,
   onChange,
 }: {
   /** The effects of all targets, with repetitions. */
   infos: EffectInfo[];
-  /** Null for a fixed color. */
-  value: string | null;
-  /** Whether there are several targets. */
-  isShared: boolean;
-  /** Names of the targets that need this app to show the effect. */
-  drawn: string[];
+  /** Null for a fixed color, undefined if none is chosen. */
+  value: string | null | undefined;
+  color: Rgb;
+  speed: number;
   onChange: (effect: string | null) => void;
 }) {
+  const group = useId();
   const names = new Map(infos.map((info) => [info.effect, info.name]));
 
   return (
-    <div className="text-sm">
-      <Choice
-        legend="Effect"
-        options={[
-          { value: null, label: 'Static' },
-          ...[...names].map(([effect, name]) => ({
-            value: effect,
-            label: name,
-          })),
-        ]}
-        value={value}
-        onChange={onChange}
+    <fieldset className="fxs">
+      <legend className="sr-only">Effect</legend>
+      {[[null, 'Static'] as const, ...names].map(([effect, name]) => (
+        <EffectTile
+          key={effect ?? ''}
+          group={group}
+          effect={effect}
+          name={name}
+          color={color}
+          speed={speed}
+          checked={value === effect}
+          onSelect={() => onChange(effect)}
+        />
+      ))}
+    </fieldset>
+  );
+}
+
+/** Stands still until it is pointed at or reached with the keyboard. */
+function EffectTile({
+  group,
+  effect,
+  name,
+  color,
+  speed,
+  checked,
+  onSelect,
+}: {
+  group: string;
+  effect: string | null;
+  name: string;
+  color: Rgb;
+  speed: number;
+  checked: boolean;
+  onSelect: () => void;
+}) {
+  const [pointed, setPointed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  return (
+    <label
+      className="fxt"
+      title={name}
+      onPointerEnter={() => setPointed(true)}
+      onPointerLeave={() => setPointed(false)}
+    >
+      <input
+        type="radio"
+        name={group}
+        className="sr-only"
+        checked={checked}
+        onChange={onSelect}
+        onFocus={(event) => setFocused(event.target.matches(':focus-visible'))}
+        onBlur={() => setFocused(false)}
       />
-      {drawn.length > 0 && (
-        <p className="mt-3 text-muted-foreground">
-          {drawn.join(', ')} has no effects of its own. This app draws them in
-          small steps, so keep it running, for example in the tray.
-        </p>
-      )}
-      {isShared && (
-        <p className="mt-3 text-muted-foreground">
-          These work on all of your devices. Choose a single device to see the
-          rest of its effects.
-        </p>
-      )}
-    </div>
+      <EffectLamps
+        effect={effect ?? 'static'}
+        color={color}
+        speed={speed}
+        columns={15}
+        rows={4}
+        play={effect !== null && (pointed || focused)}
+      />
+      <span className="name">
+        <span className="truncate">{name}</span>
+        {checked && <Check className="ic" aria-hidden />}
+      </span>
+    </label>
   );
 }

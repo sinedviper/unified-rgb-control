@@ -392,6 +392,11 @@ export async function updateProfileLighting(id: number): Promise<void> {
   return invoke('update_profile_lighting', { id });
 }
 
+/** Applies only the lights of the theme. Returns a list of problems. */
+export async function restoreProfileLighting(id: number): Promise<string[]> {
+  return invoke<string[]>('restore_profile_lighting', { id });
+}
+
 export async function renameProfile(id: number, name: string): Promise<void> {
   return invoke('rename_profile', { id, name });
 }

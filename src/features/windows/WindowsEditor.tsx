@@ -1,4 +1,4 @@
-import { ImageOff } from 'lucide-react';
+import { FolderOpen, ImageOff } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,7 @@ import {
   type WindowsScreen,
 } from '@/services/backend';
 import { useProfileStore } from '@/stores/profileStore';
+import { Setting } from './Setting';
 import { SmoothSettings } from './SmoothSettings';
 import { useDelayed } from './useDelayed';
 import { WallpaperDialog, type Chosen } from './WallpaperDialog';
@@ -123,160 +124,171 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
         />
       )}
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Picture title="Desktop" wallpaper={wallpaper}>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            onClick={() =>
-              void change(() => chooseProfileWallpaper(id, 'desktop'))
-            }
-          >
-            Choose picture
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            onClick={() => setChoosing('desktop')}
-          >
-            My wallpapers
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link to={`/wallpapers?theme=${id}`}>Find more</Link>
-          </Button>
-          {wallpaper && (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={disabled}
-              onClick={() =>
-                void change(() => removeProfileWallpaper(id, 'desktop'))
-              }
-            >
-              Do not change
-            </Button>
-          )}
-          {wallpaper?.volume != null && (
-            <div className="mt-2 w-full">
-              <Slider
-                label="Sound"
-                value={wallpaper.volume}
-                valueText={wallpaper.volume === 0 ? 'Off' : undefined}
-                onChange={(volume) => {
-                  setDesktop({
-                    ...desktop,
-                    wallpaper: { ...wallpaper, volume },
-                  });
-                  saveVolume(volume);
-                }}
-              />
-            </div>
-          )}
-        </Picture>
-
-        <Picture title="Lock screen" wallpaper={lockScreen}>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            onClick={() =>
-              void change(() => chooseProfileWallpaper(id, 'lock'))
-            }
-          >
-            Choose picture
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            onClick={() => setChoosing('lock')}
-          >
-            My wallpapers
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link to={`/wallpapers?theme=${id}&find=pictures`}>Find more</Link>
-          </Button>
-          {wallpaper && (
+      <div className="split">
+        <div className="pictures">
+          <Picture title="Desktop" wallpaper={wallpaper}>
             <Button
               variant="outline"
               size="sm"
               disabled={disabled}
-              onClick={() =>
-                void changeLock(wallpaper.engineTitle !== null, () =>
-                  copyWallpaperToLockScreen(id),
-                )
-              }
+              onClick={() => setChoosing('desktop')}
             >
-              Same as desktop
+              My wallpapers
             </Button>
-          )}
-          {lockScreen && (
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/wallpapers?theme=${id}`}>Find more</Link>
+            </Button>
             <Button
-              variant="ghost"
-              size="sm"
+              variant="outline"
+              size="icon-sm"
+              aria-label="Choose a picture file"
+              title="Choose a picture file"
               disabled={disabled}
               onClick={() =>
-                void change(() => removeProfileWallpaper(id, 'lock'))
+                void change(() => chooseProfileWallpaper(id, 'desktop'))
               }
             >
-              Do not change
+              <FolderOpen />
             </Button>
-          )}
-          {takingPicture && (
-            <p role="status" className="muted w-full">
-              Taking a picture of the wallpaper…
-            </p>
-          )}
-        </Picture>
-      </div>
+            {wallpaper && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={disabled}
+                onClick={() =>
+                  void change(() => removeProfileWallpaper(id, 'desktop'))
+                }
+              >
+                Do not change
+              </Button>
+            )}
+            {wallpaper?.volume != null && (
+              <div className="mt-2 w-full">
+                <Slider
+                  label="Sound"
+                  value={wallpaper.volume}
+                  valueText={wallpaper.volume === 0 ? 'Off' : undefined}
+                  onChange={(volume) => {
+                    setDesktop({
+                      ...desktop,
+                      wallpaper: { ...wallpaper, volume },
+                    });
+                    saveVolume(volume);
+                  }}
+                />
+              </div>
+            )}
+          </Picture>
 
-      <section className="card mt-4 grid gap-6 p-5 md:grid-cols-2">
-        <Choice
-          legend="Windows mode"
-          options={MODES}
-          value={mode}
-          onChange={(value) => changeColors({ mode: value })}
-        />
-
-        <div className="flex flex-wrap items-end gap-3">
-          <Choice
-            legend="Accent color"
-            options={ACCENTS}
-            value={accent !== null}
-            onChange={(own) =>
-              changeColors({ accent: own ? FIRST_ACCENT : null })
-            }
-          />
-          {accent && (
-            <ColorButton
-              label="Accent color"
-              className="w-37"
-              value={accent}
-              onChange={(next) => changeColors({ accent: next })}
-            />
-          )}
+          <Picture title="Lock screen" wallpaper={lockScreen}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              onClick={() => setChoosing('lock')}
+            >
+              My wallpapers
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/wallpapers?theme=${id}&find=pictures`}>
+                Find more
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="Choose a picture file"
+              title="Choose a picture file"
+              disabled={disabled}
+              onClick={() =>
+                void change(() => chooseProfileWallpaper(id, 'lock'))
+              }
+            >
+              <FolderOpen />
+            </Button>
+            {wallpaper && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                onClick={() =>
+                  void changeLock(wallpaper.engineTitle !== null, () =>
+                    copyWallpaperToLockScreen(id),
+                  )
+                }
+              >
+                Same as desktop
+              </Button>
+            )}
+            {lockScreen && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={disabled}
+                onClick={() =>
+                  void change(() => removeProfileWallpaper(id, 'lock'))
+                }
+              >
+                Do not change
+              </Button>
+            )}
+            {takingPicture && (
+              <p role="status" className="muted w-full">
+                Taking a picture of the wallpaper…
+              </p>
+            )}
+          </Picture>
         </div>
 
-        <Choice
-          legend="Windows transparency"
-          options={TRANSPARENCY}
-          value={transparency}
-          onChange={(value) => changeColors({ transparency: value })}
-        />
-        <p className="self-end text-muted-foreground">
-          Windows can only turn this on or off. How transparent panels are can
-          be set for Smooth.
-        </p>
-      </section>
+        <div className="flex flex-col gap-4">
+          <section className="card rows" aria-label="Windows look">
+            <Setting label="Windows mode">
+              <Choice
+                legend="Windows mode"
+                hideLegend
+                options={MODES}
+                value={mode}
+                onChange={(value) => changeColors({ mode: value })}
+              />
+            </Setting>
+            <Setting label="Accent color">
+              <Choice
+                legend="Accent color"
+                hideLegend
+                options={ACCENTS}
+                value={accent !== null}
+                onChange={(own) =>
+                  changeColors({ accent: own ? FIRST_ACCENT : null })
+                }
+              />
+              {accent && (
+                <ColorButton
+                  label="Accent color"
+                  className="w-37"
+                  value={accent}
+                  onChange={(next) => changeColors({ accent: next })}
+                />
+              )}
+            </Setting>
+            <Setting label="Transparency">
+              <Choice
+                legend="Transparency"
+                hideLegend
+                options={TRANSPARENCY}
+                value={transparency}
+                onChange={(value) => changeColors({ transparency: value })}
+              />
+            </Setting>
+          </section>
 
-      <SmoothSettings id={id} active={active} saved={desktop.smooth} />
+          <SmoothSettings id={id} active={active} saved={desktop.smooth} />
 
-      <p className="small muted mt-4">
-        Anything set to “Do not change” stays the way the previous theme left
-        it.
-      </p>
+          <p className="small muted">
+            Anything set to “Do not change” stays the way the previous theme
+            left it.
+          </p>
+        </div>
+      </div>
     </>
   );
 }
@@ -306,14 +318,19 @@ function Picture({
           </p>
         )}
       </div>
-      <div className="p-4">
-        <h2 className="lab">{title}</h2>
-        {wallpaper?.engineTitle && (
-          <p className="mt-1 truncate text-sm text-muted-foreground">
-            Wallpaper Engine: {wallpaper.engineTitle}
-          </p>
-        )}
-        <div className="mt-3 flex flex-wrap gap-2">{children}</div>
+      <div className="px-3.5 pt-3 pb-3.5">
+        <div className="flex items-center gap-3">
+          <h2 className="lab flex-1 whitespace-nowrap">{title}</h2>
+          {wallpaper?.engineTitle && (
+            <span
+              className="small muted truncate"
+              title={`Wallpaper Engine: ${wallpaper.engineTitle}`}
+            >
+              {wallpaper.engineTitle}
+            </span>
+          )}
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-1.5">{children}</div>
       </div>
     </section>
   );

@@ -222,6 +222,22 @@ pub fn update_profile_lighting(
     store.update_lighting(id, &registry.snapshot().devices)
 }
 
+/// Goes back to the saved lights and leaves everything else alone. Returns a
+/// list of problems. Missing devices are none, because nothing changed there.
+#[tauri::command(async)]
+pub fn restore_profile_lighting(
+    app: AppHandle,
+    registry: State<'_, AdapterRegistry>,
+    store: State<'_, ProfileStore>,
+    id: u32,
+) -> Result<Vec<String>, String> {
+    let entries = store.entries(id)?;
+    let (_, rejected) = profiles::apply_connected(&registry, &entries, |answer| {
+        let _ = app.emit(LIGHT_ANSWER, answer);
+    });
+    Ok(rejected)
+}
+
 #[tauri::command(async)]
 pub fn rename_profile(store: State<'_, ProfileStore>, id: u32, name: String) -> Result<(), String> {
     store.rename(id, &name)

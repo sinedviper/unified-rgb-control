@@ -4,6 +4,7 @@ import {
   applyProfile,
   createProfile,
   getProfiles,
+  restoreProfileLighting,
   updateProfileLighting,
   type Profile,
   type Profiles,
@@ -36,12 +37,32 @@ interface ProfileState {
   ) => Promise<boolean>;
   /** Keeps the current lights in a theme. */
   saveLights: (id: number) => Promise<boolean>;
+  /** Goes back to the lights of the active theme. */
+  undoLights: (id: number) => Promise<void>;
   /** The new theme is active, because the devices show its lights. */
   create: (name: string) => Promise<boolean>;
 }
 
 function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Marks the lamps that a theme will change. */
+function waitForLights(theme: Profile | undefined) {
+  const { devices } = useDeviceStore.getState();
+  const lampStates = lampStatesOf(themeRig(theme?.lights ?? [], devices));
+  useDeviceStore.setState({ lampStates });
+  return lampStates;
+}
+
+/** After a theme has changed the lights. */
+async function showNewLights(worked: boolean) {
+  if (worked) useDeviceStore.setState({ unsavedLights: false, failed: null });
+  await useDeviceStore.getState().refresh();
+  useDeviceStore.getState().stopWaiting();
+  useDeviceStore.setState(({ lightsVersion }) => ({
+    lightsVersion: lightsVersion + 1,
+  }));
 }
 
 export const useProfileStore = create<ProfileState>((set, get) => ({
@@ -90,9 +111,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
   applyNow: async (id) => {
     if (get().busy !== null) return;
     const theme = get().data?.profiles.find((p) => p.id === id);
-    const { devices, refresh } = useDeviceStore.getState();
-    const lampStates = lampStatesOf(themeRig(theme?.lights ?? [], devices));
-    useDeviceStore.setState({ lampStates });
+    const lampStates = waitForLights(theme);
     set({
       asking: null,
       partial: null,
@@ -102,9 +121,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
     const worked = await get().run(id, async () => {
       problems = await applyProfile(id);
     });
-    if (worked) useDeviceStore.setState({ unsavedLights: false });
-    await refresh();
-    useDeviceStore.getState().stopWaiting();
+    await showNewLights(worked);
     set({
       applying: null,
       partial: problems.length > 0 ? { id, problems } : null,
@@ -120,6 +137,13 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
       useDeviceStore.setState({ unsavedLights: false });
     }
     return worked;
+  },
+
+  undoLights: async (id) => {
+    if (get().busy !== null) return;
+    waitForLights(get().data?.profiles.find((p) => p.id === id));
+    const worked = await get().run(id, () => restoreProfileLighting(id));
+    await showNewLights(worked);
   },
 
   create: async (name) => {

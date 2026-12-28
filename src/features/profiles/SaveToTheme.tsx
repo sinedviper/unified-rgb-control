@@ -1,12 +1,17 @@
+import { Plus, Save, Undo2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { CommitLine } from '@/components/ui/commit-line';
+import { useDeviceStore } from '@/stores/deviceStore';
 import { useProfileStore } from '@/stores/profileStore';
+import { NewTheme } from './ThemeDialogs';
 
-/** Lets the user keep the current lighting in the active theme. */
+/** Lets the user keep the current lights in the active theme, or undo them. */
 export function SaveToTheme() {
-  const { data, busy, saveLights } = useProfileStore();
+  const { data, busy, saveLights, undoLights } = useProfileStore();
+  const unsaved = useDeviceStore((state) => state.unsavedLights);
   const [saved, setSaved] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     if (!saved) return;
@@ -15,31 +20,39 @@ export function SaveToTheme() {
   }, [saved]);
 
   const theme = data?.profiles.find((p) => p.id === data.active);
-
+  if (!theme) {
+    return (
+      <CommitLine bar mode="homeless">
+        <Button disabled={busy !== null} onClick={() => setCreating(true)}>
+          <Plus />
+          New theme
+        </Button>
+        {creating && <NewTheme onClose={() => setCreating(false)} />}
+      </CommitLine>
+    );
+  }
+  if (!unsaved) {
+    return (
+      <CommitLine bar mode={saved ? 'saved' : 'lights'} name={theme.name} />
+    );
+  }
   return (
-    <div className="card row mb-5">
-      <p className="min-w-0 flex-1">
-        <strong className="font-semibold">
-          Changes reach your devices at once
-        </strong>{' '}
-        <span className="muted">
-          {theme
-            ? `and wait here until you save them to ${theme.name}.`
-            : 'but no theme is active to keep them.'}
-        </span>
-      </p>
-      {theme ? (
-        <Button
-          disabled={busy !== null}
-          onClick={async () => setSaved(await saveLights(theme.id))}
-        >
-          {saved ? 'Saved' : 'Save to theme'}
-        </Button>
-      ) : (
-        <Button asChild>
-          <Link to="/themes">New theme</Link>
-        </Button>
-      )}
-    </div>
+    <CommitLine bar mode="unsaved" name={theme.name}>
+      <Button
+        variant="ghost"
+        disabled={busy !== null}
+        onClick={() => void undoLights(theme.id)}
+      >
+        <Undo2 />
+        Undo changes
+      </Button>
+      <Button
+        disabled={busy !== null}
+        onClick={async () => setSaved(await saveLights(theme.id))}
+      >
+        <Save />
+        Save to theme
+      </Button>
+    </CommitLine>
   );
 }

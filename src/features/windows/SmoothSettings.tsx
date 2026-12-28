@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Choice } from '@/components/ui/choice';
 import { ColorButton } from '@/components/ui/color-button';
+import { CommitLine } from '@/components/ui/commit-line';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -11,6 +12,7 @@ import {
   type SmoothLook,
 } from '@/services/backend';
 import { useProfileStore } from '@/stores/profileStore';
+import { Setting } from './Setting';
 import { useDelayed } from './useDelayed';
 
 const THEMES: { value: SmoothLook['theme']; label: string }[] = [
@@ -45,7 +47,8 @@ export function SmoothSettings({
   active: boolean;
   saved: SmoothLook | null;
 }) {
-  const { run, busy } = useProfileStore();
+  const { run, busy, data } = useProfileStore();
+  const name = data?.profiles.find((p) => p.id === id)?.name;
   const [look, setLook] = useState(saved);
   const [current, setCurrent] = useState<SmoothLook | null>(null);
   const [save, saveNow] = useDelayed(
@@ -74,85 +77,101 @@ export function SmoothSettings({
     change({ ...look!, ...changes });
   }
 
+  // Smooth keeps its look until it has restarted.
+  const waits =
+    active && look && JSON.stringify(look) !== JSON.stringify(current);
+
   return (
-    <section className="card mt-4 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="h2">Smooth taskbar</h2>
-        <span className="flex items-center gap-3">
-          Change with this theme
-          <Switch
-            label="Change Smooth with this theme"
-            checked={look !== null}
-            onChange={(on) => change(on ? current : null)}
-          />
-        </span>
+    <section className="card rows" aria-label="Smooth taskbar">
+      <div className="row">
+        <div className="min-w-0 flex-1">
+          <h2 className="lab">Smooth taskbar</h2>
+          <p className="small muted">
+            Changes wait here, because Smooth restarts for a moment.
+          </p>
+        </div>
+        <span className="small">Change with this theme</span>
+        <Switch
+          label="Change Smooth with this theme"
+          checked={look !== null}
+          onChange={(on) => change(on ? current : null)}
+        />
       </div>
 
       {look && (
         <>
-          <div className="mt-5 grid gap-6 md:grid-cols-2">
+          <Setting label="Theme">
             <Choice
-              legend="Theme"
+              legend="Theme of Smooth"
+              hideLegend
               options={THEMES}
               value={look.theme}
               onChange={(theme) => edit({ theme })}
             />
-            <div className="flex flex-wrap items-end gap-3">
-              <Choice
-                legend="Accent color"
-                options={ACCENTS}
-                value={look.accent.type}
-                onChange={(type) =>
-                  edit({
-                    accent:
-                      type === 'color'
-                        ? { type, color: [120, 210, 255] }
-                        : { type },
-                  })
-                }
+          </Setting>
+          <Setting label="Accent color">
+            <Choice
+              legend="Accent color of Smooth"
+              hideLegend
+              options={ACCENTS}
+              value={look.accent.type}
+              onChange={(type) =>
+                edit({
+                  accent:
+                    type === 'color'
+                      ? { type, color: [120, 210, 255] }
+                      : { type },
+                })
+              }
+            />
+            {look.accent.type === 'color' && (
+              <ColorButton
+                label="Accent color of Smooth"
+                className="w-37"
+                value={look.accent.color}
+                onChange={(color) => edit({ accent: { type: 'color', color } })}
               />
-              {look.accent.type === 'color' && (
-                <ColorButton
-                  label="Accent color of Smooth"
-                  className="w-37"
-                  value={look.accent.color}
-                  onChange={(color) =>
-                    edit({ accent: { type: 'color', color } })
-                  }
-                />
-              )}
-            </div>
+            )}
+          </Setting>
+          <Setting label="Seen through panels">
             <Choice
               legend="Seen through panels"
+              hideLegend
               options={GLASS}
               value={look.glass}
               onChange={(glass) => edit({ glass })}
             />
-            {look.glass !== 'solid' && (
-              <Slider
-                label="Panel transparency"
-                min={MIN_TRANSPARENCY}
-                max={MAX_TRANSPARENCY}
-                value={100 - look.tint}
-                onChange={(value) => edit({ tint: 100 - value })}
-              />
-            )}
-          </div>
-          <div className="mt-5 flex items-center justify-between gap-4 border-t pt-4 text-muted-foreground">
-            <p>
-              Smooth restarts for a moment to change its look, so changes wait
-              until you apply them.
-            </p>
+          </Setting>
+          {look.glass !== 'solid' && (
+            <Setting label="Panel transparency">
+              <div className="flex w-full items-center gap-3.5">
+                <Slider
+                  label="Panel transparency"
+                  hideLabel
+                  min={MIN_TRANSPARENCY}
+                  max={MAX_TRANSPARENCY}
+                  value={100 - look.tint}
+                  onChange={(value) => edit({ tint: 100 - value })}
+                />
+                <span className="tn w-10 text-right">{100 - look.tint}%</span>
+              </div>
+            </Setting>
+          )}
+          <div className="row">
+            <CommitLine
+              mode={active ? (waits ? 'wait' : 'saved') : 'file'}
+              name={name}
+            />
+            <span className="flex-1" />
             {active && (
               <Button
-                size="sm"
-                disabled={busy !== null}
+                disabled={busy !== null || !waits}
                 onClick={() => {
                   saveNow();
                   void run(id, async () => {
                     await setProfileSmooth(id, look);
                     await applyProfileSmooth(id);
-                  });
+                  }).then((worked) => worked && setCurrent(look));
                 }}
               >
                 Apply to Smooth
