@@ -1,4 +1,5 @@
 import { Unplug } from 'lucide-react';
+import { t } from '@/i18n';
 import { Page } from '@/components/Page';
 import { Message, Problems } from '@/components/ui/message';
 import { Switch } from '@/components/ui/switch';
@@ -32,12 +33,12 @@ export function MousePage() {
   return (
     <Page
       title="PRO 2 LIGHTSPEED"
-      back={{ to: '/devices', label: 'Back to Devices' }}
+      back={{ to: '/devices', label: t('Back to Devices') }}
       actions={
         isWaiting && (
           <span className="tag">
             <Unplug aria-hidden />
-            Not connected
+            {t('Not connected')}
           </span>
         )
       }
@@ -45,22 +46,23 @@ export function MousePage() {
       <div className="flex max-w-225 flex-col gap-4">
         <Problems problems={problem ? [problem] : []} />
         {isWaiting && (
-          <Message kind="info" title="Waiting for the mouse">
-            Switch it on, move it or press a button to wake it.
-            {settings && ' Your changes are sent as soon as it answers.'}
+          <Message kind="info" title={t('Waiting for the mouse')}>
+            {t('Switch it on, move it or press a button to wake it.')}{' '}
+            {settings && t('Your changes are sent as soon as it answers.')}
           </Message>
         )}
         {view && (
           <div className="card row">
             <div className="flex-1">
-              <p className="lab">Set up the mouse with this app</p>
+              <p className="lab">{t('Set up the mouse with this app')}</p>
               <p className="small muted">
-                The memory of the mouse stays as it is. The app sends these
-                settings each time the mouse is switched on.
+                {t(
+                  'The memory of the mouse stays as it is. The app sends these settings each time the mouse is switched on.',
+                )}
               </p>
             </div>
             <Switch
-              label="Set up the mouse with this app"
+              label={t('Set up the mouse with this app')}
               checked={settings !== null}
               // It starts with the levels in the mouse.
               disabled={isWaiting && !settings}

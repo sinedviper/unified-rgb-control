@@ -1,3 +1,4 @@
+import { errorText, t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Message } from '@/components/ui/message';
 import { themeRig } from '@/features/lamps/rig';
@@ -9,13 +10,13 @@ import { useProfileStore } from '@/stores/profileStore';
 export function ApplyMessage() {
   const { data, applying, partial, applyNow, closePartial } = useProfileStore();
   const nameOf = (id: number) =>
-    data?.profiles.find((p) => p.id === id)?.name ?? 'The theme';
+    data?.profiles.find((p) => p.id === id)?.name ?? t('The theme');
 
   if (applying) {
     return (
       <Message
         kind="busy"
-        title={`Applying ${nameOf(applying.id)}`}
+        title={t('Applying {name}', { name: nameOf(applying.id) })}
         className="toast"
       >
         <Progress lights={applying.lights} />
@@ -35,13 +36,13 @@ export function ApplyMessage() {
           variant="outline"
           onClick={() => void applyNow(theme.id)}
         >
-          Try again
+          {t('Try again')}
         </Button>
       }
       onClose={closePartial}
     >
       {partial.problems.map((problem) => (
-        <p key={problem}>{problem}</p>
+        <p key={problem}>{errorText(problem)}</p>
       ))}
     </Message>
   );
@@ -53,8 +54,11 @@ function Progress({ lights }: { lights: number }) {
       Object.values(lampStates).filter((state) => state === 'waiting').length,
   );
   return waiting > 0
-    ? `${lights - waiting} of ${lights} lights have answered`
-    : 'The lights are done. Now the display, Windows and the fans.';
+    ? t('{count} of {lights} lights have answered', {
+        count: lights - waiting,
+        lights,
+      })
+    : t('The lights are done. Now the display, Windows and the fans.');
 }
 
 /** Names the device if it is only one. */
@@ -66,7 +70,7 @@ function Title({ theme }: { theme: Profile }) {
   );
   const what =
     silent.length === 1
-      ? `${silent[0].name} did not answer`
-      : 'not everything worked';
-  return `${theme.name} is on, but ${what}`;
+      ? t('{name} did not answer', { name: silent[0].name })
+      : t('not everything worked');
+  return t('{name} is on, but {what}', { name: theme.name, what });
 }

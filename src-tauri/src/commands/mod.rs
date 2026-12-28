@@ -22,6 +22,7 @@ use crate::{
     desktop::{self, Desktop, Wallpaper, engine, smooth},
     devices::{AdapterRegistry, DeviceSnapshot, Lighting},
     fans::{self, Fans, FansView, curve::Curves},
+    language::{self, BACKUP, LanguageChoice, LanguageView, PICTURES, PICTURES_AND_VIDEOS},
     mouse::{self, Mouse},
     ocypus::Lcd,
     overlay::Layer,
@@ -294,7 +295,7 @@ pub fn choose_profile_picture(
         .dialog()
         .file()
         .add_filter(
-            "Pictures and videos",
+            language::word(&app, PICTURES_AND_VIDEOS),
             &["png", "jpg", "jpeg", "webp", "gif", "bmp", "webm"],
         )
         .blocking_pick_file()
@@ -460,7 +461,10 @@ pub fn choose_profile_wallpaper(
     let Some(file) = app
         .dialog()
         .file()
-        .add_filter("Pictures", &["png", "jpg", "jpeg", "webp", "bmp"])
+        .add_filter(
+            language::word(&app, PICTURES),
+            &["png", "jpg", "jpeg", "webp", "bmp"],
+        )
         .blocking_pick_file()
     else {
         return Ok(false);
@@ -486,7 +490,10 @@ pub fn get_saved_wallpapers(store: State<'_, ProfileStore>) -> Vec<SavedWallpape
 pub fn add_wallpapers(app: AppHandle, store: State<'_, ProfileStore>) -> Vec<String> {
     app.dialog()
         .file()
-        .add_filter("Pictures", &["png", "jpg", "jpeg", "webp", "bmp"])
+        .add_filter(
+            language::word(&app, PICTURES),
+            &["png", "jpg", "jpeg", "webp", "bmp"],
+        )
         .blocking_pick_files()
         .unwrap_or_default()
         .into_iter()
@@ -726,7 +733,7 @@ pub fn export_backup(
     let Some(file) = app
         .dialog()
         .file()
-        .add_filter("Backup", &["zip"])
+        .add_filter(language::word(&app, BACKUP), &["zip"])
         .set_file_name(file_name)
         .blocking_save_file()
     else {
@@ -742,7 +749,7 @@ pub fn export_backup(
 pub fn choose_backup(app: AppHandle) -> Result<Option<Summary>, String> {
     app.dialog()
         .file()
-        .add_filter("Backup", &["zip"])
+        .add_filter(language::word(&app, BACKUP), &["zip"])
         .blocking_pick_file()
         .map(|file| backup::summary(file.into_path().map_err(|e| e.to_string())?))
         .transpose()
@@ -864,6 +871,26 @@ pub fn set_fan_helper(
         fans.forget();
         store.select_fans(None)?;
     }
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn get_language(store: State<'_, ProfileStore>) -> LanguageView {
+    let choice = store.language();
+    LanguageView {
+        choice,
+        language: choice.language(),
+    }
+}
+
+#[tauri::command(async)]
+pub fn set_language(
+    app: AppHandle,
+    store: State<'_, ProfileStore>,
+    choice: LanguageChoice,
+) -> Result<(), String> {
+    store.set_language(choice)?;
+    language::apply(&app);
     Ok(())
 }
 

@@ -1,5 +1,6 @@
 import { Plus, Save, Undo2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { CommitLine } from '@/components/ui/commit-line';
 import { useDeviceStore } from '@/stores/deviceStore';
@@ -25,7 +26,7 @@ export function SaveToTheme() {
       <CommitLine bar mode="homeless">
         <Button disabled={busy !== null} onClick={() => setCreating(true)}>
           <Plus />
-          New theme
+          {t('New theme')}
         </Button>
         {creating && <NewTheme onClose={() => setCreating(false)} />}
       </CommitLine>
@@ -44,14 +45,14 @@ export function SaveToTheme() {
         onClick={() => void undoLights(theme.id)}
       >
         <Undo2 />
-        Undo changes
+        {t('Undo changes')}
       </Button>
       <Button
         disabled={busy !== null}
         onClick={async () => setSaved(await saveLights(theme.id))}
       >
         <Save />
-        Save to theme
+        {t('Save to theme')}
       </Button>
     </CommitLine>
   );

@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { t, tName } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
 import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ import {
   type Desktop,
   type EngineWallpaper,
   type SavedWallpaper,
+  type WindowsScreen,
 } from '@/services/backend';
 import { ScreenButton, TAKING_PICTURE } from './ScreenButton';
 import type { Target } from './target';
@@ -108,7 +110,7 @@ export function SavedWallpapers({
 
   async function change(
     action: () => Promise<string[] | void>,
-    done: string | null,
+    done: WindowsScreen | null,
   ) {
     await run(action, done);
     await Promise.all([loadSaved(), loadDesktop()]);
@@ -117,8 +119,8 @@ export function SavedWallpapers({
   function usedOn(file: string) {
     const isDesktop = desktop?.wallpaper?.file === file;
     const isLock = desktop?.lockScreen?.file === file;
-    if (isDesktop) return isLock ? 'Desktop and lock screen' : 'Desktop';
-    return isLock ? 'Lock screen' : undefined;
+    if (isDesktop) return isLock ? t('Desktop and lock screen') : t('Desktop');
+    return isLock ? t('Lock screen') : undefined;
   }
 
   const words = text.trim().toLowerCase();
@@ -141,7 +143,7 @@ export function SavedWallpapers({
   if (error) {
     return (
       <LoadError
-        what="your wallpapers"
+        title={t('Could not read your wallpapers')}
         error={error}
         onRetry={() => {
           setError(null);
@@ -158,16 +160,17 @@ export function SavedWallpapers({
     <>
       {deleting && (
         <ConfirmDialog
-          title="Delete this picture?"
-          action="Delete picture"
+          title={t('Delete this picture?')}
+          action={t('Delete picture')}
           busy={busy}
           onConfirm={() => change(() => deleteWallpaper(deleting.file), null)}
           onClose={() => setDeleting(null)}
         >
           {deleting.usedBy.length > 0
-            ? `It is also taken out of ${deleting.usedBy.join(', ')}. `
-            : 'The copy in this app is deleted. '}
-          This cannot be undone.
+            ? t('It is also taken out of {names}. This cannot be undone.', {
+                names: deleting.usedBy.join(', '),
+              })
+            : t('The copy in this app is deleted. This cannot be undone.')}
         </ConfirmDialog>
       )}
       <WallpaperGrid>
@@ -179,26 +182,26 @@ export function SavedWallpapers({
               preview={preview}
               icon={Image}
               title={pictureTitle(picture)}
-              detail={`Picture, ${width} × ${height}`}
+              detail={t('Picture, {width} × {height}', { width, height })}
               used={usedOn(file)}
             >
               <ScreenButton
-                screen="Desktop"
+                screen="desktop"
                 disabled={busy || id === null}
                 onClick={() =>
                   void change(
                     () => setSavedWallpaper(id!, 'desktop', file),
-                    'Desktop',
+                    'desktop',
                   )
                 }
               />
               <ScreenButton
-                screen="Lock screen"
+                screen="lock"
                 disabled={busy || id === null}
                 onClick={() =>
                   void change(
                     () => setSavedWallpaper(id!, 'lock', file),
-                    'Lock screen',
+                    'lock',
                   )
                 }
               />
@@ -206,8 +209,8 @@ export function SavedWallpapers({
               <Button
                 size="icon-sm"
                 variant="outline"
-                aria-label="Delete this picture"
-                title="Delete"
+                aria-label={t('Delete this picture')}
+                title={t('Delete')}
                 disabled={busy}
                 onClick={() => setDeleting(picture)}
               >
@@ -222,26 +225,23 @@ export function SavedWallpapers({
             preview={preview}
             icon={KIND_ICONS[kind]}
             title={title}
-            detail={`Wallpaper Engine, ${kind}`}
+            detail={t('Wallpaper Engine, {kind}', { kind: tName(kind) })}
             used={usedOn(file)}
-            busy={working === file && TAKING_PICTURE}
+            busy={working === file && t(TAKING_PICTURE)}
           >
             <ScreenButton
-              screen="Desktop"
+              screen="desktop"
               disabled={busy || id === null}
               onClick={() =>
-                void change(() => setEngineWallpaper(id!, file), 'Desktop')
+                void change(() => setEngineWallpaper(id!, file), 'desktop')
               }
             />
             <ScreenButton
-              screen="Lock screen"
+              screen="lock"
               disabled={busy || id === null}
               onClick={async () => {
                 setWorking(file);
-                await change(
-                  () => setEngineLockScreen(id!, file),
-                  'Lock screen',
-                );
+                await change(() => setEngineLockScreen(id!, file), 'lock');
                 setWorking(null);
               }}
             />
@@ -250,9 +250,11 @@ export function SavedWallpapers({
               size="icon-sm"
               variant="outline"
               aria-label={
-                hidden ? `Put ${title} back` : `Take ${title} off this list`
+                hidden
+                  ? t('Put {title} back', { title })
+                  : t('Take {title} off this list', { title })
               }
-              title={hidden ? 'Put back' : 'Take off this list'}
+              title={hidden ? t('Put back') : t('Take off this list')}
               disabled={busy}
               onClick={() => void hide(file, !hidden)}
             >
@@ -262,8 +264,8 @@ export function SavedWallpapers({
               <Button
                 size="icon-sm"
                 variant="outline"
-                aria-label={`Unsubscribe from ${title} in Steam`}
-                title="Unsubscribe in Steam"
+                aria-label={t('Unsubscribe from {title} in Steam', { title })}
+                title={t('Unsubscribe in Steam')}
                 disabled={busy}
                 onClick={() => void run(() => openInSteam(workshopId), null)}
               >
@@ -277,33 +279,39 @@ export function SavedWallpapers({
         (isFiltered ? (
           <NothingFound text={text} onClear={onClear}>
             <Button variant="outline" onClick={onFind}>
-              Find pictures
+              {t('Find pictures')}
             </Button>
           </NothingFound>
         ) : (
           <EmptyState
             icon={Image}
-            title="No wallpapers yet"
-            action={<Button onClick={onFind}>Find pictures</Button>}
+            title={t('No wallpapers yet')}
+            action={<Button onClick={onFind}>{t('Find pictures')}</Button>}
           >
-            Add pictures from your PC, or look for new ones.
+            {t('Add pictures from your PC, or look for new ones.')}
           </EmptyState>
         ))}
       <div className="small mt-6 flex flex-col items-center gap-3 text-center">
         {hidden > 0 && (
           <span className="flex items-center gap-3">
             <Switch
-              label="Show wallpapers taken off this list"
+              label={t('Show wallpapers taken off this list')}
               checked={showHidden}
               onChange={setShowHidden}
             />
-            Show wallpapers taken off this list ({hidden})
+            {t('Show wallpapers taken off this list ({count})', {
+              count: hidden,
+            })}
           </span>
         )}
         <p className="muted">
           {engine === null
-            ? 'Wallpaper Engine is not running, so its wallpapers are not listed.'
-            : 'To delete the files of a Wallpaper Engine wallpaper, unsubscribe in Steam.'}
+            ? t(
+                'Wallpaper Engine is not running, so its wallpapers are not listed.',
+              )
+            : t(
+                'To delete the files of a Wallpaper Engine wallpaper, unsubscribe in Steam.',
+              )}
         </p>
       </div>
     </>
@@ -311,5 +319,7 @@ export function SavedWallpapers({
 }
 
 function pictureTitle({ usedBy }: SavedWallpaper) {
-  return usedBy.length > 0 ? `Used by ${usedBy.join(', ')}` : 'Saved picture';
+  return usedBy.length > 0
+    ? t('Used by {names}', { names: usedBy.join(', ') })
+    : t('Saved picture');
 }

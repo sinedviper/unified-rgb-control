@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
@@ -27,8 +28,8 @@ export function NewTheme({ onClose }: { onClose: () => void }) {
 
   return (
     <NameDialog
-      title="New theme"
-      confirm="Create theme"
+      title={t('New theme')}
+      confirm={t('Create theme')}
       onClose={onClose}
       onConfirm={async (name) => {
         const worked = await create(name);
@@ -39,8 +40,9 @@ export function NewTheme({ onClose }: { onClose: () => void }) {
       }}
     >
       <p className="muted">
-        It starts with the lights you have on now. Add a display picture and a
-        Windows look next.
+        {t(
+          'It starts with the lights you have on now. Add a display picture and a Windows look next.',
+        )}
       </p>
       <RigStrip rig={currentRig(devices)} />
     </NameDialog>
@@ -51,8 +53,8 @@ export function RenameTheme({ theme: { id, name }, onClose }: Props) {
   const { run } = useProfileStore();
   return (
     <NameDialog
-      title={`Rename ${name}`}
-      confirm="Rename"
+      title={t('Rename {name}', { name })}
+      confirm={t('Rename')}
       name={name}
       onClose={onClose}
       onConfirm={async (next) => {
@@ -94,7 +96,7 @@ export function NameDialog({
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button disabled={disabled} onClick={() => void submit()}>
             {confirm}
@@ -103,8 +105,8 @@ export function NameDialog({
       }
     >
       <Field
-        label="Name"
-        placeholder="Name"
+        label={t('Name')}
+        placeholder={t('Name')}
         data-first
         maxLength={40}
         value={name}
@@ -124,12 +126,12 @@ export function ReplaceLights({ theme, onClose }: Props) {
   const before = themeRig(theme.lights, devices);
   return (
     <Dialog
-      title={`Replace the colors of ${theme.name}?`}
+      title={t('Replace the colors of {name}?', { name: theme.name })}
       onClose={onClose}
       footer={
         <>
           <Button data-first variant="outline" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             disabled={busy !== null}
@@ -138,15 +140,15 @@ export function ReplaceLights({ theme, onClose }: Props) {
               onClose();
             }}
           >
-            Replace colors
+            {t('Replace colors')}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-2">
-        <span className="small muted">Now</span>
+        <span className="small muted">{t('Now')}</span>
         <RigStrip rig={before} />
-        <span className="small muted mt-1.5">After</span>
+        <span className="small muted mt-1.5">{t('After')}</span>
         <RigStrip
           rig={[
             ...currentRig(devices),
@@ -169,12 +171,12 @@ export function DeleteTheme({
   const { id, name } = theme;
   return (
     <Dialog
-      title={`Delete ${name}?`}
+      title={t('Delete {name}?', { name })}
       onClose={onClose}
       footer={
         <>
           <Button data-first variant="outline" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             variant="destructive"
@@ -184,14 +186,17 @@ export function DeleteTheme({
               onClose();
             }}
           >
-            <span className="max-w-50 truncate">Delete {name}</span>
+            <span className="max-w-50 truncate">
+              {t('Delete {name}', { name })}
+            </span>
           </Button>
         </>
       }
     >
       <p className="muted">
-        Its colors, display and Windows look are removed. Your PC keeps the look
-        it has now. This cannot be undone.
+        {t(
+          'Its colors, display and Windows look are removed. Your PC keeps the look it has now. This cannot be undone.',
+        )}
       </p>
       <div className="grid grid-cols-[120px_1fr] items-center gap-3.5">
         <Lcd theme={theme} display={display} />

@@ -1,6 +1,7 @@
 import { cn } from 'cn';
 import { Check, ImageOff, RefreshCw, Search } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { errorText, t } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Message } from '@/components/ui/message';
@@ -69,7 +70,7 @@ export function WallpaperCard({
 /** Stands in for the first cards while they are loading. */
 export function LoadingCards() {
   return (
-    <div className="wgrid" role="status" aria-label="Loading">
+    <div className="wgrid" role="status" aria-label={t('Loading')}>
       {Array.from({ length: 8 }, (_, index) => (
         <div key={index}>
           <div className="skel aspect-video rounded-lg" />
@@ -97,20 +98,22 @@ export function NothingFound({
     <EmptyState
       icon={Search}
       title={
-        text.trim() ? `Nothing found for “${text.trim()}”` : 'Nothing found'
+        text.trim()
+          ? t('Nothing found for “{text}”', { text: text.trim() })
+          : t('Nothing found')
       }
       action={
         <div className="flex flex-wrap justify-center gap-2">
           {onClear && (
             <Button variant="outline" onClick={onClear}>
-              Clear search
+              {t('Clear search')}
             </Button>
           )}
           {children}
         </div>
       }
     >
-      Check the spelling, or use fewer filters.
+      {t('Check the spelling, or use fewer filters.')}
     </EmptyState>
   );
 }
@@ -143,7 +146,7 @@ export function SearchEnd({
     if (count === 0) return <LoadingCards />;
     return (
       <p role="status" className="muted mt-6 text-center">
-        Searching…
+        {t('Searching…')}
       </p>
     );
   }
@@ -151,16 +154,16 @@ export function SearchEnd({
     return (
       <Message
         kind="error"
-        title={`${site} did not answer`}
+        title={t('{site} did not answer', { site })}
         className={cn(count > 0 && 'mt-6')}
         action={
           <Button variant="outline" onClick={onMore}>
             <RefreshCw />
-            Try again
+            {t('Try again')}
           </Button>
         }
       >
-        {error} {note}
+        {errorText(error)} {note}
       </Message>
     );
   }
@@ -169,7 +172,7 @@ export function SearchEnd({
   return (
     <div className="mt-6 text-center">
       <Button variant="outline" onClick={onMore}>
-        Show more
+        {t('Show more')}
       </Button>
     </div>
   );

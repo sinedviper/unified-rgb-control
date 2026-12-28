@@ -3,6 +3,7 @@ pub mod commands;
 pub mod desktop;
 pub mod devices;
 pub mod fans;
+pub mod language;
 pub mod mouse;
 pub mod ocypus;
 pub mod overlay;
@@ -141,6 +142,8 @@ pub fn run() {
             commands::choose_backup,
             commands::import_backup,
             commands::get_readings,
+            commands::get_language,
+            commands::set_language,
             commands::get_window_look,
             commands::set_glass,
             commands::get_disks,

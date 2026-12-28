@@ -1,5 +1,6 @@
 import { cn } from 'cn';
 import { useRef } from 'react';
+import { t } from '@/i18n';
 import type {
   CropSource,
   DisplaySize,
@@ -99,7 +100,9 @@ export function DisplayCanvas({
         <button
           key={layer.id}
           type="button"
-          aria-label={`${layerName(layer)}. Move it with the arrow keys.`}
+          aria-label={t('{name}. Move it with the arrow keys.', {
+            name: layerName(layer),
+          })}
           aria-pressed={layer.id === selected}
           className="absolute cursor-move leading-none whitespace-pre outline-offset-6 outline-white focus-visible:outline-2 aria-pressed:shadow-[0_0_0_9px_rgb(0_0_0/0.55)] aria-pressed:outline-2"
           style={{
@@ -113,7 +116,7 @@ export function DisplayCanvas({
           onPointerDown={(event) => startDrag(event, layer)}
           onFocus={() => onSelect(layer.id)}
           onKeyDown={(event) => {
-            if (event.key === 'Delete') onDelete?.(layer.id);
+            if (event.key === t('Delete')) onDelete?.(layer.id);
             const step = ARROWS[event.key];
             if (!step) return;
             event.preventDefault();

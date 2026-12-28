@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Problems } from '@/components/ui/message';
@@ -69,29 +70,29 @@ export function CropDialog({
 
   return (
     <Dialog
-      title="Choose the visible area"
+      title={t('Choose the visible area')}
       width={600}
       onClose={onClose}
       footer={
         <>
           <Button data-first variant="outline" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button disabled={!crop || busy !== null} onClick={() => void save()}>
-            Use this area
+            {t('Use this area')}
           </Button>
         </>
       }
     >
       <p className="muted">
-        {source ? describe(source) : 'Reading the picture…'}
+        {source ? describe(source) : t('Reading the picture…')}
       </p>
       {error && <Problems problems={[error]} />}
       {source && crop && (
         <>
           <CropArea source={source} crop={crop} onChange={setCrop} />
           <Slider
-            label="Zoom"
+            label={t('Zoom')}
             min={100}
             max={Math.round(maxZoom * 100)}
             value={Math.round(zoomOf(crop, ratioOf(source)) * 100)}
@@ -169,7 +170,7 @@ function CropArea({
       <div
         role="group"
         tabIndex={0}
-        aria-label="Visible area. Move it with the arrow keys."
+        aria-label={t('Visible area. Move it with the arrow keys.')}
         className="absolute cursor-move shadow-[0_0_0_9999px_rgb(0_0_0/0.65)] outline-2 -outline-offset-2 outline-white focus-visible:outline-4"
         style={{
           left: `${crop.x * 100}%`,
@@ -206,6 +207,9 @@ function ratioOf({ width, height, display }: CropSource) {
 function describe({ display }: CropSource) {
   const size = `${display.width} × ${display.height}`;
   return display.confirmed
-    ? `The frame has the shape of your display (${size}).`
-    : `The display could not be asked for its size, so the frame uses ${size}.`;
+    ? t('The frame has the shape of your display ({size}).', { size })
+    : t(
+        'The display could not be asked for its size, so the frame uses {size}.',
+        { size },
+      );
 }

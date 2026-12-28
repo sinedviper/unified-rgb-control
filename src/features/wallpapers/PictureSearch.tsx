@@ -1,5 +1,6 @@
 import { Check, Download, Image } from 'lucide-react';
 import { useState } from 'react';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import {
   savePicture,
@@ -61,14 +62,11 @@ export function PictureSearch({
 
   async function save(id: string, screen: WindowsScreen | null) {
     setSaving(id);
-    await run(
-      async () => {
-        const file = saved[id] ?? (await savePicture(id));
-        setSaved((before) => ({ ...before, [id]: file }));
-        if (screen) await setSavedWallpaper(profile!, screen, file);
-      },
-      screen && (screen === 'lock' ? 'Lock screen' : 'Desktop'),
-    );
+    await run(async () => {
+      const file = saved[id] ?? (await savePicture(id));
+      setSaved((before) => ({ ...before, [id]: file }));
+      if (screen) await setSavedWallpaper(profile!, screen, file);
+    }, screen);
     setSaving(null);
   }
 
@@ -76,31 +74,31 @@ export function PictureSearch({
     <>
       <div className="mb-4 flex flex-wrap gap-2.5">
         <Filter
-          label="Category"
+          label={t('Category')}
           options={CATEGORIES}
           value={category}
           onChange={setCategory}
         />
         <Filter
-          label="Topic"
+          label={t('Topic')}
           options={TOPICS}
           value={topic}
           onChange={setTopic}
         />
         <Filter
-          label="Size"
+          label={t('Size')}
           options={SIZES}
           value={atLeast}
           onChange={setAtLeast}
         />
         <Filter
-          label="Shape"
+          label={t('Shape')}
           options={RATIOS}
           value={ratio}
           onChange={setRatio}
         />
         <Filter
-          label="Sort by"
+          label={t('Sort by')}
           options={SORTS}
           value={sort}
           onChange={(value) => setSort(value as SearchSort)}
@@ -114,15 +112,15 @@ export function PictureSearch({
             icon={Image}
             title={resolution.replace('x', ' × ')}
             detail={`wallhaven.cc/w/${id}`}
-            busy={saving === id && 'Downloading…'}
+            busy={saving === id && t('Downloading…')}
           >
             <ScreenButton
-              screen="Desktop"
+              screen="desktop"
               disabled={busy || profile === null}
               onClick={() => void save(id, 'desktop')}
             />
             <ScreenButton
-              screen="Lock screen"
+              screen="lock"
               disabled={busy || profile === null}
               onClick={() => void save(id, 'lock')}
             />
@@ -130,8 +128,8 @@ export function PictureSearch({
             <Button
               size="icon-sm"
               variant="outline"
-              aria-label={id in saved ? 'Saved' : 'Save to My wallpapers'}
-              title={id in saved ? 'Saved' : 'Save to My wallpapers'}
+              aria-label={id in saved ? t('Saved') : t('Save to My wallpapers')}
+              title={id in saved ? t('Saved') : t('Save to My wallpapers')}
               disabled={busy || id in saved}
               onClick={() => void save(id, null)}
             >
@@ -144,13 +142,13 @@ export function PictureSearch({
         {...rest}
         site="wallhaven.cc"
         text={text}
-        note="Your own wallpapers still work."
+        note={t('Your own wallpapers still work.')}
         count={items.length}
         onMore={loadMore}
         onClear={text ? onClear : undefined}
       />
       <p className="small muted mt-6 text-center">
-        Everything you save or set is added to My wallpapers.
+        {t('Everything you save or set is added to My wallpapers.')}
       </p>
     </>
   );

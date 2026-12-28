@@ -15,6 +15,7 @@ use tauri_plugin_autostart::ManagerExt;
 use crate::{
     desktop::{self, WindowLook},
     devices::AdapterRegistry,
+    language::{self, Shown},
     mouse::Mouse,
     ocypus::Lcd,
     panel,
@@ -69,8 +70,10 @@ pub fn shut_down(app: &AppHandle) {
 }
 
 pub fn set_up(app: &App) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let language = app.state::<ProfileStore>().language().language();
+    let [open, quit] = language.tray();
+    let open = MenuItem::with_id(app, "open", open, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", quit, true, None::<&str>)?;
     let mut tray = TrayIconBuilder::new()
         .tooltip("Unified RGB Control")
         .menu(&Menu::with_items(app, &[&open, &quit])?)
@@ -94,6 +97,7 @@ pub fn set_up(app: &App) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
+    app.manage(Shown::new(language, [open, quit]));
 
     follow_windows(app.handle().clone());
     if let Some(window) = app.get_webview_window(WINDOW)
@@ -111,7 +115,7 @@ pub fn set_up(app: &App) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Takes over accent color and transparency, also when they change later.
+/// Takes over accent color, transparency and language, also when they change later.
 fn follow_windows(app: AppHandle) {
     let read = |app: &AppHandle| desktop::window_look(app.state::<ProfileStore>().glass());
     let mut look = read(&app);
@@ -119,6 +123,7 @@ fn follow_windows(app: AppHandle) {
     thread::spawn(move || {
         loop {
             thread::sleep(CHECK_LOOK);
+            language::apply(&app);
             let next = read(&app);
             if next != look {
                 if next.transparency != look.transparency {

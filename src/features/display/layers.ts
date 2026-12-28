@@ -1,3 +1,4 @@
+import { t, tName } from '@/i18n';
 import type { Layer, LayerContent, Readings, Sensor } from '@/services/backend';
 
 export const MAX_LAYERS = 20;
@@ -35,8 +36,8 @@ export function layerText({ content }: Layer, readings: Readings | null) {
 
 export function layerName({ content }: Layer) {
   return content.type === 'text'
-    ? content.text.trim() || 'Empty text'
-    : SENSORS[content.sensor].name;
+    ? content.text.trim() || t('Empty text')
+    : tName(SENSORS[content.sensor].name);
 }
 
 export function newLayer(layers: Layer[], content: LayerContent): Layer {

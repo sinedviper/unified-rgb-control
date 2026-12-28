@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { t } from '@/i18n';
 import type { CurvePoint, Fan, FanCurve } from '@/services/backend';
 import { speedAt, withEnds, type Limits } from './curves';
 
@@ -82,7 +83,9 @@ export function CurveChart({
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={`${fan.name}: speed by processor temperature`}
+        aria-label={t('{name}: speed by processor temperature', {
+          name: fan.name,
+        })}
       >
         {[0, 25, 50, 75, 100].map((speed) => (
           <g key={speed}>
@@ -125,7 +128,7 @@ export function CurveChart({
           strokeDasharray="3 4"
         />
         <text x={x(95) - 8} y={y(fan.minSpeed) + 17} textAnchor="end">
-          Lowest speed {fan.minSpeed}%
+          {t('Lowest speed {speed}%', { speed: fan.minSpeed })}
         </text>
         {fan.isCritical && (
           <>
@@ -138,7 +141,9 @@ export function CurveChart({
               strokeDasharray="3 4"
             />
             <text x={x(limits.fullSpeedBy) + 4} y={TOP - 13} textAnchor="end">
-              Always 100% by {limits.fullSpeedBy}°
+              {t('Always 100% by {temperature}°', {
+                temperature: limits.fullSpeedBy,
+              })}
             </text>
           </>
         )}
@@ -178,7 +183,10 @@ export function CurveChart({
               y={TOP + 12}
               textAnchor={isHot ? 'end' : 'start'}
             >
-              Now {temperature} °C, {target}%
+              {t('Now {temperature} °C, {speed}%', {
+                temperature: temperature!,
+                speed: target,
+              })}
             </text>
           </g>
         )}
@@ -189,7 +197,14 @@ export function CurveChart({
               key={index}
               role="button"
               tabIndex={0}
-              aria-label={`Point ${index + 1}: ${point.temperature} °C, ${point.speed}%. Move it with the arrow keys.`}
+              aria-label={t(
+                'Point {number}: {temperature} °C, {speed}%. Move it with the arrow keys.',
+                {
+                  number: index + 1,
+                  temperature: point.temperature,
+                  speed: point.speed,
+                },
+              )}
               className="pt"
               onPointerDown={(event) =>
                 event.currentTarget.setPointerCapture(event.pointerId)

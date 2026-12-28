@@ -1,4 +1,5 @@
 import { Plus, RotateCcw, X } from 'lucide-react';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import type { Rgb } from '@/services/backend';
 import {
@@ -20,19 +21,21 @@ export function Palette({
   const included = colors.includes(currentHex);
   const full = colors.length >= MAX_COLORS;
   const addLabel = included
-    ? 'This color is already in the palette'
+    ? t('This color is already in the palette')
     : full
-      ? `The palette can have at most ${MAX_COLORS} colors`
-      : `Add ${currentHex} to the palette`;
+      ? t('The palette can have at most {max} colors', {
+          max: MAX_COLORS,
+        })
+      : t('Add {hex} to the palette', { hex: currentHex });
 
   return (
-    <div role="group" aria-label="Palette" className="pal">
+    <div role="group" aria-label={t('Palette')} className="pal">
       {colors.map((hex) => (
         <span key={hex} className="swx">
           <button
             type="button"
             title={hex}
-            aria-label={`Use ${hex}`}
+            aria-label={t('Use {hex}', { hex })}
             aria-pressed={hex === currentHex}
             className="sw"
             style={{ background: hex }}
@@ -43,8 +46,8 @@ export function Palette({
           />
           <button
             type="button"
-            title="Remove from palette"
-            aria-label={`Remove ${hex} from the palette`}
+            title={t('Remove from palette')}
+            aria-label={t('Remove {hex} from the palette', { hex })}
             className="x"
             onClick={() => remove(hex)}
           >
@@ -65,7 +68,7 @@ export function Palette({
       {colors.join() !== DEFAULT_COLORS.join() && (
         <Button variant="ghost" size="sm" onClick={reset}>
           <RotateCcw />
-          Restore original
+          {t('Restore original')}
         </Button>
       )}
     </div>

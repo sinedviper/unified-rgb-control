@@ -36,6 +36,14 @@ panel with the themes; quit from there or from the icon's menu. The
 installed app can start with Windows, hidden in the tray (Settings). Turn on "Apply the
 last profile when the app starts" on the Profiles page to get your colors back.
 
+## Languages
+
+The app speaks English, Ukrainian and Russian. The English text is the name of a text:
+`t('Try again')`. Its translations are in `src/i18n/uk.ts` and `src/i18n/ru.ts`, and
+TypeScript complains about a text that is missing there. Rust always answers in English,
+so that the log stays readable; its messages are translated by `errorText` when they are
+shown. A new message of Rust belongs into `errors` of both files.
+
 ## Releases
 
 The installed app looks at the releases of this repository when it starts and every six

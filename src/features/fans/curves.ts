@@ -1,4 +1,6 @@
+import { tName } from '@/i18n';
 import type {
+  FanProfile,
   CurvePoint,
   Fan,
   FanChoice,
@@ -90,4 +92,12 @@ export function fixedCurve(speed: number, fan: Fan): FanCurve {
     temperature,
     speed: index === 3 && fan.isCritical ? 100 : speed,
   }));
+}
+
+/** The built-in profiles have names in every language. */
+export function profileName({
+  choice,
+  name,
+}: Pick<FanProfile, 'choice' | 'name'>) {
+  return choice.type === 'own' ? name : tName(name);
 }

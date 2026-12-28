@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t, tOptions, type Text } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Choice } from '@/components/ui/choice';
 import { Dialog } from '@/components/ui/dialog';
@@ -23,7 +24,7 @@ import { useProfileStore } from '@/stores/profileStore';
 
 type Site = 'workshop' | 'wallhaven';
 
-const SITES: { value: Site; label: string }[] = [
+const SITES: { value: Site; label: Text }[] = [
   { value: 'workshop', label: 'GIFs' },
   { value: 'wallhaven', label: 'Pictures' },
 ];
@@ -68,21 +69,21 @@ export function DisplaySearch({
   const Results = site === 'workshop' ? GifResults : PictureResults;
   return (
     <Dialog
-      title="Search GIFs and pictures"
+      title={t('Search GIFs and pictures')}
       width={860}
       onClose={onClose}
       footer={
         <Button variant="outline" onClick={onClose}>
-          Close
+          {t('Close')}
         </Button>
       }
     >
       <Problems problems={problems} />
       <div>
         <Choice
-          legend="Kind"
+          legend={t('Kind')}
           hideLegend
-          options={SITES}
+          options={tOptions(SITES)}
           value={site}
           onChange={setSite}
         />
@@ -108,23 +109,24 @@ function GifResults(props: Props) {
   return (
     <>
       <div className="flex flex-wrap gap-3">
-        <SearchField label="Search GIFs" value={text} onChange={setText} />
+        <SearchField label={t('Search GIFs')} value={text} onChange={setText} />
         <Filter
-          label="Genre"
+          label={t('Genre')}
           options={GENRES}
           value={genre}
           onChange={setGenre}
         />
         <Filter
-          label="Sort by"
+          label={t('Sort by')}
           options={SORTS}
           value={sort}
           onChange={(value) => setSort(value as SearchSort)}
         />
       </div>
       <p className="small muted">
-        Small animated previews from the Steam Workshop. They are enlarged to
-        fill the display, so they look softer than pictures.
+        {t(
+          'Small animated previews from the Steam Workshop. They are enlarged to fill the display, so they look softer than pictures.',
+        )}
       </p>
       <Results
         {...props}
@@ -132,7 +134,7 @@ function GifResults(props: Props) {
       />
       <SearchEnd
         {...rest}
-        site="The Steam Workshop"
+        site={t('The Steam Workshop')}
         text={text}
         count={items.length}
         onMore={loadMore}
@@ -161,34 +163,38 @@ function PictureResults(props: Props) {
   return (
     <>
       <div className="flex flex-wrap gap-3">
-        <SearchField label="Search pictures" value={text} onChange={setText} />
+        <SearchField
+          label={t('Search pictures')}
+          value={text}
+          onChange={setText}
+        />
         <Filter
-          label="Category"
+          label={t('Category')}
           options={CATEGORIES}
           value={category}
           onChange={setCategory}
         />
         <Filter
-          label="Topic"
+          label={t('Topic')}
           options={TOPICS}
           value={topic}
           onChange={setTopic}
         />
         <Filter
-          label="Sort by"
+          label={t('Sort by')}
           options={SORTS}
           value={sort}
           onChange={(value) => setSort(value as SearchSort)}
         />
       </div>
       <p className="small muted">
-        Pictures from wallhaven.cc. English words find the most.
+        {t('Pictures from wallhaven.cc. English words find the most.')}
       </p>
       <Results
         {...props}
         items={items.map(({ id, preview, resolution }) => ({
           id,
-          title: `Picture ${id}, ${resolution}`,
+          title: t('Picture {id}, {resolution}', { id, resolution }),
           preview,
         }))}
       />
@@ -220,7 +226,7 @@ function Results({
           <button
             type="button"
             title={title}
-            aria-label={`Show on the display: ${title}`}
+            aria-label={t('Show on the display: {title}', { title })}
             aria-pressed={id === chosen}
             disabled={loading !== null}
             onClick={() => onChoose(id)}
@@ -235,7 +241,7 @@ function Results({
             />
             {(id === loading || id === chosen) && (
               <span className="absolute inset-x-0 bottom-0 bg-popover/80 py-1 text-xs">
-                {id === loading ? 'Downloading…' : 'Chosen'}
+                {id === loading ? t('Downloading…') : t('Chosen')}
               </span>
             )}
           </button>

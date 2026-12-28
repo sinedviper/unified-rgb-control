@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
+import { t } from '@/i18n';
 import { ApplyMessage } from '@/features/profiles/ApplyMessage';
 import { UnsavedLights } from '@/features/profiles/UnsavedLights';
 import { Updates } from '@/features/updates/Updates';
@@ -15,11 +16,11 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { TitleBar } from './TitleBar';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Home', icon: House },
-  { to: '/themes', label: 'Themes', icon: SwatchBook },
-  { to: '/wallpapers', label: 'Wallpapers', icon: Images },
-  { to: '/fans', label: 'Fans', icon: Fan },
-  { to: '/devices', label: 'Devices', icon: Cable },
+  { to: '/', label: 'Home' as const, icon: House },
+  { to: '/themes', label: 'Themes' as const, icon: SwatchBook },
+  { to: '/wallpapers', label: 'Wallpapers' as const, icon: Images },
+  { to: '/fans', label: 'Fans' as const, icon: Fan },
+  { to: '/devices', label: 'Devices' as const, icon: Cable },
 ];
 
 export function AppShell() {
@@ -27,12 +28,12 @@ export function AppShell() {
   return (
     <div className="app">
       <TitleBar />
-      <nav aria-label="Pages" className="rail">
-        {NAV_ITEMS.map((item) => (
-          <NavItem key={item.to} {...item} />
+      <nav aria-label={t('Pages')} className="rail">
+        {NAV_ITEMS.map(({ label, ...item }) => (
+          <NavItem key={item.to} label={t(label)} {...item} />
         ))}
         <span className="flex-1" />
-        <NavItem to="/settings" label="Settings" icon={Settings} />
+        <NavItem to="/settings" label={t('Settings')} icon={Settings} />
       </nav>
       <main className="main">
         {/* The key lets another page work after an error. */}

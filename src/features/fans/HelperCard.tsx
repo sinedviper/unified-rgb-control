@@ -1,8 +1,12 @@
+import { t, type Text } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Message } from '@/components/ui/message';
 import type { FansView } from '@/services/backend';
 
-const TEXTS = {
+const TEXTS: Record<
+  'missing' | 'stopped' | 'outdated',
+  Record<'title' | 'text' | 'action', Text>
+> = {
   missing: {
     title: 'Allow fan control',
     text: 'MSI Center only lets administrators change the fans and read their speeds. The app installs a small Windows service for this, which accepts nothing but safe fan curves. Windows asks for your permission once.',
@@ -34,14 +38,14 @@ export function HelperCard({
   return (
     <Message
       kind="allow"
-      title={title}
+      title={t(title)}
       action={
         <Button disabled={busy} onClick={onInstall}>
-          {busy ? 'Working…' : action}
+          {busy ? t('Working…') : t(action)}
         </Button>
       }
     >
-      {text}
+      {t(text)}
     </Message>
   );
 }

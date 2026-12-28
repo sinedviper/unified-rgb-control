@@ -1,6 +1,7 @@
 import { cn } from 'cn';
 import { Fan, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { t } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
 import { LoadError } from '@/components/LoadError';
 import { Page } from '@/components/Page';
@@ -10,7 +11,7 @@ import { CommitLine } from '@/components/ui/commit-line';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Field } from '@/components/ui/field';
 import { Problems } from '@/components/ui/message';
-import { choiceKey, FAN_SENSORS } from '@/features/fans/curves';
+import { choiceKey, profileName, FAN_SENSORS } from '@/features/fans/curves';
 import { FanEditor } from '@/features/fans/FanEditor';
 import { HelperCard } from '@/features/fans/HelperCard';
 import { Spark } from '@/features/fans/Spark';
@@ -84,10 +85,10 @@ export function FansPage() {
   const problems = [error, view?.problem].filter((text) => text != null);
   if (!view || view.helper === 'unsupported') {
     return (
-      <Page title="Fans">
+      <Page title={t('Fans')}>
         {!view && error && (
           <LoadError
-            what="the fans"
+            title={t('Could not read the fans')}
             error={error}
             onRetry={() => {
               setError(null);
@@ -96,16 +97,21 @@ export function FansPage() {
           />
         )}
         {view && (
-          <EmptyState icon={Fan} title="Not available on this PC">
-            Fans can only be controlled on the motherboard MSI PRO B850M-A WIFI
-            PZ.
+          <EmptyState icon={Fan} title={t('Not available on this PC')}>
+            {t(
+              'Fans can only be controlled on the motherboard MSI PRO B850M-A WIFI PZ.',
+            )}
           </EmptyState>
         )}
       </Page>
     );
   }
 
-  const { fans, profiles, helper } = view;
+  const { fans, helper } = view;
+  const profiles = view.profiles.map((profile) => ({
+    ...profile,
+    name: profileName(profile),
+  }));
   const isReady = helper === 'ready';
   const selectedKey = choiceKey(view.selected);
   const open =
@@ -120,8 +126,8 @@ export function FansPage() {
 
   function newName() {
     const names = profiles.map(({ name }) => name);
-    let name = 'My fans';
-    for (let i = 2; names.includes(name); i++) name = `My fans ${i}`;
+    let name = t('My fans');
+    for (let i = 2; names.includes(name); i++) name = t('My fans {i}', { i });
     return name;
   }
 
@@ -149,24 +155,27 @@ export function FansPage() {
   }
 
   function describe({ id }: Draft) {
-    if (id !== null) return `Your changes to ${open.name} are not saved`;
+    if (id !== null)
+      return t('Your changes to {name} are not saved', { name: open.name });
     return ownId === null
-      ? `${open.name} is built in, so your changes become a new profile`
-      : `This copy of ${open.name} becomes a new profile`;
+      ? t('{name} is built in, so your changes become a new profile', {
+          name: open.name,
+        })
+      : t('This copy of {name} becomes a new profile', { name: open.name });
   }
 
   const fan = fans[fanIndex];
   return (
     <>
       <header className="head fhead">
-        <h1 className="title">Fans</h1>
+        <h1 className="title">{t('Fans')}</h1>
         <Choice
-          legend="Fan profile"
+          legend={t('Fan profile')}
           hideLegend
           options={profiles.map(({ choice, name }) => ({
             value: choiceKey(choice),
             label: name,
-            tag: choiceKey(choice) === selectedKey ? 'In use' : undefined,
+            tag: choiceKey(choice) === selectedKey ? t('In use') : undefined,
           }))}
           value={key}
           disabled={draft !== null}
@@ -182,7 +191,7 @@ export function FansPage() {
               }
             >
               <Plus />
-              New profile
+              {t('New profile')}
             </Button>
             <span className="flex-1" />
             {ownId !== null && (
@@ -190,8 +199,8 @@ export function FansPage() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`Rename ${open.name}`}
-                  title="Rename"
+                  aria-label={t('Rename {name}', { name: open.name })}
+                  title={t('Rename')}
                   disabled={busy}
                   onClick={() => setDialog('rename')}
                 >
@@ -200,11 +209,11 @@ export function FansPage() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`Delete ${open.name}`}
+                  aria-label={t('Delete {name}', { name: open.name })}
                   title={
                     key === selectedKey
-                      ? 'A profile in use cannot be deleted'
-                      : 'Delete'
+                      ? t('A profile in use cannot be deleted')
+                      : t('Delete')
                   }
                   disabled={busy || key === selectedKey}
                   onClick={() => setDialog('delete')}
@@ -218,7 +227,9 @@ export function FansPage() {
                 disabled={busy || !isReady}
                 onClick={() => void run(() => selectFans(open.choice))}
               >
-                <span className="max-w-40 truncate">Use {open.name}</span>
+                <span className="max-w-60 truncate">
+                  {t('Use {name}', { name: open.name })}
+                </span>
               </Button>
             )}
           </>
@@ -242,10 +253,10 @@ export function FansPage() {
             <span className="tn text-[40px]/11 font-medium tracking-tight">
               {readings?.cpuTemperature ?? '–'} °C
             </span>
-            <span className="muted">processor now</span>
+            <span className="muted">{t('processor now')}</span>
           </p>
           <fieldset className="card p-1">
-            <legend className="sr-only">Fan</legend>
+            <legend className="sr-only">{t('Fan')}</legend>
             {fans.map(({ name }, index) => {
               const turns = readings?.[FAN_SENSORS[index]] ?? null;
               return (
@@ -264,8 +275,9 @@ export function FansPage() {
                     <Spark curve={curves[index]} className="h-7.5" />
                   </span>
                   <span className="small muted tn">
-                    {turns ?? '–'} rpm
-                    {turns === 0 && ', nothing connected?'}
+                    {turns === 0
+                      ? t('{speed} rpm, nothing connected?', { speed: turns })
+                      : t('{speed} rpm', { speed: turns ?? '–' })}
                   </span>
                 </label>
               );
@@ -275,15 +287,15 @@ export function FansPage() {
           {isReady && (
             <div className="small flex items-center gap-2.5 px-3.5">
               <ShieldCheck className="ic" aria-hidden />
-              <span className="flex-1">Fan service is ready</span>
+              <span className="flex-1">{t('Fan service is ready')}</span>
               <Button
                 size="sm"
                 variant="ghost"
-                title="The fans go back to the curves of MSI Center"
+                title={t('The fans go back to the curves of MSI Center')}
                 disabled={busy}
                 onClick={() => setDialog('service')}
               >
-                Remove
+                {t('Remove')}
               </Button>
             </div>
           )}
@@ -302,7 +314,7 @@ export function FansPage() {
       {draft && (
         <CommitLine bar mode="wait" note={describe(draft)}>
           <Field
-            label="Profile name"
+            label={t('Profile name')}
             className="w-42"
             maxLength={40}
             value={draft.name}
@@ -311,28 +323,28 @@ export function FansPage() {
             }
           />
           <Button variant="ghost" disabled={busy} onClick={discard}>
-            Discard
+            {t('Discard')}
           </Button>
           <Button
             variant="outline"
             disabled={busy || draft.name.trim() === ''}
             onClick={() => void save(draft, false)}
           >
-            Save
+            {t('Save')}
           </Button>
           <Button
             disabled={busy || draft.name.trim() === '' || !isReady}
             onClick={() => void save(draft, true)}
           >
-            Save and use
+            {t('Save and use')}
           </Button>
         </CommitLine>
       )}
 
       {dialog === 'rename' && (
         <NameDialog
-          title={`Rename ${open.name}`}
-          confirm="Rename"
+          title={t('Rename {name}', { name: open.name })}
+          confirm={t('Rename')}
           name={open.name}
           onClose={() => setDialog(null)}
           onConfirm={async (name) => {
@@ -342,26 +354,28 @@ export function FansPage() {
       )}
       {dialog === 'delete' && ownId !== null && (
         <ConfirmDialog
-          title={`Delete ${open.name}?`}
-          action={`Delete ${open.name}`}
+          title={t('Delete {name}?', { name: open.name })}
+          action={t('Delete {name}', { name: open.name })}
           busy={busy}
           onConfirm={() => run(() => deleteFanProfile(ownId))}
           onClose={() => setDialog(null)}
         >
-          Themes that bring it along no longer change the fans. This cannot be
-          undone.
+          {t(
+            'Themes that bring it along no longer change the fans. This cannot be undone.',
+          )}
         </ConfirmDialog>
       )}
       {dialog === 'service' && (
         <ConfirmDialog
-          title="Remove the fan service?"
-          action="Remove service"
+          title={t('Remove the fan service?')}
+          action={t('Remove service')}
           busy={busy}
           onConfirm={() => run(() => setFanHelper(false))}
           onClose={() => setDialog(null)}
         >
-          The fans go back to the curves of MSI Center. Your profiles stay, and
-          you can allow the service again later. Windows asks you to confirm.
+          {t(
+            'The fans go back to the curves of MSI Center. Your profiles stay, and you can allow the service again later. Windows asks you to confirm.',
+          )}
         </ConfirmDialog>
       )}
     </>

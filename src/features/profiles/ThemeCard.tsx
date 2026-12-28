@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Menu } from '@/components/ui/menu';
 import { Lcd } from '@/features/display/Lcd';
@@ -22,7 +23,7 @@ import { DeleteTheme, RenameTheme, ReplaceLights } from './ThemeDialogs';
 
 function effectsOf(lights: ThemeLight[]) {
   const names = lights.map(({ lighting }) =>
-    lighting.type === 'static' ? 'Static' : describeLight(lighting),
+    lighting.type === 'static' ? t('Static') : describeLight(lighting),
   );
   return [...new Set(names)].join(', ');
 }
@@ -51,7 +52,7 @@ export function ThemeCard({
     <Button asChild variant="outline" className={cn(active && 'flex-1')}>
       <Link to={`/themes/${id}/lighting`} draggable={false}>
         <Pencil />
-        Edit
+        {t('Edit')}
       </Link>
     </Button>
   );
@@ -69,13 +70,13 @@ export function ThemeCard({
             className="absolute inset-0 grid place-content-center justify-items-center gap-2 text-muted-foreground hover:text-foreground"
           >
             <Monitor className="size-6" strokeWidth={1.5} aria-hidden />
-            Design the display
+            {t('Design the display')}
           </Link>
         )}
         {theme.animated && (
           <span className="tag over absolute top-2.5 right-2.5">
             <Play aria-hidden />
-            Animated
+            {t('Animated')}
           </span>
         )}
       </Lcd>
@@ -88,15 +89,15 @@ export function ThemeCard({
           {active && (
             <span className="tag on">
               <Check aria-hidden />
-              Active
+              {t('Active')}
             </span>
           )}
         </div>
         <p className="small muted">
           {effectsOf(theme.lights)}.{' '}
           {theme.fans === null
-            ? 'Fans stay as they are.'
-            : fans && `Fans: ${fans}.`}
+            ? t('Fans stay as they are.')
+            : fans && t('Fans: {fans}.', { fans })}
         </p>
         <div className="mt-auto flex items-center gap-2">
           {!active && (
@@ -105,27 +106,27 @@ export function ThemeCard({
               disabled={busy !== null}
               onClick={() => void apply(id)}
             >
-              {applying?.id === id ? 'Applying' : 'Apply'}
+              {applying?.id === id ? t('Applying') : t('Apply')}
             </Button>
           )}
           {edit}
           <Menu
-            label={`More for ${name}`}
+            label={t('More for {name}', { name })}
             disabled={busy !== null}
             items={[
               {
                 icon: Type,
-                label: 'Rename',
+                label: t('Rename'),
                 onSelect: () => setDialog('rename'),
               },
               {
                 icon: RefreshCw,
-                label: 'Replace colors with current lighting',
+                label: t('Replace colors with current lighting'),
                 onSelect: () => setDialog('replace'),
               },
               {
                 icon: Trash2,
-                label: 'Delete…',
+                label: t('Delete…'),
                 onSelect: () => setDialog('delete'),
               },
             ]}

@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { errorText, t } from '@/i18n';
 import { Button } from './button';
 
 const ICONS = {
@@ -61,7 +62,7 @@ export function Message({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Close message"
+          aria-label={t('Close message')}
           onClick={onClose}
         >
           <X />
@@ -82,8 +83,9 @@ export function Problems({
   if (problems.length === 0) return null;
   const [first, ...rest] = problems;
   return (
-    <Message kind="error" title={first} className={className}>
-      {rest.length > 0 && rest.map((text) => <p key={text}>{text}</p>)}
+    <Message kind="error" title={errorText(first)} className={className}>
+      {rest.length > 0 &&
+        rest.map((text) => <p key={text}>{errorText(text)}</p>)}
     </Message>
   );
 }

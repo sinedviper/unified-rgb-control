@@ -1,5 +1,6 @@
 import { Download, Upload } from 'lucide-react';
 import { useState } from 'react';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Message, Problems } from '@/components/ui/message';
@@ -39,7 +40,7 @@ export function BackupSettings({ onImported }: { onImported: () => void }) {
     run(async () => {
       setChosen(null);
       const path = await exportBackup(colors);
-      if (path) setMessage(`Saved as ${path}.`);
+      if (path) setMessage(t('Saved as {path}.', { path }));
     });
 
   const choose = () => run(async () => setChosen(await chooseBackup()));
@@ -50,7 +51,11 @@ export function BackupSettings({ onImported }: { onImported: () => void }) {
       replace(result.palette);
       setChosen(null);
       setProblems(result.problems);
-      setMessage(`Your previous settings are in ${result.previous}.`);
+      setMessage(
+        t('Your previous settings are in {previous}.', {
+          previous: result.previous,
+        }),
+      );
       setImported(true);
       await load();
       onImported();
@@ -62,27 +67,27 @@ export function BackupSettings({ onImported }: { onImported: () => void }) {
     <>
       <section className="card row">
         <div className="min-w-0 flex-1">
-          <h2 className="lab">Backup</h2>
+          <h2 className="lab">{t('Backup')}</h2>
           <p className="small muted">
-            One file with all themes, pictures, wallpapers, your palette, these
-            settings and the LED counts. Keep it on another drive before you
-            reinstall Windows.
+            {t(
+              'One file with all themes, pictures, wallpapers, your palette, these settings and the LED counts. Keep it on another drive before you reinstall Windows.',
+            )}
           </p>
         </div>
         <Button variant="outline" disabled={busy} onClick={() => void save()}>
           <Download />
-          Export
+          {t('Export')}
         </Button>
         <Button variant="outline" disabled={busy} onClick={() => void choose()}>
           <Upload />
-          Import
+          {t('Import')}
         </Button>
       </section>
 
       {message && (
         <Message
           kind="ok"
-          title={imported ? 'Backup imported' : 'Backup saved'}
+          title={imported ? t('Backup imported') : t('Backup saved')}
           onClose={() => setMessage(null)}
           action={
             imported &&
@@ -92,7 +97,7 @@ export function BackupSettings({ onImported }: { onImported: () => void }) {
                 disabled={busy || applying !== null}
                 onClick={() => void apply(active.id)}
               >
-                Apply {active.name}
+                {t('Apply {name}', { name: active.name })}
               </Button>
             )
           }
@@ -104,7 +109,7 @@ export function BackupSettings({ onImported }: { onImported: () => void }) {
 
       {chosen && (
         <Dialog
-          title="Replace everything with this backup?"
+          title={t('Replace everything with this backup?')}
           onClose={() => !busy && setChosen(null)}
           footer={
             <>
@@ -114,20 +119,20 @@ export function BackupSettings({ onImported }: { onImported: () => void }) {
                 disabled={busy}
                 onClick={() => setChosen(null)}
               >
-                Cancel
+                {t('Cancel')}
               </Button>
               <Button disabled={busy} onClick={() => void restore(chosen)}>
-                {busy ? 'Importing…' : 'Replace and import'}
+                {busy ? t('Importing…') : t('Replace and import')}
               </Button>
             </>
           }
         >
           <dl className="card rows bg-secondary">
             {[
-              ['File', chosen.path.split(/[\\/]/).at(-1)],
-              ['Themes', chosen.profiles.join(', ') || 'None'],
-              ['Pictures and wallpapers', chosen.pictures],
-              ['Palette colors', chosen.colors],
+              [t('File'), chosen.path.split(/[\\/]/).at(-1)],
+              [t('Themes'), chosen.profiles.join(', ') || t('None')],
+              [t('Pictures and wallpapers'), chosen.pictures],
+              [t('Palette colors'), chosen.colors],
             ].map(([name, value]) => (
               <div key={name} className="flex gap-4 px-3.5 py-2">
                 <dt className="muted shrink-0">{name}</dt>
@@ -138,8 +143,9 @@ export function BackupSettings({ onImported }: { onImported: () => void }) {
             ))}
           </dl>
           <p className="muted">
-            Your present themes, palette and settings are replaced. A copy of
-            them is kept, and your saved wallpapers stay.
+            {t(
+              'Your present themes, palette and settings are replaced. A copy of them is kept, and your saved wallpapers stay.',
+            )}
           </p>
         </Dialog>
       )}

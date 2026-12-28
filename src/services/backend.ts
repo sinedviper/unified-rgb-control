@@ -1000,3 +1000,29 @@ export async function onThemeApplied(
   requireTauri();
   return listen<boolean>('theme-applied', ({ payload }) => handler(payload));
 }
+
+export type Language = 'en' | 'uk' | 'ru';
+export type LanguageChoice = 'auto' | Language;
+
+/** What the user chose, and the language that results from it. */
+export async function getLanguage(): Promise<{
+  choice: LanguageChoice;
+  language: Language;
+}> {
+  requireTauri();
+  return invoke('get_language');
+}
+
+export async function setLanguage(choice: LanguageChoice): Promise<void> {
+  requireTauri();
+  await invoke('set_language', { choice });
+}
+
+export async function onLanguageChange(
+  handler: (language: Language) => void,
+): Promise<() => void> {
+  requireTauri();
+  return listen<Language>('language-changed', ({ payload }) =>
+    handler(payload),
+  );
+}

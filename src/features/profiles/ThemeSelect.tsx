@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { Select } from '@/components/ui/select';
 import type { Profiles } from '@/services/backend';
 
@@ -20,7 +21,7 @@ export function ThemeSelect({
       options={data.profiles.map(({ id, name }) => ({
         value: String(id),
         label: name,
-        tag: id === data.active ? 'Active' : undefined,
+        tag: id === data.active ? t('Active') : undefined,
       }))}
       onChange={(id) => onChange(Number(id))}
     />

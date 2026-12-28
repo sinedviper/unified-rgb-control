@@ -1,4 +1,5 @@
 import { cn } from 'cn';
+import { t, tName } from '@/i18n';
 import { KIND_ICONS } from '@/features/devices/DeviceCard';
 import { Lamp } from './Lamps';
 import { describeLight, type LampState, type RigDevice } from './rig';
@@ -24,8 +25,8 @@ export function RigStrip({
   );
   const label = lamps
     .map(({ device, zone, light }) => {
-      const name = [device.name, zone].filter(Boolean).join(' ');
-      return `${name}: ${device.missing ? 'not connected' : describeLight(light)}`;
+      const name = [device.name, tName(zone)].filter(Boolean).join(' ');
+      return `${name}: ${device.missing ? t('not connected') : describeLight(light)}`;
     })
     .join(', ');
   return (
@@ -66,21 +67,24 @@ export function DeviceLine({
         {lamps.map(({ key, zone, light }) => {
           const state = stateOf(device, key, states);
           const text = device.missing
-            ? 'Not connected'
+            ? t('Not connected')
             : state === 'gone'
-              ? 'No answer'
+              ? t('No answer')
               : state === 'waiting'
-                ? 'Waiting'
+                ? t('Waiting')
                 : describeLight(light);
           return (
-            <div key={key} title={[zone, text].filter(Boolean).join(': ')}>
+            <div
+              key={key}
+              title={[tName(zone), text].filter(Boolean).join(': ')}
+            >
               <Lamp
                 light={light}
                 state={state}
                 columns={lamps.length > 1 ? 9 : 24}
               />
               <p className="cap tn muted">
-                <span className="truncate">{zone}</span>
+                <span className="truncate">{tName(zone)}</span>
                 <span className={cn('shrink-0', !state && 'v')}>{text}</span>
               </p>
             </div>

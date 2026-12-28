@@ -1,3 +1,4 @@
+import { t, tName } from '@/i18n';
 import { currentRig, lampKey, type RigDevice } from '@/features/lamps/rig';
 import type {
   Device,
@@ -40,14 +41,14 @@ export function buildOptions(devices: Device[]): LightOption[] {
         const key = lampKey({ ...target, zone: zone.index });
         return {
           key,
-          label: zone.name,
+          label: tName(zone.name),
           kind: 'zone',
           rig: [{ ...shown, lamps: shown.lamps.filter((l) => l.key === key) }],
           targets: [
             {
               ...target,
               zone: zone.index,
-              name: `${shown.name}, ${zone.name}`,
+              name: `${shown.name}, ${tName(zone.name)}`,
               effects: zone.effects,
             },
           ],
@@ -58,7 +59,7 @@ export function buildOptions(devices: Device[]): LightOption[] {
   return [
     {
       key: 'all',
-      label: 'All devices',
+      label: t('All devices'),
       kind: 'all',
       rig,
       targets: options

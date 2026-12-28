@@ -1,5 +1,6 @@
 import { cn } from 'cn';
 import { useEffect, useState } from 'react';
+import { t } from '@/i18n';
 import {
   closeWindow,
   minimizeWindow,
@@ -46,11 +47,11 @@ export function TitleBar() {
         <img src={icon} alt="" draggable={false} />
         <span className="truncate">Unified RGB Control</span>
       </div>
-      <TitleButton label="Minimize" onClick={run(minimizeWindow)}>
+      <TitleButton label={t('Minimize')} onClick={run(minimizeWindow)}>
         <path d="M0 5.5h10" />
       </TitleButton>
       <TitleButton
-        label={maximized ? 'Restore' : 'Maximize'}
+        label={maximized ? t('Restore') : t('Maximize')}
         className={cn(
           button === 'hover' && 'is-hover',
           button === 'pressed' && 'is-press',
@@ -62,7 +63,7 @@ export function TitleBar() {
         />
       </TitleButton>
       <TitleButton
-        label="Close to tray"
+        label={t('Close to tray')}
         className="close"
         smooth
         onClick={run(closeWindow)}

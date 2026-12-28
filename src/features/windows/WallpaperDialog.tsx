@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { errorText, t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import {
@@ -49,26 +50,32 @@ export function WallpaperDialog({
   const count = found && found.pictures.length + (found.engine?.length ?? 0);
   return (
     <Dialog
-      title={screen === 'lock' ? 'Lock screen' : 'Desktop'}
+      title={screen === 'lock' ? t('Lock screen') : t('Desktop')}
       width={832}
       onClose={onClose}
       footer={
         <Button data-first variant="outline" onClick={onClose}>
-          Cancel
+          {t('Cancel')}
         </Button>
       }
     >
       <p className="muted" role="status">
-        {error ??
+        {(error && errorText(error)) ??
           (found === null
-            ? 'Reading your wallpapers…'
+            ? t('Reading your wallpapers…')
             : [
-                count === 0 && 'You have no wallpapers yet.',
+                count === 0 && t('You have no wallpapers yet.'),
                 found.engine === null
-                  ? 'Wallpaper Engine is not running. Start it and open this list again to see its wallpapers.'
+                  ? t(
+                      'Wallpaper Engine is not running. Start it and open this list again to see its wallpapers.',
+                    )
                   : screen === 'lock'
-                    ? 'The lock screen cannot move, so Wallpaper Engine wallpapers become a still picture. That takes some seconds.'
-                    : 'Wallpaper Engine has to be running when the theme is applied.',
+                    ? t(
+                        'The lock screen cannot move, so Wallpaper Engine wallpapers become a still picture. That takes some seconds.',
+                      )
+                    : t(
+                        'Wallpaper Engine has to be running when the theme is applied.',
+                      ),
               ]
                 .filter(Boolean)
                 .join(' '))}
@@ -79,7 +86,7 @@ export function WallpaperDialog({
             <Item
               key={file}
               preview={preview}
-              title={`Picture, ${width} × ${height}`}
+              title={t('Picture, {width} × {height}', { width, height })}
               onClick={() => onChoose({ type: 'picture', file })}
             />
           ))}

@@ -362,7 +362,7 @@ come from its source code; no code was copied, because it is GPL.
   frame can hang the display until its power is cut.
 - The tray panel asks the main window to apply a theme, which knows about unsaved lights.
 - Giphy is left out: its rules forbid storing the GIFs, which the display needs.
-- To do: translations, places of the mouse buttons, user docs.
+- To do: places of the mouse buttons, user docs.
 - Verify: clean install and uninstall; sleep and wake; no MSI or Ocypus software
   running.
 

@@ -1,6 +1,7 @@
 import { Plus, SwatchBook } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { t } from '@/i18n';
 import { DevicesError, ThemesError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { Problems } from '@/components/ui/message';
@@ -43,29 +44,30 @@ export function HomePage() {
             <SwatchBook aria-hidden />
             {data.profiles.length === 0 ? (
               <>
-                <h1 className="title">No theme yet</h1>
+                <h1 className="title">{t('No theme yet')}</h1>
                 <p className="muted">
-                  Set the lights the way you like them, then keep them as a
-                  theme. You can add a display picture and a Windows look later.
+                  {t(
+                    'Set the lights the way you like them, then keep them as a theme. You can add a display picture and a Windows look later.',
+                  )}
                 </p>
                 <div className="flex flex-wrap justify-center gap-2">
                   <Button asChild variant="outline">
-                    <Link to="/themes/lights">Set lights</Link>
+                    <Link to="/themes/lights">{t('Set lights')}</Link>
                   </Button>
                   <Button
                     disabled={busy !== null}
                     onClick={() => setCreating(true)}
                   >
                     <Plus />
-                    New theme from current lighting
+                    {t('New theme from current lighting')}
                   </Button>
                 </div>
               </>
             ) : (
               <>
-                <h1 className="title">No theme is on</h1>
+                <h1 className="title">{t('No theme is on')}</h1>
                 <p className="muted">
-                  Choose one below. Until then your PC keeps its look.
+                  {t('Choose one below. Until then your PC keeps its look.')}
                 </p>
               </>
             )}

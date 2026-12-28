@@ -1,5 +1,6 @@
 import { Check, LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t } from '@/i18n';
 import { ThemesError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { Message } from '@/components/ui/message';
@@ -71,7 +72,7 @@ export function PanelPage() {
   const readingsText = [
     ['CPU', readings?.cpuTemperature, '°C'],
     ['GPU', readings?.gpuTemperature, '°C'],
-    ['Pump', readings?.pump, 'rpm'],
+    [t('Pump'), readings?.pump, 'rpm'],
   ] as const;
 
   return (
@@ -83,12 +84,12 @@ export function PanelPage() {
       }}
     >
       <main className="tray-card">
-        <h1 className="sr-only">Quick panel</h1>
+        <h1 className="sr-only">{t('Quick panel')}</h1>
         {view && <UpdateMessage view={view} news={news} />}
         <ThemesError />
         {data?.profiles.length === 0 && (
           <p className="muted small px-1.5 py-2">
-            No theme yet. Open the app to create one.
+            {t('No theme yet. Open the app to create one.')}
           </p>
         )}
         <div className="flex max-h-90 flex-col gap-2 overflow-auto p-0.5">
@@ -115,7 +116,10 @@ export function PanelPage() {
                       {theme.name}
                     </span>
                     {theme.id === applying ? (
-                      <LoaderCircle className="ic spin" aria-label="Applying" />
+                      <LoaderCircle
+                        className="ic spin"
+                        aria-label={t('Applying')}
+                      />
                     ) : (
                       chosen && <Check className="ic" aria-hidden />
                     )}
@@ -127,15 +131,21 @@ export function PanelPage() {
           })}
         </div>
         {isIncomplete && (
-          <Message kind="warn" title="Not everything worked">
-            Open the app to see why.
+          <Message kind="warn" title={t('Not everything worked')}>
+            {t('Open the app to see why.')}
           </Message>
         )}
         <dl className="small tn flex justify-between px-1.5">
           {readingsText.map(([name, value, unit]) => (
             <div key={name} className="flex gap-1.5">
               <dt className="muted">{name}</dt>
-              <dd>{value == null ? '–' : `${value} ${unit}`}</dd>
+              <dd>
+                {value == null
+                  ? '–'
+                  : unit === 'rpm'
+                    ? t('{speed} rpm', { speed: value })
+                    : `${value} ${unit}`}
+              </dd>
             </div>
           ))}
         </dl>
@@ -149,10 +159,10 @@ export function PanelPage() {
               void hidePanel();
             }}
           >
-            Open
+            {t('Open')}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => void quitApp()}>
-            Quit
+            {t('Quit')}
           </Button>
         </div>
       </main>

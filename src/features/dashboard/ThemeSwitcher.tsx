@@ -1,4 +1,5 @@
 import { Check, Plus } from 'lucide-react';
+import { t } from '@/i18n';
 import { Lcd } from '@/features/display/Lcd';
 import { themeRig } from '@/features/lamps/rig';
 import { RigStrip } from '@/features/lamps/RigLamps';
@@ -20,7 +21,7 @@ export function ThemeSwitcher({
   const { apply, busy } = useProfileStore();
   const devices = useKnownDevices();
   return (
-    <section aria-label="Switch theme" className="switcher">
+    <section aria-label={t('Switch theme')} className="switcher">
       {data.profiles.map((theme) => {
         const chosen = theme.id === shown;
         return (
@@ -55,7 +56,7 @@ export function ThemeSwitcher({
         onClick={onNew}
       >
         <Plus className="ic" aria-hidden />
-        New theme
+        {t('New theme')}
       </button>
     </section>
   );

@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { t, tOptions, type Text } from '@/i18n';
 import { ThemesError } from '@/components/LoadError';
 import { Page } from '@/components/Page';
 import { Button } from '@/components/ui/button';
@@ -11,11 +12,12 @@ import { Filter, SearchField } from '@/features/wallpapers/Filters';
 import { PictureSearch } from '@/features/wallpapers/PictureSearch';
 import { SavedWallpapers, TYPES } from '@/features/wallpapers/SavedWallpapers';
 import type { Target } from '@/features/wallpapers/target';
+import { SCREENS } from '@/features/wallpapers/ScreenButton';
 import { WorkshopSearch } from '@/features/wallpapers/WorkshopSearch';
 import { addWallpapers } from '@/services/backend';
 import { useProfileStore } from '@/stores/profileStore';
 
-const TABS = [
+const TABS: { value: number; label: Text; search: Text }[] = [
   { value: 0, label: 'My wallpapers', search: 'Search my wallpapers' },
   { value: 1, label: 'Steam Workshop', search: 'Search the Workshop' },
   {
@@ -47,8 +49,14 @@ export function WallpapersPage() {
       if (worked && screen && profile) {
         setDone(
           profile.id === data?.active
-            ? `${screen} changed and saved in ${profile.name}.`
-            : `${screen} saved in ${profile.name}. Apply the theme to see it.`,
+            ? t('{screen} changed and saved in {name}.', {
+                screen: t(SCREENS[screen]),
+                name: profile.name,
+              })
+            : t('{screen} saved in {name}. Apply the theme to see it.', {
+                screen: t(SCREENS[screen]),
+                name: profile.name,
+              }),
         );
       }
       return worked;
@@ -61,14 +69,14 @@ export function WallpapersPage() {
 
   return (
     <Page
-      title="Wallpapers"
+      title={t('Wallpapers')}
       actions={
         data &&
         profile && (
           <>
-            <span className="muted">For theme</span>
+            <span className="muted">{t('For theme')}</span>
             <ThemeSelect
-              label="For theme"
+              label={t('For theme')}
               data={data}
               selected={profile.id}
               onChange={(id) =>
@@ -83,34 +91,39 @@ export function WallpapersPage() {
       {data && !profile && (
         <Message
           kind="info"
-          title="Wallpapers belong to a theme"
+          title={t('Wallpapers belong to a theme')}
           className="mb-4"
           action={
             <Button asChild variant="outline">
-              <Link to="/themes">Go to Themes</Link>
+              <Link to="/themes">{t('Go to Themes')}</Link>
             </Button>
           }
         >
-          Create a theme first, then set its desktop and lock screen here. You
-          can already save pictures.
+          {t(
+            'Create a theme first, then set its desktop and lock screen here. You can already save pictures.',
+          )}
         </Message>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <Choice
-          legend="Where to look"
+          legend={t('Where to look')}
           hideLegend
-          options={TABS}
+          options={tOptions(TABS)}
           value={tab}
           onChange={(next) => {
             setTab(next);
             setText('');
           }}
         />
-        <SearchField label={TABS[tab].search} value={text} onChange={setText} />
+        <SearchField
+          label={t(TABS[tab].search)}
+          value={text}
+          onChange={setText}
+        />
         {tab === 0 && (
           <>
             <Filter
-              label="Type"
+              label={t('Type')}
               options={TYPES}
               value={type}
               onChange={setType}
@@ -123,7 +136,7 @@ export function WallpapersPage() {
               }}
             >
               <Plus />
-              Add pictures
+              {t('Add pictures')}
             </Button>
           </>
         )}

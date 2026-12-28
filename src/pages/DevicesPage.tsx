@@ -1,5 +1,6 @@
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { t } from '@/i18n';
 import { Page } from '@/components/Page';
 import { Button } from '@/components/ui/button';
 import { DeviceList } from '@/features/devices/DeviceList';
@@ -22,7 +23,7 @@ export function DevicesPage() {
 
   return (
     <Page
-      title="Devices"
+      title={t('Devices')}
       actions={
         <Button
           variant="outline"
@@ -34,18 +35,18 @@ export function DevicesPage() {
           }}
         >
           <RefreshCw />
-          Look again
+          {t('Look again')}
         </Button>
       }
     >
       <div className="flex flex-col gap-6">
         <IntegrationList
-          title="Needs your attention"
+          title={t('Needs your attention')}
           integrations={integrations.filter(needsAttention)}
         />
         <DeviceList lights={theme?.lights ?? []} />
         <IntegrationList
-          title="Connections"
+          title={t('Connections')}
           integrations={integrations.filter((i) => !needsAttention(i))}
         />
       </div>

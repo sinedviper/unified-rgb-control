@@ -1,5 +1,6 @@
 import { Power, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
+import { errorText, t, tName } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { ColorButton } from '@/components/ui/color-button';
 import { Message } from '@/components/ui/message';
@@ -93,16 +94,18 @@ export function LightSettings({ option }: { option: LightOption }) {
       {failed && (
         <Message
           kind="error"
-          title={`${failed.names.join(', ')} did not take the change`}
+          title={t('{names} did not take the change', {
+            names: failed.names.join(', '),
+          })}
           action={
             <Button variant="outline" size="sm" onClick={() => void retry()}>
               <RefreshCw />
-              Try again
+              {t('Try again')}
             </Button>
           }
         >
           {failed.messages.map((text) => (
-            <p key={text}>{text}</p>
+            <p key={text}>{errorText(text)}</p>
           ))}
         </Message>
       )}
@@ -117,7 +120,7 @@ export function LightSettings({ option }: { option: LightOption }) {
           onClick={() => (isOff ? changeEffect(effect ?? null) : turnOff())}
         >
           <Power />
-          {isOff ? 'Turn on' : 'Turn off'}
+          {isOff ? t('Turn on') : t('Turn off')}
         </Button>
       </div>
 
@@ -131,14 +134,17 @@ export function LightSettings({ option }: { option: LightOption }) {
 
       {targets.length > 1 && (
         <p className="small muted">
-          These work on all of your devices. Choose one device to see everything
-          it can do.
+          {t(
+            'These work on all of your devices. Choose one device to see everything it can do.',
+          )}
         </p>
       )}
       {!isOff && drawn.length > 0 && (
-        <Message kind="info" title="This effect needs the app">
-          {drawn.map(({ name }) => name).join(', ')} cannot show it alone. The
-          app draws it in small steps, and it stops when you quit from the tray.
+        <Message kind="info" title={t('This effect needs the app')}>
+          {t(
+            '{names} cannot show it alone. The app draws it in small steps, and it stops when you quit from the tray.',
+            { names: drawn.map(({ name }) => name).join(', ') },
+          )}
         </Message>
       )}
 
@@ -146,7 +152,7 @@ export function LightSettings({ option }: { option: LightOption }) {
         <div className="grid grid-cols-2 gap-x-8 gap-y-4.5">
           {hasColor ? (
             <div className="col-span-2">
-              <h2 className="lab mb-2.5">Color</h2>
+              <h2 className="lab mb-2.5">{t('Color')}</h2>
               <div className="flex flex-wrap items-center gap-4">
                 <ColorButton
                   className="w-37"
@@ -161,19 +167,21 @@ export function LightSettings({ option }: { option: LightOption }) {
             </div>
           ) : (
             <p className="muted col-span-2">
-              {chosen[0].name} chooses its own colors.
+              {t('{effect} chooses its own colors.', {
+                effect: tName(chosen[0].name),
+              })}
             </p>
           )}
           {hasBrightness && (
             <Slider
-              label="Brightness"
+              label={t('Brightness')}
               value={brightness}
               onChange={(next) => change({ brightness: next })}
             />
           )}
           {hasSpeed && (
             <Slider
-              label="Speed"
+              label={t('Speed')}
               value={speed}
               onChange={(next) => change({ speed: next })}
             />

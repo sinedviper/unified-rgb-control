@@ -20,6 +20,7 @@ use crate::{
     desktop::{self, Desktop, Glass, Mode, Wallpaper, engine, smooth},
     devices::{AdapterRegistry, Device, LedCount, Lighting, Rgb, effects::ActiveEffect},
     fans::{self, curve::Curves},
+    language::LanguageChoice,
     mouse,
     ocypus::{Content, DisplaySize},
     overlay::{self, Layer},
@@ -85,6 +86,8 @@ struct Data {
     fans: fans::Settings,
     #[serde(default)]
     glass: Glass,
+    #[serde(default)]
+    language: LanguageChoice,
 }
 
 impl Default for Data {
@@ -121,6 +124,7 @@ impl Default for Data {
             led_counts: None,
             fans: fans::Settings::default(),
             glass: Glass::default(),
+            language: LanguageChoice::default(),
         }
     }
 }
@@ -357,6 +361,17 @@ impl ProfileStore {
         }
         self.update(|data| {
             data.mouse = settings;
+            Ok(())
+        })
+    }
+
+    pub fn language(&self) -> LanguageChoice {
+        self.lock().language
+    }
+
+    pub fn set_language(&self, choice: LanguageChoice) -> Result<(), String> {
+        self.update(|data| {
+            data.language = choice;
             Ok(())
         })
     }
@@ -1061,7 +1076,7 @@ fn capture(devices: &[Device]) -> Result<Vec<Entry>, String> {
     }
     if entries.is_empty() {
         return Err(
-            "There is no lighting to save. Check the connections on the Settings page.".into(),
+            "There is no lighting to save. Check the connections on the Devices page.".into(),
         );
     }
     Ok(entries)

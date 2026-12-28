@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { rich, t } from '@/i18n';
 import { LoadError } from '@/components/LoadError';
 import {
   getFans,
@@ -9,7 +10,7 @@ import {
   type Profile,
 } from '@/services/backend';
 import { useProfileStore } from '@/stores/profileStore';
-import { choiceKey } from './curves';
+import { choiceKey, profileName } from './curves';
 import { Spark } from './Spark';
 
 /** Lets a theme bring a fan profile along. */
@@ -34,7 +35,7 @@ export function ThemeFans({ theme }: { theme: Profile }) {
   if (error) {
     return (
       <LoadError
-        what="the fan profiles"
+        title={t('Could not read the fan profiles')}
         error={error}
         onRetry={() => {
           setError(null);
@@ -47,23 +48,30 @@ export function ThemeFans({ theme }: { theme: Profile }) {
   if (view.helper === 'unsupported') {
     return (
       <p className="muted">
-        Fans can only be controlled on the motherboard MSI PRO B850M-A WIFI PZ.
+        {t(
+          'Fans can only be controlled on the motherboard MSI PRO B850M-A WIFI PZ.',
+        )}
       </p>
     );
   }
 
   const options = [
-    { choice: null, name: 'Do not change the fans', curves: null },
-    ...view.profiles,
+    { choice: null, name: t('Do not change the fans'), curves: null },
+    ...view.profiles.map((profile) => ({
+      ...profile,
+      name: profileName(profile),
+    })),
   ];
   return (
     <div className="flex max-w-215 flex-col gap-4">
       <p>
-        Choose the fan profile that {theme.name} turns on when you apply it.
+        {t('Choose the fan profile that {name} turns on when you apply it.', {
+          name: theme.name,
+        })}
       </p>
       <div
         role="radiogroup"
-        aria-label="Fan profile of this theme"
+        aria-label={t('Fan profile of this theme')}
         className="card rows"
       >
         {options.map(({ choice, name, curves }) => {
@@ -91,19 +99,23 @@ export function ThemeFans({ theme }: { theme: Profile }) {
                   ))}
                 </span>
               ) : (
-                <span className="small muted">The profile in use stays.</span>
+                <span className="small muted">
+                  {t('The profile in use stays.')}
+                </span>
               )}
             </button>
           );
         })}
       </div>
       <p className="small muted">
-        The five lines are {view.fans.map(({ name }) => name).join(', ')}.
-        Change the curves on the{' '}
-        <Link to="/fans" className="text-foreground underline">
-          Fans page
-        </Link>
-        .
+        {rich('The five lines are {names}. Change the curves on the {page}.', {
+          names: view.fans.map(({ name }) => name).join(', '),
+          page: (
+            <Link key="page" to="/fans" className="text-foreground underline">
+              {t('Fans page')}
+            </Link>
+          ),
+        })}
       </p>
     </div>
   );

@@ -1,5 +1,6 @@
 import { FolderOpen, ImageOff } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { t, tOptions, type Text } from '@/i18n';
 import { LoadError } from '@/components/LoadError';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -31,18 +32,18 @@ import { WallpaperDialog, type Chosen } from './WallpaperDialog';
 
 const FIRST_ACCENT: Rgb = [0, 120, 212];
 
-const MODES: { value: WindowsMode | null; label: string }[] = [
+const MODES: { value: WindowsMode | null; label: Text }[] = [
   { value: null, label: 'Do not change' },
   { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
 ];
 
-const ACCENTS = [
+const ACCENTS: { value: boolean; label: Text }[] = [
   { value: false, label: 'Do not change' },
   { value: true, label: 'Own color' },
 ];
 
-const TRANSPARENCY: { value: boolean | null; label: string }[] = [
+const TRANSPARENCY: { value: boolean | null; label: Text }[] = [
   { value: null, label: 'Do not change' },
   { value: true, label: 'On' },
   { value: false, label: 'Off' },
@@ -82,7 +83,7 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
     return (
       error && (
         <LoadError
-          what="the Windows look of this theme"
+          title={t('Could not read the Windows look of this theme')}
           error={error}
           onRetry={() => void load()}
         />
@@ -137,23 +138,23 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
 
       <div className="split">
         <div className="pictures">
-          <Picture title="Desktop" wallpaper={wallpaper}>
+          <Picture title={t('Desktop')} wallpaper={wallpaper}>
             <Button
               variant="outline"
               size="sm"
               disabled={disabled}
               onClick={() => setChoosing('desktop')}
             >
-              My wallpapers
+              {t('My wallpapers')}
             </Button>
             <Button variant="outline" size="sm" asChild>
-              <Link to={`/wallpapers?theme=${id}`}>Find more</Link>
+              <Link to={`/wallpapers?theme=${id}`}>{t('Find more')}</Link>
             </Button>
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label="Choose a picture file"
-              title="Choose a picture file"
+              aria-label={t('Choose a picture file')}
+              title={t('Choose a picture file')}
               disabled={disabled}
               onClick={() =>
                 void change(() => chooseProfileWallpaper(id, 'desktop'))
@@ -170,15 +171,15 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
                   void change(() => removeProfileWallpaper(id, 'desktop'))
                 }
               >
-                Do not change
+                {t('Do not change')}
               </Button>
             )}
             {wallpaper?.volume != null && (
               <div className="mt-2 w-full">
                 <Slider
-                  label="Sound"
+                  label={t('Sound')}
                   value={wallpaper.volume}
-                  valueText={wallpaper.volume === 0 ? 'Off' : undefined}
+                  valueText={wallpaper.volume === 0 ? t('Off') : undefined}
                   onChange={(volume) => {
                     setDesktop({
                       ...desktop,
@@ -191,25 +192,25 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
             )}
           </Picture>
 
-          <Picture title="Lock screen" wallpaper={lockScreen}>
+          <Picture title={t('Lock screen')} wallpaper={lockScreen}>
             <Button
               variant="outline"
               size="sm"
               disabled={disabled}
               onClick={() => setChoosing('lock')}
             >
-              My wallpapers
+              {t('My wallpapers')}
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link to={`/wallpapers?theme=${id}&find=pictures`}>
-                Find more
+                {t('Find more')}
               </Link>
             </Button>
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label="Choose a picture file"
-              title="Choose a picture file"
+              aria-label={t('Choose a picture file')}
+              title={t('Choose a picture file')}
               disabled={disabled}
               onClick={() =>
                 void change(() => chooseProfileWallpaper(id, 'lock'))
@@ -228,7 +229,7 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
                   )
                 }
               >
-                Same as desktop
+                {t('Same as desktop')}
               </Button>
             )}
             {lockScreen && (
@@ -240,33 +241,33 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
                   void change(() => removeProfileWallpaper(id, 'lock'))
                 }
               >
-                Do not change
+                {t('Do not change')}
               </Button>
             )}
             {takingPicture && (
               <p role="status" className="muted w-full">
-                Taking a picture of the wallpaper…
+                {t('Taking a picture of the wallpaper…')}
               </p>
             )}
           </Picture>
         </div>
 
         <div className="flex flex-col gap-4">
-          <section className="card rows" aria-label="Windows look">
-            <Setting label="Windows mode">
+          <section className="card rows" aria-label={t('Windows look')}>
+            <Setting label={t('Windows mode')}>
               <Choice
-                legend="Windows mode"
+                legend={t('Windows mode')}
                 hideLegend
-                options={MODES}
+                options={tOptions(MODES)}
                 value={mode}
                 onChange={(value) => changeColors({ mode: value })}
               />
             </Setting>
-            <Setting label="Accent color">
+            <Setting label={t('Accent color')}>
               <Choice
-                legend="Accent color"
+                legend={t('Accent color')}
                 hideLegend
-                options={ACCENTS}
+                options={tOptions(ACCENTS)}
                 value={accent !== null}
                 onChange={(own) =>
                   changeColors({ accent: own ? FIRST_ACCENT : null })
@@ -274,18 +275,18 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
               />
               {accent && (
                 <ColorButton
-                  label="Accent color"
+                  label={t('Accent color')}
                   className="w-37"
                   value={accent}
                   onChange={(next) => changeColors({ accent: next })}
                 />
               )}
             </Setting>
-            <Setting label="Transparency">
+            <Setting label={t('Transparency')}>
               <Choice
-                legend="Transparency"
+                legend={t('Transparency')}
                 hideLegend
-                options={TRANSPARENCY}
+                options={tOptions(TRANSPARENCY)}
                 value={transparency}
                 onChange={(value) => changeColors({ transparency: value })}
               />
@@ -295,8 +296,9 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
           <SmoothSettings id={id} active={active} saved={desktop.smooth} />
 
           <p className="small muted">
-            Anything set to “Do not change” stays the way the previous theme
-            left it.
+            {t(
+              'Anything set to “Do not change” stays the way the previous theme left it.',
+            )}
           </p>
         </div>
       </div>
@@ -319,13 +321,13 @@ function Picture({
         {wallpaper?.preview ? (
           <img
             src={wallpaper.preview}
-            alt={`${title} of this theme`}
+            alt={t('{title} of this theme', { title })}
             className="size-full object-cover"
           />
         ) : (
           <p className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
             <ImageOff className="size-6" strokeWidth={1.5} aria-hidden />
-            {wallpaper ? 'No preview' : 'Not changed by this theme'}
+            {wallpaper ? t('No preview') : t('Not changed by this theme')}
           </p>
         )}
       </div>
@@ -335,7 +337,9 @@ function Picture({
           {wallpaper?.engineTitle && (
             <span
               className="small muted truncate"
-              title={`Wallpaper Engine: ${wallpaper.engineTitle}`}
+              title={t('Wallpaper Engine: {title}', {
+                title: wallpaper.engineTitle,
+              })}
             >
               {wallpaper.engineTitle}
             </span>

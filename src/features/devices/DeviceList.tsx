@@ -1,4 +1,5 @@
 import { RefreshCw, Unplug } from 'lucide-react';
+import { t } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
 import { DevicesError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,7 @@ export function DeviceList({ lights }: { lights: ThemeLight[] }) {
   if (status === 'loading') {
     return (
       <p role="status" className="muted py-16 text-center">
-        Looking for devices…
+        {t('Looking for devices…')}
       </p>
     );
   }
@@ -23,7 +24,7 @@ export function DeviceList({ lights }: { lights: ThemeLight[] }) {
   const again = (
     <Button onClick={() => void refresh()}>
       <RefreshCw />
-      Look again
+      {t('Look again')}
     </Button>
   );
   if (status === 'error') return <DevicesError />;
@@ -31,9 +32,10 @@ export function DeviceList({ lights }: { lights: ThemeLight[] }) {
   const missing = themeRig(lights, devices).filter((device) => device.missing);
   if (devices.length + missing.length === 0) {
     return (
-      <EmptyState icon={Unplug} title="No devices found" action={again}>
-        Connect a device or switch it on, then look again. Programs of the
-        makers, such as MSI Center, can hold a device for themselves.
+      <EmptyState icon={Unplug} title={t('No devices found')} action={again}>
+        {t(
+          'Connect a device or switch it on, then look again. Programs of the makers, such as MSI Center, can hold a device for themselves.',
+        )}
       </EmptyState>
     );
   }

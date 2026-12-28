@@ -1124,7 +1124,7 @@
 }
 .pts {
   display: grid;
-  grid-template-columns: 72px repeat(4, minmax(0, 1fr));
+  grid-template-columns: 92px repeat(4, minmax(0, 1fr));
   gap: 8px 12px;
   align-items: center;
   max-width: 560px;

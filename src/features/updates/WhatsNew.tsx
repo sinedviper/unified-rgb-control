@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { News } from './News';
@@ -13,12 +14,14 @@ export function WhatsNew({
   if (releases.length === 0) return null;
   return (
     <Dialog
-      title={`What is new in version ${releases[0].version}`}
+      title={t('What is new in version {version}', {
+        version: releases[0].version,
+      })}
       width={540}
       onClose={onClose}
       footer={
         <Button data-first onClick={onClose}>
-          Close
+          {t('Close')}
         </Button>
       }
     >

@@ -1,5 +1,6 @@
 import { ExternalLink, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { formatNumber, t, tName } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import {
   getWorkshopFiles,
@@ -68,29 +69,35 @@ export function WorkshopSearch({
   return (
     <>
       <div className="mb-4 flex flex-wrap gap-2.5">
-        <Filter label="Type" options={TYPES} value={type} onChange={setType} />
         <Filter
-          label="Genre"
+          label={t('Type')}
+          options={TYPES}
+          value={type}
+          onChange={setType}
+        />
+        <Filter
+          label={t('Genre')}
           options={GENRES}
           value={genre}
           onChange={setGenre}
         />
         <Filter
-          label="Resolution"
+          label={t('Resolution')}
           options={RESOLUTIONS}
           value={resolution}
           onChange={setResolution}
         />
         <Filter
-          label="Sort by"
+          label={t('Sort by')}
           options={SORTS}
           value={sort}
           onChange={(value) => setSort(value as SearchSort)}
         />
       </div>
       <p className="small muted mb-4">
-        Press Get in Steam and subscribe there. When Steam has downloaded the
-        wallpaper, you can set it here. Wallpaper Engine has to be running.
+        {t(
+          'Press Get in Steam and subscribe there. When Steam has downloaded the wallpaper, you can set it here. Wallpaper Engine has to be running.',
+        )}
       </p>
       <WallpaperGrid>
         {items.map(({ id, title, preview, tags, subscriptions }) => {
@@ -101,31 +108,36 @@ export function WorkshopSearch({
               preview={preview}
               icon={Users}
               title={title}
-              detail={`${subscriptions.toLocaleString('en')} subscribers, ${tags
-                .filter((tag) => tag !== 'Wallpaper' && tag !== 'Everyone')
-                .join(', ')}`}
-              busy={working === id && TAKING_PICTURE}
+              detail={[
+                t('Subscribers: {count}', {
+                  count: formatNumber(subscriptions),
+                }),
+                ...tags
+                  .filter((tag) => tag !== 'Wallpaper' && tag !== 'Everyone')
+                  .map(tName),
+              ].join(', ')}
+              busy={working === id && t(TAKING_PICTURE)}
             >
               {file ? (
                 <>
                   <ScreenButton
-                    screen="Desktop"
+                    screen="desktop"
                     disabled={busy || profile === null}
                     onClick={() =>
                       void run(
                         () => setEngineWallpaper(profile!, file),
-                        'Desktop',
+                        'desktop',
                       )
                     }
                   />
                   <ScreenButton
-                    screen="Lock screen"
+                    screen="lock"
                     disabled={busy || profile === null}
                     onClick={async () => {
                       setWorking(id);
                       await run(
                         () => setEngineLockScreen(profile!, file),
-                        'Lock screen',
+                        'lock',
                       );
                       setWorking(null);
                     }}
@@ -142,7 +154,9 @@ export function WorkshopSearch({
                   }}
                 >
                   <ExternalLink />
-                  {opened.includes(id) ? 'Waiting for Steam…' : 'Get in Steam'}
+                  {opened.includes(id)
+                    ? t('Waiting for Steam…')
+                    : t('Get in Steam')}
                 </Button>
               )}
             </WallpaperCard>
@@ -151,9 +165,9 @@ export function WorkshopSearch({
       </WallpaperGrid>
       <SearchEnd
         {...rest}
-        site="The Steam Workshop"
+        site={t('The Steam Workshop')}
         text={text}
-        note="Your own wallpapers still work."
+        note={t('Your own wallpapers still work.')}
         count={items.length}
         onMore={loadMore}
         onClear={text ? onClear : undefined}

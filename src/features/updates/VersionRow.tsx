@@ -1,5 +1,6 @@
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Problems } from '@/components/ui/message';
 import { checkUpdate, installUpdate } from '@/services/backend';
@@ -32,20 +33,22 @@ export function VersionRow() {
           <h2 className="lab">Unified RGB Control {current ?? '–'}</h2>
           <p className="small muted" role="status">
             {type === 'checking'
-              ? 'Looking for a new version…'
+              ? t('Looking for a new version…')
               : view?.version
-                ? `Version ${view.version} is available.`
+                ? t('Version {version} is available.', {
+                    version: view.version,
+                  })
                 : type === 'newest'
-                  ? 'This is the newest version.'
-                  : 'Looks for new versions when it starts.'}
+                  ? t('This is the newest version.')
+                  : t('Looks for new versions when it starts.')}
           </p>
         </div>
         <Button variant="ghost" onClick={() => setShowsNews(true)}>
-          What is new
+          {t('What is new')}
         </Button>
         {view?.version ? (
           <Button disabled={isBusy} onClick={() => void run(installUpdate)}>
-            Update now
+            {t('Update now')}
           </Button>
         ) : (
           <Button
@@ -54,7 +57,7 @@ export function VersionRow() {
             onClick={() => void run(checkUpdate)}
           >
             <RefreshCw />
-            Look for updates
+            {t('Look for updates')}
           </Button>
         )}
       </section>

@@ -1,5 +1,6 @@
 import { cn } from 'cn';
 import { Layers } from 'lucide-react';
+import { t } from '@/i18n';
 import { KIND_ICONS } from '@/features/devices/DeviceCard';
 import { RigStrip } from '@/features/lamps/RigLamps';
 import { describeLight, type LampState } from '@/features/lamps/rig';
@@ -10,7 +11,7 @@ function describe({ kind, rig }: LightOption) {
   const [first, ...rest] = rig[0].lamps.map(({ light }) =>
     describeLight(light),
   );
-  return rest.every((text) => text === first) ? first : 'Different zones';
+  return rest.every((text) => text === first) ? first : t('Different zones');
 }
 
 /** What to light, each with its present light. */
@@ -27,7 +28,7 @@ export function LightTargets({
 }) {
   return (
     <fieldset className="targets">
-      <legend className="sr-only">What to light</legend>
+      <legend className="sr-only">{t('What to light')}</legend>
       {options.map((option) => {
         const Icon =
           option.kind === 'all' ? Layers : KIND_ICONS[option.rig[0].kind];

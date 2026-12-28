@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { DisplaySize } from '@/services/backend';
 import { animatedWebp, type WebpFrame } from './webp';
 
@@ -45,7 +46,7 @@ async function convert(
   onProgress: (percent: number) => void,
 ) {
   const { videoWidth, videoHeight } = video;
-  if (!videoWidth || !videoHeight) throw new Error('This file has no video');
+  if (!videoWidth || !videoHeight) throw new Error(t('This file has no video'));
   // Just covers the display, and small videos are not enlarged.
   const scale = Math.min(
     1,
@@ -55,7 +56,7 @@ async function convert(
   const height = Math.max(1, Math.round(videoHeight * scale));
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d', { alpha: false });
-  if (!context) throw new Error('The video could not be converted');
+  if (!context) throw new Error(t('The video could not be converted'));
 
   const duration = await durationOf(video);
   const seconds = Math.min(duration, MAX_SECONDS);
@@ -104,7 +105,7 @@ async function durationOf(video: HTMLVideoElement) {
   const seconds = Number.isFinite(video.duration)
     ? video.duration
     : video.currentTime;
-  if (!(seconds > 0)) throw new Error('The video is empty');
+  if (!(seconds > 0)) throw new Error(t('The video is empty'));
   return seconds;
 }
 
@@ -114,7 +115,7 @@ function until(video: HTMLVideoElement, event: 'loadeddata' | 'seeked') {
     const { signal } = listeners;
     const fail = () => {
       listeners.abort();
-      reject(new Error('The video is damaged or has an unknown format'));
+      reject(new Error(t('The video is damaged or has an unknown format')));
     };
     const timer = window.setTimeout(fail, TIMEOUT_MS);
     signal.addEventListener('abort', () => window.clearTimeout(timer));

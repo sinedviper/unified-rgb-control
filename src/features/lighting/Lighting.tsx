@@ -1,5 +1,6 @@
 import { Palette } from 'lucide-react';
 import { useState } from 'react';
+import { t } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
 import { SaveToTheme } from '@/features/profiles/SaveToTheme';
 import { useDeviceStore } from '@/stores/deviceStore';
@@ -13,8 +14,8 @@ export function Lighting() {
   const options = buildOptions(devices);
   if (options.length === 1) {
     return (
-      <EmptyState icon={Palette} title="Nothing to control">
-        Colors can be set here once a supported device is connected.
+      <EmptyState icon={Palette} title={t('Nothing to control')}>
+        {t('Colors can be set here once a supported device is connected.')}
       </EmptyState>
     );
   }

@@ -4,12 +4,13 @@ import { Popover } from 'radix-ui';
 import { useState, type CSSProperties, type PointerEvent } from 'react';
 import { parseHex, toHex } from '@/features/lighting/color';
 import { toHsv, toRgb, type Hsv } from '@/features/lighting/hsv';
+import { t } from '@/i18n';
 import type { Rgb } from '@/services/backend';
 import { Field } from './field';
 
 /** Shows a color and opens a picker for it. */
 export function ColorButton({
-  label = 'Color',
+  label = t('Color'),
   value,
   className,
   onChange,
@@ -97,7 +98,7 @@ function ColorPicker({
       <div
         role="slider"
         tabIndex={0}
-        aria-label="Saturation and brightness"
+        aria-label={t('Saturation and brightness')}
         aria-valuenow={Math.round(saturation * 100)}
         aria-valuetext={hex}
         className="sv"
@@ -121,7 +122,7 @@ function ColorPicker({
       </div>
       <input
         type="range"
-        aria-label="Hue"
+        aria-label={t('Hue')}
         min={0}
         max={359}
         value={Math.round(hue)}
@@ -131,7 +132,7 @@ function ColorPicker({
         }
       />
       <Field
-        label="Hex color"
+        label={t('Hex color')}
         className="tn"
         value={text ?? hex}
         aria-invalid={invalid}
@@ -142,7 +143,7 @@ function ColorPicker({
         }}
         onBlur={() => setText(null)}
       />
-      {invalid && <p className="small">Enter a color like #78d2ff.</p>}
+      {invalid && <p className="small">{t('Enter a color like #78d2ff.')}</p>}
     </div>
   );
 }

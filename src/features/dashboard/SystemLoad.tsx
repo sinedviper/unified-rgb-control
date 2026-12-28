@@ -7,6 +7,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Fragment, useEffect, useState } from 'react';
+import { formatNumber, t, tName } from '@/i18n';
 import {
   getDisks,
   getSystemInfo,
@@ -16,7 +17,7 @@ import {
 } from '@/services/backend';
 
 function gigabytes(bytes: number) {
-  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  return t('{number} GB', { number: formatNumber(bytes / 1024 ** 3, 1) });
 }
 
 const FANS = [
@@ -60,52 +61,55 @@ export function SystemLoad({ readings }: { readings: Readings | null }) {
     value == null ? null : `${value}%`;
 
   return (
-    <section aria-label="System" className="card metrics">
+    <section aria-label={t('System')} className="card metrics">
       <Metric
         icon={Cpu}
-        title="Processor"
+        title={t('Processor')}
         name={info?.cpu}
         value={readings?.cpuTemperature ?? null}
         unit="°C"
         meter={readings?.cpuLoad}
-        rows={[['Load', percent(readings?.cpuLoad)]]}
+        rows={[[t('Load'), percent(readings?.cpuLoad)]]}
       />
       <Metric
         icon={Gpu}
-        title="Graphics card"
+        title={t('Graphics card')}
         name={
-          info && (info.gpu ?? 'Readings are only available for NVIDIA cards')
+          info &&
+          (info.gpu ?? t('Readings are only available for NVIDIA cards'))
         }
         value={readings?.gpuTemperature ?? null}
         unit="°C"
         meter={readings?.gpuLoad}
         rows={[
-          ['Load', percent(readings?.gpuLoad)],
+          [t('Load'), percent(readings?.gpuLoad)],
           [
             info?.gpuMemoryBytes
-              ? `Memory, of ${gigabytes(info.gpuMemoryBytes)}`
-              : 'Memory',
+              ? t('Memory, of {size}', { size: gigabytes(info.gpuMemoryBytes) })
+              : t('Memory'),
             percent(readings?.gpuMemoryLoad),
           ],
         ]}
       />
       <Metric
         icon={MemoryStick}
-        title="Memory"
+        title={t('Memory')}
         name={info?.memory
           .map(({ name }) => name)
           .filter(Boolean)
           .join(', ')}
         value={readings?.memoryLoad ?? null}
         unit="%"
-        caption="in use"
+        caption={t('in use')}
         meter={readings?.memoryLoad}
         rows={[
           ...(info?.memory ?? []).map((modules): Row => [
-            `${modules.count} × ${modules.megabytesEach / 1024} GB`,
+            t('{number} GB', {
+              number: `${modules.count} × ${modules.megabytesEach / 1024}`,
+            }),
             [modules.kind, modules.speed].filter(Boolean).join('-') || null,
           ]),
-          ['Usable', info && gigabytes(info.memoryBytes)],
+          [t('Usable'), info && gigabytes(info.memoryBytes)],
         ]}
       />
       {disks.map((disk, index) => (
@@ -113,14 +117,14 @@ export function SystemLoad({ readings }: { readings: Readings | null }) {
       ))}
       <Metric
         icon={CircuitBoard}
-        title="Motherboard"
+        title={t('Motherboard')}
         name={info?.motherboard}
         rows={[
           ['BIOS', info?.bios ?? null],
           ...FANS.flatMap(({ sensor, name }): Row[] => {
             // Nothing is connected to headers that report 0.
             const speed = readings?.[sensor];
-            return speed ? [[name, `${speed} rpm`]] : [];
+            return speed ? [[tName(name), t('{speed} rpm', { speed })]] : [];
           }),
         ]}
       />
@@ -142,18 +146,21 @@ function DiskMetric({
   return (
     <Metric
       icon={HardDrive}
-      title={disk.isSsd ? 'SSD' : 'Hard disk'}
+      title={disk.isSsd ? 'SSD' : t('Hard disk')}
       name={disk.name}
       value={full}
       unit="%"
-      caption={`of ${gigabytes(disk.bytes)}`}
+      caption={t('of {size}', { size: gigabytes(disk.bytes) })}
       meter={full}
       rows={[
         ...disk.volumes.map(({ letter, bytes, usedBytes }): Row => [
-          `${letter}: free`,
-          `${gigabytes(bytes - usedBytes).replace(' GB', '')} of ${gigabytes(bytes)}`,
+          t('{letter}: free', { letter }),
+          t('{free} of {size}', {
+            free: formatNumber((bytes - usedBytes) / 1024 ** 3, 1),
+            size: gigabytes(bytes),
+          }),
         ]),
-        ['Temperature', temperature(disk.temperature)],
+        [t('Temperature'), temperature(disk.temperature)],
       ]}
     />
   );

@@ -1,3 +1,4 @@
+import { t, tName } from '@/i18n';
 import { toHex } from '@/features/lighting/color';
 import type {
   Device,
@@ -195,9 +196,9 @@ export function describeLight(light: Lighting | null) {
   if (!light) return '–';
   switch (light.type) {
     case 'off':
-      return 'Off';
+      return t('Off');
     case 'effect':
-      return effectName(light.effect);
+      return tName(effectName(light.effect));
     case 'static':
       return light.brightness < 100
         ? `${toHex(light.color)} · ${light.brightness}%`

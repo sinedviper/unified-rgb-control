@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t, tOptions, type Text } from '@/i18n';
 import { showLook } from '@/components/useWindowLook';
 import { LoadError } from '@/components/LoadError';
 import { Choice } from '@/components/ui/choice';
@@ -12,7 +13,7 @@ import {
   type WindowLook,
 } from '@/services/backend';
 
-const MODES: { value: Glass['mode']; label: string }[] = [
+const MODES: { value: Glass['mode']; label: Text }[] = [
   { value: 'windows', label: 'Same as Windows' },
   { value: 'on', label: 'On' },
   { value: 'off', label: 'Off' },
@@ -53,7 +54,7 @@ export function AppearanceSettings() {
     return (
       error && (
         <LoadError
-          what="the look of the window"
+          title={t('Could not read the look of the window')}
           error={error}
           className="m-3"
           onRetry={() => {
@@ -78,12 +79,12 @@ export function AppearanceSettings() {
     <>
       <div className="row flex-wrap">
         <span className="lab flex-1" aria-hidden>
-          Transparent window
+          {t('Transparent window')}
         </span>
         <Choice
-          legend="Transparent window"
+          legend={t('Transparent window')}
           hideLegend
-          options={MODES}
+          options={tOptions(MODES)}
           value={glass.mode}
           onChange={(mode) => {
             saveNow();
@@ -93,17 +94,21 @@ export function AppearanceSettings() {
       </div>
       <div className="row flex-col items-stretch gap-1">
         <Slider
-          label="Transparency"
+          label={t('Transparency')}
           value={glass.strength}
           disabled={!transparency}
           onChange={changeStrength}
         />
         <p className="small muted">
           {glass.mode !== 'off' && !windowsTransparency
-            ? 'Transparency effects are turned off in Windows, so nothing shows through.'
+            ? t(
+                'Transparency effects are turned off in Windows, so nothing shows through.',
+              )
             : glass.strength > 40 && transparency
-              ? 'Text outside the panels can be hard to read over bright windows.'
-              : 'The color follows the accent color of Windows.'}
+              ? t(
+                  'Text outside the panels can be hard to read over bright windows.',
+                )
+              : t('The color follows the accent color of Windows.')}
         </p>
         {error && <Problems problems={[error]} />}
       </div>

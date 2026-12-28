@@ -7,6 +7,7 @@ import {
   Trash2,
   Type,
 } from 'lucide-react';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import type { Layer } from '@/services/backend';
 import { layerName, MAX_LAYERS } from './layers';
@@ -29,7 +30,10 @@ export function LayerList({
 }) {
   const last = layers.length - 1;
   return (
-    <ol aria-label="Layers, front to back" className="flex flex-col gap-0.5">
+    <ol
+      aria-label={t('Layers, front to back')}
+      className="flex flex-col gap-0.5"
+    >
       {layers
         .map((layer, index) => {
           const name = layerName(layer);
@@ -50,8 +54,8 @@ export function LayerList({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Bring ${name} forward`}
-                title="Bring forward"
+                aria-label={t('Bring {name} forward', { name })}
+                title={t('Bring forward')}
                 disabled={index === last}
                 onClick={() => onSwap(index, index + 1)}
               >
@@ -60,8 +64,8 @@ export function LayerList({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Send ${name} backward`}
-                title="Send backward"
+                aria-label={t('Send {name} backward', { name })}
+                title={t('Send backward')}
                 disabled={index === 0}
                 onClick={() => onSwap(index, index - 1)}
               >
@@ -70,8 +74,8 @@ export function LayerList({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Delete ${name}`}
-                title="Delete"
+                aria-label={t('Delete {name}', { name })}
+                title={t('Delete')}
                 onClick={() => onDelete(layer.id)}
               >
                 <Trash2 />
@@ -88,11 +92,14 @@ export function LayerList({
           onClick={() => onSelect(null)}
         >
           <Image className="ic" aria-hidden />
-          Background
+          {t('Background')}
         </button>
       </li>
       <li className="cap muted mt-2">
-        {layers.length} of {MAX_LAYERS} layers. Top of the list is in front.
+        {t('{count} of {max} layers. Top of the list is in front.', {
+          count: layers.length,
+          max: MAX_LAYERS,
+        })}
       </li>
     </ol>
   );

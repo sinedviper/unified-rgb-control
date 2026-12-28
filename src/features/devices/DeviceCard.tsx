@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Link } from 'react-router';
+import { t, tName } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Lamp } from '@/features/lamps/Lamps';
 import {
@@ -60,10 +61,12 @@ export function DeviceCard({
                 className="flex min-h-8 items-center gap-3"
                 title={lamp && describeLight(lamp.light)}
               >
-                <span className="w-16 truncate">{zone.name}</span>
+                <span className="w-16 truncate">{tName(zone.name)}</span>
                 <span className="min-w-0 flex-1">
                   {zone.ledCount === 0 ? (
-                    <span className="small muted">Nothing connected</span>
+                    <span className="small muted">
+                      {t('Nothing connected')}
+                    </span>
                   ) : (
                     lamp && <Lamp light={lamp.light} state={states[key]} />
                   )}
@@ -80,8 +83,9 @@ export function DeviceCard({
             );
           })}
           <p className="small muted">
-            The board cannot count its LEDs. Enter how many are connected, or 0
-            for none.
+            {t(
+              'The board cannot count its LEDs. Enter how many are connected, or 0 for none.',
+            )}
           </p>
         </div>
       ) : lamps.length > 0 ? (
@@ -90,16 +94,20 @@ export function DeviceCard({
             <div key={key}>
               <Lamp light={light} state={states[key]} columns={16} />
               <p className="cap">
-                <span className="muted truncate">{zone || 'Light'}</span>
+                <span className="muted truncate">
+                  {tName(zone) || t('Lighting')}
+                </span>
                 <span className="tn shrink-0">
-                  {states[key] === 'gone' ? 'No answer' : describeLight(light)}
+                  {states[key] === 'gone'
+                    ? t('No answer')
+                    : describeLight(light)}
                 </span>
               </p>
             </div>
           ))}
         </div>
       ) : (
-        <p className="small muted">No lights that can be changed.</p>
+        <p className="small muted">{t('No lights that can be changed.')}</p>
       )}
       {device.kind === 'mouse' && <MouseLink />}
     </li>
@@ -121,14 +129,14 @@ export function MissingCard({
       <Head kind={kind} name={name} vendor={vendor}>
         <span className="tag">
           <Unplug aria-hidden />
-          Not connected
+          {t('Not connected')}
         </span>
       </Head>
       <div className="zones">
         <div>
           <Lamp light={null} state="gone" />
           <p className="cap">
-            <span className="muted">Light</span>–
+            <span className="muted">{t('Lighting')}</span>–
           </p>
         </div>
       </div>
@@ -154,7 +162,7 @@ function Head({
       <Icon className="size-5.5 shrink-0 stroke-[1.75]" aria-hidden />
       <div className="min-w-0 flex-1">
         <h2 className="lab">{name}</h2>
-        {vendor && <p className="small muted">{vendor}</p>}
+        {vendor && <p className="small muted">{tName(vendor)}</p>}
       </div>
       {children}
     </div>
@@ -166,7 +174,7 @@ function MouseLink() {
     <Button asChild variant="outline">
       <Link to="/devices/mouse">
         <Mouse />
-        DPI and buttons
+        {t('DPI and buttons')}
       </Link>
     </Button>
   );

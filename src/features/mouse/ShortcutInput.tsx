@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import type { Shortcut } from '@/services/backend';
 import { keyName } from './actions';
@@ -60,13 +61,17 @@ export function ShortcutInput({
       <Button
         size="sm"
         variant="outline"
-        aria-label={`Key for ${label}`}
+        aria-label={t('Key for {label}', { label })}
         onClick={() => setListening(true)}
         onKeyDown={onKey}
         onKeyUp={onKey}
         onBlur={() => setListening(false)}
       >
-        {listening ? 'Press a key…' : keyName(value.key ?? 'None')}
+        {listening
+          ? t('Press a key…')
+          : value.key
+            ? keyName(value.key)
+            : t('None')}
       </Button>
     </div>
   );

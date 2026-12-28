@@ -1,4 +1,5 @@
 import { Check, Plus, X } from 'lucide-react';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { NumberField } from '@/components/ui/field';
 import type { MouseSettings, MouseView } from '@/services/backend';
@@ -30,7 +31,9 @@ export function DpiLevels({
     <section className="card flex flex-col gap-3.5 p-4">
       <div className="flex items-center gap-3">
         <h2 className="h2 flex-1">DPI</h2>
-        <span className="tn">Now {view.connected ? view.dpi : '–'}</span>
+        <span className="tn">
+          {t('Now {dpi}', { dpi: view.connected ? view.dpi : '–' })}
+        </span>
       </div>
       <ul className="flex flex-wrap items-center gap-2.5">
         {levels.map((dpi, index) => (
@@ -44,12 +47,12 @@ export function DpiLevels({
                 onChange={() => onChange({ level: index })}
               />
               {index === level ? <Check className="ic" aria-hidden /> : <i />}
-              Level {index + 1}
+              {t('Level {number}', { number: index + 1 })}
             </label>
             <NumberField
               className="w-18"
               key={dpi}
-              label={`DPI of level ${index + 1}`}
+              label={t('DPI of level {number}', { number: index + 1 })}
               value={dpi}
               disabled={!hasRange}
               onChange={(value) =>
@@ -64,8 +67,8 @@ export function DpiLevels({
             <Button
               size="icon-sm"
               variant="ghost"
-              aria-label={`Remove level ${index + 1}`}
-              title="Remove"
+              aria-label={t('Remove level {number}', { number: index + 1 })}
+              title={t('Remove')}
               disabled={levels.length === 1}
               onClick={() => remove(index)}
             >
@@ -83,15 +86,19 @@ export function DpiLevels({
               }
             >
               <Plus />
-              Add level
+              {t('Add level')}
             </Button>
           </li>
         )}
       </ul>
       <p className="small muted">
         {hasRange
-          ? `Up to ${MAX_LEVELS} levels, each from ${view.minDpi} to ${view.maxDpi}.`
-          : 'Levels can be changed once the mouse has answered.'}
+          ? t('Up to {max} levels, each from {minDpi} to {maxDpi}.', {
+              max: MAX_LEVELS,
+              minDpi: view.minDpi,
+              maxDpi: view.maxDpi,
+            })
+          : t('Levels can be changed once the mouse has answered.')}
       </p>
     </section>
   );

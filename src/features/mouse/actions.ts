@@ -1,7 +1,14 @@
+import type { Text } from '@/i18n';
 import type { MouseAction, Shortcut } from '@/services/backend';
 
 /** What the buttons after left, right and middle do from the factory. */
-export const FACTORY = ['Back', 'Forward', 'Cycle DPI', 'Back', 'Forward'];
+export const FACTORY: Text[] = [
+  'Back',
+  'Forward',
+  'Cycle DPI',
+  'Back',
+  'Forward',
+];
 export const FIRST_BUTTON = 4;
 export const MAX_LEVELS = 5;
 
@@ -14,8 +21,8 @@ const START_SHORTCUT: Shortcut = {
 };
 
 export const ACTION_GROUPS: {
-  label: string;
-  actions: { label: string; action: MouseAction }[];
+  label: Text;
+  actions: { label: Text; action: MouseAction }[];
 }[] = [
   {
     label: 'Mouse',

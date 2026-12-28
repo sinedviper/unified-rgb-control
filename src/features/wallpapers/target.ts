@@ -1,3 +1,5 @@
+import type { WindowsScreen } from '@/services/backend';
+
 /** The profile that wallpapers are set for. */
 export interface Target {
   /** Null without any profile. */
@@ -6,6 +8,6 @@ export interface Target {
   /** Runs a change. `done` names the changed screen, if any. */
   run: (
     action: () => Promise<string[] | void>,
-    done: string | null,
+    done: WindowsScreen | null,
   ) => Promise<boolean>;
 }

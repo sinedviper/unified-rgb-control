@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { errorText, t } from '@/i18n';
 import { NumberField } from '@/components/ui/field';
 import { setLedCount, type Device, type DeviceZone } from '@/services/backend';
 import { useDeviceStore } from '@/stores/deviceStore';
@@ -30,15 +31,15 @@ export function LedCountInput({
 
   return (
     <>
-      {error && <span role="alert">{error}</span>}
+      {error && <span role="alert">{errorText(error)}</span>}
       <NumberField
         key={zone.ledCount}
-        label={`Number of LEDs on ${zone.name}`}
-        title={`Up to ${max}. 0 if nothing is connected.`}
+        label={t('Number of LEDs on {name}', { name: zone.name })}
+        title={t('Up to {max}. 0 if nothing is connected.', { max })}
         value={zone.ledCount ?? 0}
         onChange={(count) => void change(count)}
       />
-      LEDs
+      {t('LEDs')}
     </>
   );
 }

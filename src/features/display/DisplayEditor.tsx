@@ -1,5 +1,6 @@
 import { Gauge, Type } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { t, tName } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Problems } from '@/components/ui/message';
 import { LoadError } from '@/components/LoadError';
@@ -87,7 +88,7 @@ export function DisplayEditor({
     return (
       error && (
         <LoadError
-          what="the display of this theme"
+          title={t('Could not read the display of this theme')}
           error={error}
           className="mx-6 mt-4"
           onRetry={() => {
@@ -146,7 +147,7 @@ export function DisplayEditor({
         await setProfileVideo(id, converted);
         chosen = true;
         if (isCut)
-          return ['The video is long, so only the first minute is used.'];
+          return [t('The video is long, so only the first minute is used.')];
       } catch (reason) {
         if (!controller.signal.aborted) throw reason;
       } finally {
@@ -182,33 +183,33 @@ export function DisplayEditor({
         />
       )}
 
-      <aside aria-label="Layers" className="side l">
+      <aside aria-label={t('Layers')} className="side l">
         <div className="flex gap-2">
           <Button
             variant="outline"
             size="sm"
             className="flex-1"
-            title="Add a text"
+            title={t('Add a text')}
             disabled={full}
-            onClick={() => add({ type: 'text', text: 'Text' })}
+            onClick={() => add({ type: 'text', text: t('Text') })}
           >
-            <Type /> Text
+            <Type /> {t('Text')}
           </Button>
           <Button
             variant="outline"
             size="sm"
             className="flex-1"
-            title="Add a reading, for example a temperature"
+            title={t('Add a reading, for example a temperature')}
             disabled={full}
             onClick={() =>
               add({
                 type: 'sensor',
                 sensor: 'cpuLoad',
-                label: SENSORS.cpuLoad.label,
+                label: tName(SENSORS.cpuLoad.label),
               })
             }
           >
-            <Gauge /> Reading
+            <Gauge /> {t('Reading')}
           </Button>
         </div>
         <LayerList
@@ -246,11 +247,11 @@ export function DisplayEditor({
           <div className="flex w-full max-w-160 items-center gap-3">
             <span role="status" className="small tn shrink-0">
               {progress < 100
-                ? `Converting video, ${progress}%`
-                : 'Checking video…'}
+                ? t('Converting video, {progress}%', { progress })
+                : t('Checking video…')}
             </span>
             <div className="flex-1">
-              <Progress label="Converting video" value={progress} />
+              <Progress label={t('Converting video')} value={progress} />
             </div>
             <Button
               variant="outline"
@@ -258,20 +259,22 @@ export function DisplayEditor({
               disabled={progress === 100}
               onClick={() => conversion.current?.abort()}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
           </div>
         ) : (
           <p className="small muted text-center">
-            {display.width} × {display.height}, the full display.{' '}
+            {t('{size}, the full display.', {
+              size: `${display.width} × ${display.height}`,
+            })}{' '}
             {active
-              ? 'The cooler shows this now.'
-              : 'The cooler shows it when you apply this theme.'}
+              ? t('The cooler shows this now.')
+              : t('The cooler shows it when you apply this theme.')}
           </p>
         )}
       </div>
 
-      <aside aria-label="Settings" className="side r">
+      <aside aria-label={t('Settings')} className="side r">
         {error && <Problems problems={[error]} />}
         {layer ? (
           <LayerSettings

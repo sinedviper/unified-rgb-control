@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { useId, useState } from 'react';
+import { t, tName } from '@/i18n';
 import { EffectLamps } from '@/features/lamps/Lamps';
 import type { EffectInfo, Rgb } from '@/services/backend';
 
@@ -20,12 +21,12 @@ export function EffectPicker({
   onChange: (effect: string | null) => void;
 }) {
   const group = useId();
-  const names = new Map(infos.map((info) => [info.effect, info.name]));
+  const names = new Map(infos.map((info) => [info.effect, tName(info.name)]));
 
   return (
     <fieldset className="fxs">
-      <legend className="sr-only">Effect</legend>
-      {[[null, 'Static'] as const, ...names].map(([effect, name]) => (
+      <legend className="sr-only">{t('Effect')}</legend>
+      {[[null, t('Static')] as const, ...names].map(([effect, name]) => (
         <EffectTile
           key={effect ?? ''}
           group={group}

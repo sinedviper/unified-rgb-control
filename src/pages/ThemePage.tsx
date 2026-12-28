@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, NavLink, useNavigate, useParams } from 'react-router';
+import { rich, t, type Text } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
 import { ThemesError } from '@/components/LoadError';
 import { BackButton } from '@/components/Page';
@@ -21,7 +22,7 @@ import { WindowsEditor } from '@/features/windows/WindowsEditor';
 import { useDeviceStore } from '@/stores/deviceStore';
 import { useProfileStore } from '@/stores/profileStore';
 
-const TABS: { tab: string; label: string; icon: LucideIcon }[] = [
+const TABS: { tab: string; label: Text; icon: LucideIcon }[] = [
   { tab: 'lighting', label: 'Lighting', icon: Palette },
   { tab: 'display', label: 'Display', icon: Monitor },
   { tab: 'windows', label: 'Windows', icon: AppWindow },
@@ -51,7 +52,7 @@ export function ThemePage() {
   }
   const theme = data.profiles.find((p) => p.id === Number(id));
   if (!theme) return <Navigate to="/themes" replace />;
-  if (!TABS.some((t) => t.tab === tab)) {
+  if (!TABS.some((part) => part.tab === tab)) {
     return <Navigate to={`/themes/${theme.id}/lighting`} replace />;
   }
 
@@ -62,16 +63,16 @@ export function ThemePage() {
       : problems;
   const applyButton = (label: string) => (
     <Button disabled={busy !== null} onClick={() => void apply(theme.id)}>
-      {applying?.id === theme.id ? 'Applying' : label}
+      {applying?.id === theme.id ? t('Applying') : label}
     </Button>
   );
 
   return (
     <>
       <header className="flex min-h-14 items-center gap-3 px-6 pt-3.5 pb-1.5">
-        <BackButton to="/themes" label="Back to Themes" />
+        <BackButton to="/themes" label={t('Back to Themes')} />
         <ThemeSelect
-          label="Theme to edit"
+          label={t('Theme to edit')}
           data={data}
           selected={theme.id}
           onChange={(next) => void navigate(`/themes/${next}/${tab}`)}
@@ -80,9 +81,9 @@ export function ThemePage() {
         {tab !== 'lighting' && (
           <CommitLine mode={active ? 'live' : 'file'} name={theme.name} />
         )}
-        {!active && tab !== 'lighting' && applyButton('Apply')}
+        {!active && tab !== 'lighting' && applyButton(t('Apply'))}
       </header>
-      <nav aria-label="Parts of the theme" className="tabs">
+      <nav aria-label={t('Parts of the theme')} className="tabs">
         {TABS.map(({ tab: value, label, icon: Icon }) => (
           <NavLink
             key={value}
@@ -91,7 +92,7 @@ export function ThemePage() {
             draggable={false}
           >
             <Icon className="ic" aria-hidden />
-            {label}
+            {t(label)}
           </NavLink>
         ))}
       </nav>
@@ -103,11 +104,15 @@ export function ThemePage() {
         ) : (
           <EmptyState
             icon={Palette}
-            title="Lights are edited live"
-            action={applyButton(`Apply ${theme.name} and edit`)}
+            title={t('Lights are edited live')}
+            action={applyButton(
+              t('Apply {name} and edit', { name: theme.name }),
+            )}
           >
-            You see every change on your devices, so {theme.name} has to be the
-            active theme first.
+            {rich(
+              'You see every change on your devices, so {name} has to be the active theme first.',
+              { name: theme.name },
+            )}
           </EmptyState>
         ))}
       {tab === 'display' && (

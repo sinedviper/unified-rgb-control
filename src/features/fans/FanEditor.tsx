@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t, tOptions, type Text } from '@/i18n';
 import { Choice } from '@/components/ui/choice';
 import { NumberField } from '@/components/ui/field';
 import { Slider } from '@/components/ui/slider';
@@ -6,7 +7,7 @@ import type { CurvePoint, Fan, FanCurve } from '@/services/backend';
 import { CurveChart } from './CurveChart';
 import { fixedCurve, fixedSpeed, movePoint, type Limits } from './curves';
 
-const MODES = [
+const MODES: { value: boolean; label: Text }[] = [
   { value: true, label: 'Fixed speed' },
   { value: false, label: 'By temperature' },
 ];
@@ -52,9 +53,9 @@ export function FanEditor({
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="h2 flex-1">{fan.name}</h2>
         <Choice
-          legend={`How ${fan.name} is controlled`}
+          legend={t('How {name} is controlled', { name: fan.name })}
           hideLegend
-          options={MODES}
+          options={tOptions(MODES)}
           value={isFixed}
           onChange={setMode}
         />
@@ -70,7 +71,7 @@ export function FanEditor({
       {isFixed ? (
         <div className="max-w-140">
           <Slider
-            label="Speed"
+            label={t('Speed')}
             min={fan.minSpeed}
             value={speed}
             onChange={(next) => onChange(fixedCurve(next, fan))}
@@ -78,26 +79,26 @@ export function FanEditor({
         </div>
       ) : (
         <div className="pts">
-          <span className="small muted">Point</span>
+          <span className="small muted">{t('Point')}</span>
           {curve.map((_, index) => (
             <span key={index} className="small muted text-right" aria-hidden>
               {index + 1}
             </span>
           ))}
-          <span>Heat, °C</span>
+          <span>{t('Heat, °C')}</span>
           {curve.map((point, index) => (
             <NumberField
               key={`${index} ${point.temperature}`}
-              label={`Point ${index + 1}, temperature`}
+              label={t('Point {number}, temperature', { number: index + 1 })}
               value={point.temperature}
               onChange={(temperature) => move(index, { ...point, temperature })}
             />
           ))}
-          <span>Speed, %</span>
+          <span>{t('Speed, %')}</span>
           {curve.map((point, index) => (
             <NumberField
               key={`${index} ${point.speed}`}
-              label={`Point ${index + 1}, speed`}
+              label={t('Point {number}, speed', { number: index + 1 })}
               value={point.speed}
               disabled={fan.isCritical && index === curve.length - 1}
               onChange={(next) => move(index, { ...point, speed: next })}
@@ -107,8 +108,13 @@ export function FanEditor({
       )}
       <p className="small muted">
         {fan.isCritical
-          ? `To protect the processor, this one never runs below ${fan.minSpeed}% and always reaches 100% by ${limits.fullSpeedBy} °C${isFixed ? ', also at a fixed speed' : ''}.`
-          : `Runs at ${fan.minSpeed}% or more.`}
+          ? t(
+              isFixed
+                ? 'To protect the processor, this one never runs below {minSpeed}% and always reaches 100% by {fullSpeedBy} °C, also at a fixed speed.'
+                : 'To protect the processor, this one never runs below {minSpeed}% and always reaches 100% by {fullSpeedBy} °C.',
+              { minSpeed: fan.minSpeed, fullSpeedBy: limits.fullSpeedBy },
+            )
+          : t('Runs at {minSpeed}% or more.', { minSpeed: fan.minSpeed })}
       </p>
     </section>
   );

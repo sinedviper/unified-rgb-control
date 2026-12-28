@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 export interface WebpFrame {
   /** A WebP file with one picture. */
   file: Uint8Array;
@@ -58,7 +59,7 @@ function pictureOf(file: Uint8Array): Uint8Array[] {
     if (PICTURE_CHUNKS.includes(name)) found.push(file.subarray(position, end));
     position = end;
   }
-  if (found.length === 0) throw new Error('A frame could not be converted');
+  if (found.length === 0) throw new Error(t('A frame could not be converted'));
   return found;
 }
 

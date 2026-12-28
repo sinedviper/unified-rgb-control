@@ -1,4 +1,5 @@
 import { Crop, FolderOpen, Search, X } from 'lucide-react';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 
 /** What is behind the layers. */
@@ -19,30 +20,31 @@ export function BackgroundSettings({
 }) {
   return (
     <>
-      <h2 className="lab">Background</h2>
+      <h2 className="lab">{t('Background')}</h2>
       <Button variant="outline" disabled={disabled} onClick={onChoose}>
         <FolderOpen />
-        Choose file
+        {t('Choose file')}
       </Button>
       <Button variant="outline" disabled={disabled} onClick={onSearch}>
         <Search />
-        Search pictures
+        {t('Search pictures')}
       </Button>
       {hasPicture && (
         <>
           <Button variant="outline" disabled={disabled} onClick={onCrop}>
             <Crop />
-            Choose visible area
+            {t('Choose visible area')}
           </Button>
           <Button variant="ghost" disabled={disabled} onClick={onRemove}>
             <X />
-            Remove picture
+            {t('Remove picture')}
           </Button>
         </>
       )}
       <p className="small muted">
-        PNG, JPEG, BMP, WebP, GIF, or a WebM video of up to a minute. Sound is
-        left out.
+        {t(
+          'PNG, JPEG, BMP, WebP, GIF, or a WebM video of up to a minute. Sound is left out.',
+        )}
       </p>
     </>
   );

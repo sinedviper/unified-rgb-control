@@ -1,20 +1,19 @@
 import { Plus, SwatchBook } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { t } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
 import { ThemesError } from '@/components/LoadError';
 import { Page } from '@/components/Page';
 import { Button } from '@/components/ui/button';
 import { Problems } from '@/components/ui/message';
 import { Switch } from '@/components/ui/switch';
-import { choiceKey } from '@/features/fans/curves';
+import { choiceKey, profileName } from '@/features/fans/curves';
 import { ThemeCard } from '@/features/profiles/ThemeCard';
 import { NewTheme } from '@/features/profiles/ThemeDialogs';
 import { getFans, setApplyOnStart, type FanProfile } from '@/services/backend';
 import { useDeviceStore } from '@/stores/deviceStore';
 import { useProfileStore } from '@/stores/profileStore';
-
-const AUTO_APPLY = 'Apply the last theme when the app starts';
 
 export function ThemesPage() {
   const { data, problems, busy, load, run } = useProfileStore();
@@ -33,18 +32,23 @@ export function ThemesPage() {
     );
   }, [load]);
 
+  const fanNames = new Map(
+    fans.map((profile) => [choiceKey(profile.choice), profileName(profile)]),
+  );
   const usesDisplay = data?.profiles.some(
     (p) => p.id === data.active && p.picture,
   );
 
   return (
     <Page
-      title="Themes"
+      title={t('Themes')}
       actions={
         <>
-          <span className="small">{AUTO_APPLY}</span>
+          <span className="small">
+            {t('Apply the last theme when the app starts')}
+          </span>
           <Switch
-            label={AUTO_APPLY}
+            label={t('Apply the last theme when the app starts')}
             checked={data?.applyOnStart ?? false}
             disabled={data === null || busy !== null}
             onChange={(enabled) =>
@@ -53,7 +57,7 @@ export function ThemesPage() {
           />
           <Button disabled={busy !== null} onClick={() => setCreating(true)}>
             <Plus />
-            New from current lighting
+            {t('New from current lighting')}
           </Button>
         </>
       }
@@ -71,15 +75,16 @@ export function ThemesPage() {
       {data?.profiles.length === 0 && (
         <EmptyState
           icon={SwatchBook}
-          title="No themes yet"
+          title={t('No themes yet')}
           action={
             <Button asChild variant="outline">
-              <Link to="/themes/lights">Set lights</Link>
+              <Link to="/themes/lights">{t('Set lights')}</Link>
             </Button>
           }
         >
-          Set the lights the way you like them, then press “New from current
-          lighting”.
+          {t(
+            'Set the lights the way you like them, then press “New from current lighting”.',
+          )}
         </EmptyState>
       )}
       <ul className="tgrid">
@@ -89,10 +94,7 @@ export function ThemesPage() {
             theme={theme}
             active={theme.id === data.active}
             display={data.display}
-            fans={
-              fans.find((p) => choiceKey(p.choice) === choiceKey(theme.fans))
-                ?.name ?? null
-            }
+            fans={fanNames.get(choiceKey(theme.fans)) ?? null}
           />
         ))}
       </ul>

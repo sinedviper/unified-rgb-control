@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { t } from '@/i18n';
 import { Button } from './ui/button';
 import { Message } from './ui/message';
 
@@ -19,7 +20,7 @@ export class ErrorBoundary extends Component<
     return (
       <Message
         kind="error"
-        title="This page stopped working"
+        title={t('This page stopped working')}
         className="m-6"
         action={
           <Button
@@ -27,7 +28,7 @@ export class ErrorBoundary extends Component<
             variant="outline"
             onClick={() => this.setState({ error: null })}
           >
-            Try again
+            {t('Try again')}
           </Button>
         }
       >

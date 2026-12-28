@@ -1,4 +1,5 @@
 import { Search } from 'lucide-react';
+import { tName } from '@/i18n';
 import { Field } from '@/components/ui/field';
 import { Select } from '@/components/ui/select';
 
@@ -53,7 +54,10 @@ export function Filter({
       label={label}
       className="min-w-36"
       value={value}
-      options={options}
+      options={options.map((option) => ({
+        ...option,
+        label: tName(option.label),
+      }))}
       onChange={onChange}
     />
   );

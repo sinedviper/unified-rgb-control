@@ -7,6 +7,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
+import { errorText, t, tName, type Text } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import {
   setMemoryAccess,
@@ -15,7 +16,7 @@ import {
 } from '@/services/backend';
 import { useDeviceStore } from '@/stores/deviceStore';
 
-const STATES: Record<IntegrationState, { label: string; icon: LucideIcon }> = {
+const STATES: Record<IntegrationState, { label: Text; icon: LucideIcon }> = {
   connected: { label: 'Connected', icon: PlugZap },
   disconnected: { label: 'Not connected', icon: Plug },
   needsAccess: { label: 'Needs permission', icon: ShieldAlert },
@@ -73,11 +74,11 @@ function Row({
   return (
     <li className="row">
       <div className="min-w-0 flex-1">
-        <p>{name}</p>
-        {message && <p className="small muted">{message}</p>}
+        <p>{tName(name)}</p>
+        {message && <p className="small muted">{errorText(message)}</p>}
         {error && (
           <p className="small" role="alert">
-            {error}
+            {errorText(error)}
           </p>
         )}
       </div>
@@ -88,7 +89,7 @@ function Row({
           disabled={waiting}
           onClick={() => void run(() => setMemoryAccess(allow))}
         >
-          {allow ? 'Allow memory control' : 'Remove permission'}
+          {allow ? t('Allow memory control') : t('Remove permission')}
         </Button>
       )}
       {state === 'error' && (
@@ -99,7 +100,7 @@ function Row({
           onClick={() => void run()}
         >
           <RefreshCw />
-          Try again
+          {t('Try again')}
         </Button>
       )}
       <span className="small flex w-36.5 shrink-0 items-center gap-2">
@@ -110,7 +111,7 @@ function Row({
         ) : (
           <Icon className="ic" aria-hidden />
         )}
-        {label}
+        {t(label)}
       </span>
     </li>
   );

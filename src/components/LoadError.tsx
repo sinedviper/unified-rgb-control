@@ -1,4 +1,5 @@
 import { RefreshCw } from 'lucide-react';
+import { errorText, t } from '@/i18n';
 import { useDeviceStore } from '@/stores/deviceStore';
 import { useProfileStore } from '@/stores/profileStore';
 import { Button } from './ui/button';
@@ -6,13 +7,12 @@ import { Message } from './ui/message';
 
 /** Something could not be read. Trying again never changes anything. */
 export function LoadError({
-  what,
+  title,
   error,
   className,
   onRetry,
 }: {
-  /** For example "the fans". */
-  what: string;
+  title: string;
   error: string;
   className?: string;
   onRetry: () => void;
@@ -20,16 +20,16 @@ export function LoadError({
   return (
     <Message
       kind="error"
-      title={`Could not read ${what}`}
+      title={title}
       className={className}
       action={
         <Button variant="outline" onClick={onRetry}>
           <RefreshCw />
-          Try again
+          {t('Try again')}
         </Button>
       }
     >
-      {error}
+      {errorText(error)}
     </Message>
   );
 }
@@ -40,7 +40,7 @@ export function ThemesError({ className }: { className?: string }) {
   if (loadError === null) return null;
   return (
     <LoadError
-      what="the themes"
+      title={t('Could not read the themes')}
       error={loadError}
       className={className}
       onRetry={() => void load()}
@@ -54,7 +54,7 @@ export function DevicesError() {
   if (status !== 'error') return null;
   return (
     <LoadError
-      what="the devices"
+      title={t('Could not read the devices')}
       error={error ?? ''}
       onRetry={() => void refresh()}
     />

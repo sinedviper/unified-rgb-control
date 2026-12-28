@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
+import { t, type Text } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Lcd } from '@/features/display/Lcd';
 import {
@@ -21,7 +22,7 @@ import { toHex } from '@/features/lighting/color';
 import type { DisplaySize, Profile, Readings } from '@/services/backend';
 import { useDeviceStore, useKnownDevices } from '@/stores/deviceStore';
 
-const PARTS: { tab: string; label: string; icon: LucideIcon }[] = [
+const PARTS: { tab: string; label: Text; icon: LucideIcon }[] = [
   { tab: 'lighting', label: 'Lighting', icon: Palette },
   { tab: 'display', label: 'Display', icon: Monitor },
   { tab: 'windows', label: 'Windows', icon: AppWindow },
@@ -74,7 +75,7 @@ export function ThemeHero({
               className="absolute inset-0 grid place-content-center justify-items-center gap-2 text-muted-foreground hover:text-foreground"
             >
               <Monitor className="size-6" strokeWidth={1.5} aria-hidden />
-              Design the display
+              {t('Design the display')}
             </Link>
           )}
         </Lcd>
@@ -86,11 +87,11 @@ export function ThemeHero({
           </h1>
           <span className="tag">
             {applying ? (
-              'Applying'
+              t('Applying')
             ) : (
               <>
                 <Check aria-hidden />
-                Active
+                {t('Active')}
               </>
             )}
           </span>
@@ -107,9 +108,9 @@ export function ThemeHero({
           </ul>
         ) : (
           <p className="muted my-4">
-            No lights found.{' '}
+            {t('No lights found.')}{' '}
             <Link to="/devices" className="text-foreground underline">
-              Check the connections
+              {t('Check the connections')}
             </Link>
           </p>
         )}
@@ -118,7 +119,7 @@ export function ThemeHero({
             <Button key={tab} asChild variant="outline">
               <Link to={`/themes/${theme.id}/${tab}`} draggable={false}>
                 <Icon />
-                {label}
+                {t(label)}
               </Link>
             </Button>
           ))}

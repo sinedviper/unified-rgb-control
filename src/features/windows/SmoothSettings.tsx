@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t, tOptions, type Text } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Choice } from '@/components/ui/choice';
 import { ColorButton } from '@/components/ui/color-button';
@@ -15,19 +16,19 @@ import { useProfileStore } from '@/stores/profileStore';
 import { Setting } from './Setting';
 import { useDelayed } from './useDelayed';
 
-const THEMES: { value: SmoothLook['theme']; label: string }[] = [
+const THEMES: { value: SmoothLook['theme']; label: Text }[] = [
   { value: 'windows', label: 'Like Windows' },
   { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
 ];
 
-const ACCENTS: { value: SmoothLook['accent']['type']; label: string }[] = [
+const ACCENTS: { value: SmoothLook['accent']['type']; label: Text }[] = [
   { value: 'windows', label: 'Like Windows' },
   { value: 'wallpaper', label: 'From wallpaper' },
   { value: 'color', label: 'Own color' },
 ];
 
-const GLASS: { value: SmoothLook['glass']; label: string }[] = [
+const GLASS: { value: SmoothLook['glass']; label: Text }[] = [
   { value: 'live', label: 'Windows behind' },
   { value: 'wallpaper', label: 'Wallpaper only' },
   { value: 'solid', label: 'Nothing' },
@@ -82,17 +83,17 @@ export function SmoothSettings({
     active && look && JSON.stringify(look) !== JSON.stringify(current);
 
   return (
-    <section className="card rows" aria-label="Smooth taskbar">
+    <section className="card rows" aria-label={t('Smooth taskbar')}>
       <div className="row">
         <div className="min-w-0 flex-1">
-          <h2 className="lab">Smooth taskbar</h2>
+          <h2 className="lab">{t('Smooth taskbar')}</h2>
           <p className="small muted">
-            Changes wait here, because Smooth restarts for a moment.
+            {t('Changes wait here, because Smooth restarts for a moment.')}
           </p>
         </div>
-        <span className="small">Change with this theme</span>
+        <span className="small">{t('Change with this theme')}</span>
         <Switch
-          label="Change Smooth with this theme"
+          label={t('Change Smooth with this theme')}
           checked={look !== null}
           onChange={(on) => change(on ? current : null)}
         />
@@ -100,20 +101,20 @@ export function SmoothSettings({
 
       {look && (
         <>
-          <Setting label="Theme">
+          <Setting label={t('Theme')}>
             <Choice
-              legend="Theme of Smooth"
+              legend={t('Theme of Smooth')}
               hideLegend
-              options={THEMES}
+              options={tOptions(THEMES)}
               value={look.theme}
               onChange={(theme) => edit({ theme })}
             />
           </Setting>
-          <Setting label="Accent color">
+          <Setting label={t('Accent color')}>
             <Choice
-              legend="Accent color of Smooth"
+              legend={t('Accent color of Smooth')}
               hideLegend
-              options={ACCENTS}
+              options={tOptions(ACCENTS)}
               value={look.accent.type}
               onChange={(type) =>
                 edit({
@@ -126,27 +127,27 @@ export function SmoothSettings({
             />
             {look.accent.type === 'color' && (
               <ColorButton
-                label="Accent color of Smooth"
+                label={t('Accent color of Smooth')}
                 className="w-37"
                 value={look.accent.color}
                 onChange={(color) => edit({ accent: { type: 'color', color } })}
               />
             )}
           </Setting>
-          <Setting label="Seen through panels">
+          <Setting label={t('Seen through panels')}>
             <Choice
-              legend="Seen through panels"
+              legend={t('Seen through panels')}
               hideLegend
-              options={GLASS}
+              options={tOptions(GLASS)}
               value={look.glass}
               onChange={(glass) => edit({ glass })}
             />
           </Setting>
           {look.glass !== 'solid' && (
-            <Setting label="Panel transparency">
+            <Setting label={t('Panel transparency')}>
               <div className="flex w-full items-center gap-3.5">
                 <Slider
-                  label="Panel transparency"
+                  label={t('Panel transparency')}
                   hideLabel
                   min={MIN_TRANSPARENCY}
                   max={MAX_TRANSPARENCY}
@@ -174,7 +175,7 @@ export function SmoothSettings({
                   }).then((worked) => worked && setCurrent(look));
                 }}
               >
-                Apply to Smooth
+                {t('Apply to Smooth')}
               </Button>
             )}
           </div>

@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { DisplaySize, Profile, Readings } from '@/services/backend';
 import { DisplayPreview } from './DisplayPreview';
 
@@ -29,7 +30,7 @@ export function Lcd({
       {theme.picture && (
         <img
           src={theme.picture}
-          alt={`Display of ${theme.name}`}
+          alt={t('Display of {name}', { name: theme.name })}
           draggable={false}
         />
       )}

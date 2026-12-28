@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useProfileStore } from '@/stores/profileStore';
@@ -13,19 +14,19 @@ export function UnsavedLights() {
 
   return (
     <Dialog
-      title={`Save your lights in ${active.name}?`}
+      title={t('Save your lights in {name}?', { name: active.name })}
       onClose={cancelApply}
       footer={
         <>
           <Button data-first variant="outline" onClick={cancelApply}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             variant="outline"
             disabled={disabled}
             onClick={() => void applyNow(next.id)}
           >
-            Do not save
+            {t('Do not save')}
           </Button>
           <Button
             disabled={disabled}
@@ -34,14 +35,16 @@ export function UnsavedLights() {
               else cancelApply(); // The page shows what went wrong.
             }}
           >
-            Save
+            {t('Save')}
           </Button>
         </>
       }
     >
       <p className="muted">
-        You changed lights that are not in {active.name} yet. They are lost when
-        you switch to {next.name} without saving.
+        {t(
+          'You changed lights that are not in {name} yet. They are lost when you switch to {next} without saving.',
+          { name: active.name, next: next.name },
+        )}
       </p>
     </Dialog>
   );

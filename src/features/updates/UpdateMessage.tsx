@@ -1,4 +1,5 @@
 import { Download } from 'lucide-react';
+import { errorText, t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Message } from '@/components/ui/message';
 import { Progress } from '@/components/ui/progress';
@@ -31,13 +32,18 @@ export function UpdateMessage({
         kind="busy"
         title={
           status.type === 'installing'
-            ? `Installing version ${version}`
-            : `Downloading version ${version}${percent === null ? '' : `, ${percent}%`}`
+            ? t('Installing version {version}', { version })
+            : percent === null
+              ? t('Downloading version {version}', { version })
+              : t('Downloading version {version}, {percent}%', {
+                  version,
+                  percent,
+                })
         }
         className={className}
       >
-        <Progress label="Update" value={percent ?? 0} />
-        <p className="mt-2">The app closes and opens again by itself.</p>
+        <Progress label={t('Update')} value={percent ?? 0} />
+        <p className="mt-2">{t('The app closes and opens again by itself.')}</p>
       </Message>
     );
   }
@@ -46,36 +52,36 @@ export function UpdateMessage({
     return (
       <Message
         kind="error"
-        title={`Version ${version} could not be installed`}
+        title={t('Version {version} could not be installed', { version })}
         className={className}
         onClose={() => void postponeUpdate()}
         action={
           <Button size="sm" variant="outline" onClick={install}>
-            Try again
+            {t('Try again')}
           </Button>
         }
       >
-        {status.message}
+        {errorText(status.message)}
       </Message>
     );
   }
   return (
     <Message
       kind="info"
-      title={`Version ${version} is available`}
+      title={t('Version {version} is available', { version })}
       className={className}
       action={
         <>
           <Button size="sm" onClick={install}>
             <Download />
-            Update now
+            {t('Update now')}
           </Button>
           <Button
             size="sm"
             variant="ghost"
             onClick={() => void postponeUpdate()}
           >
-            Later
+            {t('Later')}
           </Button>
         </>
       }

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
+import { setPageLanguage, useLanguage } from '@/i18n';
 import { useWindowLook } from '@/components/useWindowLook';
 import { AppShell } from '@/components/AppShell';
 import { DevicesPage } from '@/pages/DevicesPage';
@@ -15,6 +16,7 @@ import { PanelPage } from '@/pages/PanelPage';
 import {
   isPanel,
   isWindowVisible,
+  onLanguageChange,
   onLightAnswer,
   onThemeRequest,
   showMainWindow,
@@ -26,6 +28,13 @@ import { useProfileStore } from '@/stores/profileStore';
 const REFRESH_INTERVAL_MS = 3000;
 
 export function App() {
+  // Everything is drawn again in the new language.
+  useLanguage();
+  useEffect(() => {
+    const listening = onLanguageChange(setPageLanguage);
+    listening.catch(console.error);
+    return () => void listening.then((stop) => stop()).catch(() => {});
+  }, []);
   return isPanel() ? <Panel /> : <MainWindow />;
 }
 
