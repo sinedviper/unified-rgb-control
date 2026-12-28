@@ -541,7 +541,11 @@ pub fn remove_profile_wallpaper(
 #[tauri::command(async)]
 pub fn use_wallpaper_on_lock_screen(store: State<'_, ProfileStore>, id: u32) -> Result<(), String> {
     store.use_wallpaper_on_lock_screen(id)?;
-    show_changed_desktop(&store, id, |desktop| Desktop {
+    show_lock_screen(&store, id)
+}
+
+fn show_lock_screen(store: &ProfileStore, id: u32) -> Result<(), String> {
+    show_changed_desktop(store, id, |desktop| Desktop {
         lock_screen: desktop.lock_screen,
         ..Desktop::default()
     })
@@ -573,6 +577,31 @@ pub fn set_engine_wallpaper(
         wallpaper: desktop.wallpaper,
         ..Desktop::default()
     })
+}
+
+/// Uses a picture of the wallpaper. Takes some seconds.
+#[tauri::command(async)]
+pub fn set_engine_lock_screen(
+    store: State<'_, ProfileStore>,
+    id: u32,
+    file: PathBuf,
+) -> Result<(), String> {
+    store.set_engine_lock_screen(id, &file)?;
+    show_lock_screen(&store, id)
+}
+
+/// Heard within a second if the profile is active, see `keep_wallpaper_volume`.
+#[tauri::command(async)]
+pub fn set_engine_volume(
+    store: State<'_, ProfileStore>,
+    id: u32,
+    volume: u8,
+) -> Result<(), String> {
+    store.set_engine_volume(id, volume)
+}
+
+pub fn keep_wallpaper_volume(app: AppHandle) {
+    desktop::keep_volume(move || app.state::<ProfileStore>().engine_volume());
 }
 
 #[tauri::command(async)]

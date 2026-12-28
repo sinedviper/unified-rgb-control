@@ -65,6 +65,7 @@ pub fn run() {
             app.manage(mouse);
             commands::adopt_led_counts(app.handle().clone());
             commands::apply_start_profile(app.handle().clone());
+            commands::keep_wallpaper_volume(app.handle().clone());
             background::set_up(app)?;
             Ok(())
         })
@@ -94,6 +95,8 @@ pub fn run() {
             commands::use_wallpaper_on_lock_screen,
             commands::get_engine_wallpapers,
             commands::set_engine_wallpaper,
+            commands::set_engine_lock_screen,
+            commands::set_engine_volume,
             commands::hide_engine_wallpaper,
             commands::get_saved_wallpapers,
             commands::add_wallpapers,

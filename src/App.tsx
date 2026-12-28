@@ -2,16 +2,15 @@ import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { useWindowLook } from '@/components/useWindowLook';
 import { AppShell } from '@/components/AppShell';
-import { DashboardPage } from '@/pages/DashboardPage';
 import { DevicesPage } from '@/pages/DevicesPage';
 import { FansPage } from '@/pages/FansPage';
-import { LcdPage } from '@/pages/LcdPage';
+import { HomePage } from '@/pages/HomePage';
 import { LightingPage } from '@/pages/LightingPage';
 import { MousePage } from '@/pages/MousePage';
-import { ProfilesPage } from '@/pages/ProfilesPage';
 import { SettingsPage } from '@/pages/SettingsPage';
+import { ThemePage } from '@/pages/ThemePage';
+import { ThemesPage } from '@/pages/ThemesPage';
 import { WallpapersPage } from '@/pages/WallpapersPage';
-import { WindowsPage } from '@/pages/WindowsPage';
 import { isWindowVisible } from '@/services/backend';
 import { useDeviceStore } from '@/stores/deviceStore';
 
@@ -43,15 +42,14 @@ export function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route index element={<DashboardPage />} />
-        <Route path="lighting" element={<LightingPage />} />
-        <Route path="devices" element={<DevicesPage />} />
-        <Route path="mouse" element={<MousePage />} />
-        <Route path="fans" element={<FansPage />} />
-        <Route path="lcd" element={<LcdPage />} />
-        <Route path="windows" element={<WindowsPage />} />
+        <Route index element={<HomePage />} />
+        <Route path="themes" element={<ThemesPage />} />
+        <Route path="themes/:id/:tab?" element={<ThemePage />} />
+        <Route path="themes/lights" element={<LightingPage />} />
         <Route path="wallpapers" element={<WallpapersPage />} />
-        <Route path="profiles" element={<ProfilesPage />} />
+        <Route path="fans" element={<FansPage />} />
+        <Route path="devices" element={<DevicesPage />} />
+        <Route path="devices/mouse" element={<MousePage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button } from './ui/button';
+import { Message } from './ui/message';
 
 /** Shows an error of a page instead of an empty window. */
 export class ErrorBoundary extends Component<
@@ -16,21 +17,22 @@ export class ErrorBoundary extends Component<
     const { error } = this.state;
     if (!error) return this.props.children;
     return (
-      <div
-        role="alert"
-        className="rounded-xl border border-destructive/50 px-4 py-3 text-sm"
+      <Message
+        kind="error"
+        title="This page stopped working"
+        className="m-6"
+        action={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => this.setState({ error: null })}
+          >
+            Try again
+          </Button>
+        }
       >
-        <p className="font-medium">This page stopped working.</p>
-        <p className="mt-1 text-muted-foreground">{error.message}</p>
-        <Button
-          size="sm"
-          variant="outline"
-          className="mt-3"
-          onClick={() => this.setState({ error: null })}
-        >
-          Try again
-        </Button>
-      </div>
+        {error.message}
+      </Message>
     );
   }
 }

@@ -1,6 +1,8 @@
 import { Mouse } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
-import { PageHeader } from '@/components/PageHeader';
+import { Page } from '@/components/Page';
+import { Problems } from '@/components/ui/message';
+import { Switch } from '@/components/ui/switch';
 import { FACTORY } from '@/features/mouse/actions';
 import { ButtonActions } from '@/features/mouse/ButtonActions';
 import { DpiLevels } from '@/features/mouse/DpiLevels';
@@ -28,19 +30,11 @@ export function MousePage() {
   }
 
   return (
-    <>
-      <PageHeader
-        title="Mouse"
-        description="DPI and extra buttons of the Logitech PRO 2 LIGHTSPEED."
-      />
-      {problem && (
-        <p
-          role="alert"
-          className="mb-6 rounded-xl border border-destructive/50 px-4 py-3 text-sm"
-        >
-          {problem}
-        </p>
-      )}
+    <Page
+      title="PRO 2 LIGHTSPEED"
+      back={{ to: '/devices', label: 'Back to Devices' }}
+    >
+      <Problems problems={problem ? [problem] : []} className="mb-5" />
       {view && !view.connected && (
         <EmptyState icon={Mouse} title="Mouse not found">
           Switch the mouse on or move it to wake it up. This page looks for it
@@ -48,24 +42,21 @@ export function MousePage() {
         </EmptyState>
       )}
       {view?.connected && (
-        <>
-          <label className="mb-6 flex cursor-pointer items-center justify-between gap-4 rounded-xl border bg-card px-5 py-3.5 text-sm">
-            <span>
-              Set up the mouse with this app
-              <span className="mt-1 block text-muted-foreground">
+        <div className="max-w-225">
+          <div className="card row mb-4">
+            <div className="flex-1">
+              <p className="lab">Set up the mouse with this app</p>
+              <p className="small muted">
                 The memory of the mouse stays as it is. The app sends these
                 settings each time the mouse is switched on.
-              </span>
-            </span>
-            <input
-              type="checkbox"
-              className="size-4 accent-primary"
+              </p>
+            </div>
+            <Switch
+              label="Set up the mouse with this app"
               checked={settings !== null}
-              onChange={(event) =>
-                event.target.checked ? start() : void change(null)
-              }
+              onChange={(on) => (on ? start() : void change(null))}
             />
-          </label>
+          </div>
           {settings && (
             <>
               <DpiLevels view={view} settings={settings} onChange={edit} />
@@ -76,8 +67,8 @@ export function MousePage() {
               />
             </>
           )}
-        </>
+        </div>
       )}
-    </>
+    </Page>
   );
 }

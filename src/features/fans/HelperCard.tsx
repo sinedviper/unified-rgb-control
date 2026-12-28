@@ -1,5 +1,5 @@
-import { ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Message } from '@/components/ui/message';
 import type { FansView } from '@/services/backend';
 
 const TEXTS = {
@@ -32,15 +32,17 @@ export function HelperCard({
   if (state === 'ready' || state === 'unsupported') return null;
   const { title, text, action } = TEXTS[state];
   return (
-    <section className="mb-6 flex flex-wrap items-center gap-4 rounded-xl border bg-card px-5 py-4 text-sm">
-      <ShieldCheck className="size-6 shrink-0 text-primary" aria-hidden />
-      <div className="min-w-64 flex-1">
-        <h2 className="font-medium">{title}</h2>
-        <p className="mt-1 text-muted-foreground">{text}</p>
-      </div>
-      <Button disabled={busy} onClick={onInstall}>
-        {busy ? 'Working…' : action}
-      </Button>
-    </section>
+    <Message
+      kind="allow"
+      title={title}
+      className="mb-5"
+      action={
+        <Button disabled={busy} onClick={onInstall}>
+          {busy ? 'Working…' : action}
+        </Button>
+      }
+    >
+      {text}
+    </Message>
   );
 }

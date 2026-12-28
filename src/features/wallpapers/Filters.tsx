@@ -1,4 +1,6 @@
 import { Search } from 'lucide-react';
+import { Field } from '@/components/ui/field';
+import { Select } from '@/components/ui/select';
 
 export interface Option {
   value: string;
@@ -23,20 +25,15 @@ export function SearchField({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="relative min-w-56 flex-1">
-      <Search
-        className="absolute top-2.5 left-3 size-4 text-muted-foreground"
-        aria-hidden
-      />
-      <input
-        type="search"
-        aria-label={label}
-        placeholder={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-9 w-full rounded-md border bg-card pr-3 pl-9 outline-none focus-visible:border-ring"
-      />
-    </label>
+    <Field
+      type="search"
+      icon={Search}
+      label={label}
+      placeholder={label}
+      className="min-w-56 flex-1"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
   );
 }
 
@@ -52,17 +49,12 @@ export function Filter({
   onChange: (value: string) => void;
 }) {
   return (
-    <select
-      aria-label={label}
+    <Select
+      label={label}
+      className="min-w-36"
       value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="h-9 rounded-md border bg-card px-3 outline-none focus-visible:border-ring"
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+      options={options}
+      onChange={onChange}
+    />
   );
 }

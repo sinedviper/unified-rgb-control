@@ -7,6 +7,7 @@ import {
   setEngineWallpaper,
   type SearchSort,
 } from '@/services/backend';
+import { EngineLockButton } from './EngineLockButton';
 import { Filter, named, SearchField } from './Filters';
 import { GENRES, SORTS } from './options';
 import type { Target } from './target';
@@ -98,18 +99,22 @@ export function WorkshopSearch({ target }: { target: Target }) {
                 .join(', ')}`}
             >
               {file ? (
-                <Button
-                  size="sm"
-                  disabled={busy || profile === null}
-                  onClick={() =>
-                    void run(
-                      () => setEngineWallpaper(profile!, file),
-                      'Desktop',
-                    )
-                  }
-                >
-                  Desktop
-                </Button>
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy || profile === null}
+                    onClick={() =>
+                      void run(
+                        () => setEngineWallpaper(profile!, file),
+                        'Desktop',
+                      )
+                    }
+                  >
+                    Desktop
+                  </Button>
+                  <EngineLockButton target={target} file={file} />
+                </>
               ) : (
                 <Button
                   size="sm"

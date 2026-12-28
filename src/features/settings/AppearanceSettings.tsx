@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { showLook } from '@/components/useWindowLook';
-import { SliderRow } from '@/features/lighting/SliderRow';
-import { Choice } from '@/features/windows/Choice';
+import { Choice } from '@/components/ui/choice';
+import { Problems } from '@/components/ui/message';
+import { Slider } from '@/components/ui/slider';
 import { useDelayed } from '@/features/windows/useDelayed';
 import {
   getWindowLook,
@@ -45,7 +46,7 @@ export function AppearanceSettings() {
   const [saveLater, saveNow] = useDelayed((glass: Glass) => void save(glass));
 
   if (!look) {
-    return error && <p className="mt-6 text-sm text-destructive">{error}</p>;
+    return error && <Problems problems={[error]} />;
   }
   const { glass, transparency, windowsTransparency } = look;
 
@@ -58,9 +59,8 @@ export function AppearanceSettings() {
   }
 
   return (
-    <section className="mt-6 space-y-5 rounded-xl border bg-card px-5 py-4 text-sm">
+    <section className="card space-y-4 p-4">
       <Choice
-        name="glass"
         legend="Transparent window"
         options={MODES}
         value={glass.mode}
@@ -70,22 +70,20 @@ export function AppearanceSettings() {
         }}
       />
       {transparency && (
-        <SliderRow
+        <Slider
           label="Transparency"
           value={glass.strength}
           onChange={changeStrength}
         />
       )}
-      <p className="text-muted-foreground">
+      <p className="small muted">
         {glass.mode !== 'off' && !windowsTransparency
           ? 'Transparency effects are turned off in Windows, so nothing shows through.'
-          : 'The color follows the accent color of Windows. Above 40%, text can be hard to read over bright windows.'}
+          : glass.strength > 40
+            ? 'Text outside the panels can be hard to read over bright windows.'
+            : 'The color follows the accent color of Windows.'}
       </p>
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <Problems problems={[error]} />}
     </section>
   );
 }

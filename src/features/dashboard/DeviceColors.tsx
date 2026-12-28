@@ -9,10 +9,10 @@ export function DeviceColors() {
   const devices = useDeviceStore((state) => state.devices);
 
   return (
-    <section className="mt-8">
-      <h2 className="mb-3 text-sm font-medium">Devices</h2>
+    <section className="mt-6">
+      <h2 className="mb-3 h2">Devices</h2>
       {devices.length > 0 ? (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="card rows">
           {devices.map((device) => (
             <DeviceRow key={deviceKey(device)} device={device} />
           ))}

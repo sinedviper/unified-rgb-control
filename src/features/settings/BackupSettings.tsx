@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Problems } from '@/components/ui/message';
 import {
   chooseBackup,
   exportBackup,
@@ -56,15 +57,20 @@ export function BackupSettings({ onImported }: { onImported: () => void }) {
   const active = data?.profiles.find(({ id }) => id === data.active);
 
   return (
-    <section className="mt-6 rounded-xl border bg-card px-5 py-4 text-sm">
-      <h2 className="font-medium">Backup</h2>
+    <section className="card p-4">
+      <h2 className="lab">Backup</h2>
       <p className="mt-1 text-muted-foreground">
-        One file with all profiles, pictures, wallpapers, your palette, these
+        One file with all themes, pictures, wallpapers, your palette, these
         settings and the LED counts of your fan headers. Before you reinstall
         Windows, keep it on another drive or a USB stick.
       </p>
       <div className="mt-3 flex gap-2">
-        <Button size="sm" disabled={busy} onClick={() => void save()}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void save()}
+        >
           Export
         </Button>
         <Button
@@ -80,15 +86,15 @@ export function BackupSettings({ onImported }: { onImported: () => void }) {
       {chosen && (
         <div className="mt-4 rounded-md border px-4 py-3">
           <p>
-            {count(chosen.profiles.length, 'profile')}
+            {count(chosen.profiles.length, 'theme')}
             {chosen.profiles.length > 0 &&
               ` (${chosen.profiles.join(', ')})`},{' '}
             {count(chosen.pictures, 'picture')},{' '}
             {count(chosen.colors, 'palette color')}.
           </p>
           <p className="mt-1 text-muted-foreground">
-            This replaces your current profiles, palette and settings. Your
-            saved wallpapers stay.
+            This replaces your current themes, palette and settings. Your saved
+            wallpapers stay.
           </p>
           <div className="mt-3 flex gap-2">
             <Button
@@ -115,13 +121,7 @@ export function BackupSettings({ onImported }: { onImported: () => void }) {
           {message}
         </p>
       )}
-      {problems.length > 0 && (
-        <ul role="alert" className="mt-3 text-destructive">
-          {problems.map((problem) => (
-            <li key={problem}>{problem}</li>
-          ))}
-        </ul>
-      )}
+      <Problems problems={problems} className="mt-3" />
       {imported && active && (
         <Button
           size="sm"
@@ -129,7 +129,7 @@ export function BackupSettings({ onImported }: { onImported: () => void }) {
           disabled={busy || applying !== null}
           onClick={() => void apply(active.id)}
         >
-          Apply profile {active.name}
+          Apply {active.name}
         </Button>
       )}
     </section>

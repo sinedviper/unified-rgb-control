@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { NumberField } from '@/components/ui/field';
 import { setLedCount, type Device, type DeviceZone } from '@/services/backend';
 import { useDeviceStore } from '@/stores/deviceStore';
 
@@ -13,12 +14,10 @@ export function LedCountInput({
   max: number;
 }) {
   const refresh = useDeviceStore((state) => state.refresh);
-  const [text, setText] = useState(String(zone.ledCount ?? 0));
   const [error, setError] = useState<string | null>(null);
 
-  async function finish() {
-    const count = Math.min(Number(text), max);
-    setText(String(count));
+  async function change(entered: number) {
+    const count = Math.min(entered, max);
     if (count === zone.ledCount) return;
     try {
       await setLedCount(device, zone.index, count);
@@ -31,22 +30,13 @@ export function LedCountInput({
 
   return (
     <>
-      {error && (
-        <span role="alert" className="text-destructive">
-          {error}
-        </span>
-      )}
-      <input
-        inputMode="numeric"
-        aria-label={`Number of LEDs on ${zone.name}`}
+      {error && <span role="alert">{error}</span>}
+      <NumberField
+        key={zone.ledCount}
+        label={`Number of LEDs on ${zone.name}`}
         title={`Up to ${max}. 0 if nothing is connected.`}
-        value={text}
-        onChange={(event) => setText(event.target.value.replace(/\D/g, ''))}
-        onBlur={() => void finish()}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur();
-        }}
-        className="h-7 w-14 rounded border bg-background px-2 text-right tabular-nums outline-none focus-visible:border-ring"
+        value={zone.ledCount ?? 0}
+        onChange={(count) => void change(count)}
       />
       LEDs
     </>

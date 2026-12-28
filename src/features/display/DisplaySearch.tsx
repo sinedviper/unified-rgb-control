@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Choice } from '@/components/ui/choice';
 import { Filter, SearchField } from '@/features/wallpapers/Filters';
 import {
   CATEGORIES,
@@ -17,6 +17,13 @@ import {
   type SearchSort,
 } from '@/services/backend';
 import { useProfileStore } from '@/stores/profileStore';
+
+type Site = 'workshop' | 'wallhaven';
+
+const SITES: { value: Site; label: string }[] = [
+  { value: 'workshop', label: 'GIFs' },
+  { value: 'wallhaven', label: 'Pictures' },
+];
 
 interface Props {
   display: DisplaySize;
@@ -38,7 +45,7 @@ export function DisplaySearch({
   onChanged: () => void;
 }) {
   const { run } = useProfileStore();
-  const [site, setSite] = useState<'workshop' | 'wallhaven'>('workshop');
+  const [site, setSite] = useState<Site>('workshop');
   const [chosen, setChosen] = useState<string | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
   const section = useRef<HTMLElement>(null);
@@ -65,20 +72,16 @@ export function DisplaySearch({
     <section
       ref={section}
       aria-label="Search"
-      className="rounded-xl border bg-card p-4 lg:col-span-2"
+      className="card p-4 lg:col-span-2"
     >
-      <div className="mb-4 flex gap-2" role="group" aria-label="Kind">
-        {(['workshop', 'wallhaven'] as const).map((value) => (
-          <Button
-            key={value}
-            size="sm"
-            variant={site === value ? 'secondary' : 'ghost'}
-            aria-pressed={site === value}
-            onClick={() => setSite(value)}
-          >
-            {value === 'workshop' ? 'GIFs' : 'Pictures'}
-          </Button>
-        ))}
+      <div className="mb-4">
+        <Choice
+          legend="Kind"
+          hideLegend
+          options={SITES}
+          value={site}
+          onChange={setSite}
+        />
       </div>
       <Results
         display={display}
@@ -203,14 +206,14 @@ function Results({
             aria-pressed={id === chosen}
             disabled={loading !== null}
             onClick={() => onChoose(id)}
-            className="relative block w-full cursor-pointer overflow-hidden rounded-md border transition-colors outline-none hover:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary"
+            className="relative block w-full overflow-hidden rounded-md border transition-colors hover:border-ring aria-pressed:border-foreground aria-pressed:ring-1 aria-pressed:ring-foreground"
           >
             <img
               src={preview ?? ''}
               alt=""
               loading="lazy"
               style={{ aspectRatio: display.width / display.height }}
-              className="w-full bg-background object-cover"
+              className="w-full bg-well object-cover"
             />
             {(id === loading || id === chosen) && (
               <span className="absolute inset-x-0 bottom-0 bg-popover/80 py-1 text-xs">

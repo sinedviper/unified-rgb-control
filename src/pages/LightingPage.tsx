@@ -1,31 +1,24 @@
-import { Palette } from 'lucide-react';
-import { EmptyState } from '@/components/EmptyState';
-import { PageHeader } from '@/components/PageHeader';
-import { LightingControls } from '@/features/lighting/LightingControls';
-import { SaveToProfile } from '@/features/profiles/SaveToProfile';
-import { useDeviceStore } from '@/stores/deviceStore';
+import { Navigate } from 'react-router';
+import { Page } from '@/components/Page';
+import { Lighting } from '@/features/lighting/Lighting';
+import { useProfileStore } from '@/stores/profileStore';
+import { useEffect } from 'react';
 
+/** Lights without a theme, for example to create the first one from them. */
 export function LightingPage() {
-  const devices = useDeviceStore((state) => state.devices).filter(
-    (device) => device.supportsColor,
-  );
+  const { data, load } = useProfileStore();
 
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!data) return null;
+  if (data.active !== null) {
+    return <Navigate to={`/themes/${data.active}/lighting`} replace />;
+  }
   return (
-    <>
-      <PageHeader
-        title="Lighting"
-        description="Changes are applied as you make them."
-      />
-      {devices.length > 0 ? (
-        <>
-          <SaveToProfile />
-          <LightingControls devices={devices} />
-        </>
-      ) : (
-        <EmptyState icon={Palette} title="Nothing to control">
-          <p>Colors can be set here once a supported device is connected.</p>
-        </EmptyState>
-      )}
-    </>
+    <Page title="Lighting" back={{ to: '/themes', label: 'Back to Themes' }}>
+      <Lighting />
+    </Page>
   );
 }

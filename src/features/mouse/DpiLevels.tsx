@@ -1,6 +1,6 @@
 import { Plus, X } from 'lucide-react';
-import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { NumberField } from '@/components/ui/field';
 import type { MouseSettings, MouseView } from '@/services/backend';
 import { MAX_LEVELS } from './actions';
 
@@ -24,9 +24,9 @@ export function DpiLevels({
   }
 
   return (
-    <section className="rounded-xl border bg-card p-5 text-sm">
+    <section className="card p-5">
       <div className="flex items-baseline justify-between gap-4">
-        <h2 className="font-medium">DPI</h2>
+        <h2 className="h2">DPI</h2>
         <p className="text-muted-foreground tabular-nums">Now {view.dpi}</p>
       </div>
       <p className="mt-1 text-muted-foreground">
@@ -37,17 +37,18 @@ export function DpiLevels({
         {levels.map((dpi, index) => (
           <li
             key={index}
-            className="flex items-center gap-2 rounded-md border px-3 py-1.5 has-[input[type=radio]:checked]:border-primary has-[input[type=radio]:checked]:bg-accent"
+            className="flex items-center gap-2 rounded-md border px-3 py-1.5 has-[input[type=radio]:checked]:border-input has-[input[type=radio]:checked]:bg-selected"
           >
             <input
               type="radio"
               name="dpi-level"
               aria-label={`Use ${dpi} DPI`}
-              className="size-4 cursor-pointer accent-primary"
+              className="size-4 accent-primary-line"
               checked={index === level}
               onChange={() => onChange({ level: index })}
             />
-            <DpiInput
+            <NumberField
+              className="w-18"
               key={dpi}
               label={`DPI of level ${index + 1}`}
               value={dpi}
@@ -86,39 +87,5 @@ export function DpiLevels({
         )}
       </ul>
     </section>
-  );
-}
-
-/** Reports a number when it is complete, not after each digit. */
-function DpiInput({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  const [text, setText] = useState(String(value));
-
-  function finish() {
-    const number = Number(text);
-    if (number > 0 && number !== value) onChange(number);
-    // Shows the old value if the new one is refused or limited to the same.
-    setText(String(value));
-  }
-
-  return (
-    <input
-      inputMode="numeric"
-      aria-label={label}
-      value={text}
-      onChange={(event) => setText(event.target.value.replace(/\D/g, ''))}
-      onBlur={finish}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') event.currentTarget.blur();
-      }}
-      className="h-7 w-16 rounded border bg-background px-2 tabular-nums outline-none focus-visible:border-ring"
-    />
   );
 }

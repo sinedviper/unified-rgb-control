@@ -149,6 +149,8 @@ export interface Wallpaper {
   preview: string | null;
   /** Only for wallpapers of Wallpaper Engine. */
   engineTitle: string | null;
+  /** Percent. Only for wallpapers of Wallpaper Engine. */
+  volume: number | null;
 }
 
 export type WindowsMode = 'dark' | 'light';
@@ -445,6 +447,21 @@ export async function setEngineWallpaper(
   file: string,
 ): Promise<void> {
   return invoke('set_engine_wallpaper', { id, file });
+}
+
+/** Uses a picture of the wallpaper. Takes some seconds. */
+export async function setEngineLockScreen(
+  id: number,
+  file: string,
+): Promise<void> {
+  return invoke('set_engine_lock_screen', { id, file });
+}
+
+export async function setEngineVolume(
+  id: number,
+  volume: number,
+): Promise<void> {
+  return invoke('set_engine_volume', { id, volume });
 }
 
 export async function getSavedWallpapers(): Promise<SavedWallpaper[]> {

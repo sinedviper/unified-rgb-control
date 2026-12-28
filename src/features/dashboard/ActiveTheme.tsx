@@ -2,6 +2,7 @@ import { cn } from 'cn';
 import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { Problems } from '@/components/ui/message';
 import { DisplayPreview } from '@/features/display/DisplayPreview';
 import { toHex } from '@/features/lighting/color';
 import type { Profile, Readings } from '@/services/backend';
@@ -18,9 +19,8 @@ export function ActiveTheme({ readings }: { readings: Readings | null }) {
   const active = data.profiles.find((p) => p.id === data.active);
 
   return (
-    <section className="mt-8">
-      <h2 className="text-sm font-medium">Theme</h2>
-      <div className="mt-3 grid gap-6 rounded-xl border bg-card p-5 md:grid-cols-[17rem_1fr]">
+    <section>
+      <div className="card grid gap-6 p-5 md:grid-cols-[17rem_1fr]">
         {active ? (
           <DisplayPreview
             key={active.id}
@@ -37,18 +37,19 @@ export function ActiveTheme({ readings }: { readings: Readings | null }) {
         <div className="flex min-w-0 flex-col">
           {active && (
             <>
-              <h3 className="truncate font-display text-lg font-semibold">
-                {active.name}
-              </h3>
+              <h3 className="truncate title">{active.name}</h3>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/lighting">Edit colors</Link>
+                  <Link to={`/themes/${active.id}/lighting`}>Lighting</Link>
                 </Button>
                 <Button asChild variant="outline" size="sm">
-                  <Link to={`/lcd?profile=${active.id}`}>Edit display</Link>
+                  <Link to={`/themes/${active.id}/display`}>Display</Link>
                 </Button>
                 <Button asChild variant="outline" size="sm">
-                  <Link to={`/windows?profile=${active.id}`}>Edit Windows</Link>
+                  <Link to={`/themes/${active.id}/windows`}>Windows</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link to={`/themes/${active.id}/fans`}>Fans</Link>
                 </Button>
               </div>
             </>
@@ -64,7 +65,7 @@ export function ActiveTheme({ readings }: { readings: Readings | null }) {
                   aria-pressed={profile.id === data.active}
                   disabled={busy !== null}
                   onClick={() => void apply(profile.id)}
-                  className="flex max-w-full cursor-pointer items-center gap-2.5 rounded-md border px-3 py-1.5 text-sm transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-accent"
+                  className="flex max-w-full items-center gap-2.5 rounded-md border px-3 py-1.5 text-sm transition-colors hover:bg-accent disabled:cursor-default disabled:opacity-60 aria-pressed:border-foreground aria-pressed:bg-selected aria-pressed:font-semibold"
                 >
                   <Colors colors={profile.colors} />
                   <span className="truncate">
@@ -76,16 +77,10 @@ export function ActiveTheme({ readings }: { readings: Readings | null }) {
           </ul>
           {data.profiles.length === 0 && (
             <Button asChild size="sm" className="mt-2 self-start">
-              <Link to="/profiles">Create a profile</Link>
+              <Link to="/themes">New theme</Link>
             </Button>
           )}
-          {problems.length > 0 && (
-            <ul role="alert" className="mt-4 text-sm text-destructive">
-              {problems.map((problem) => (
-                <li key={problem}>{problem}</li>
-              ))}
-            </ul>
-          )}
+          <Problems problems={problems} className="mt-4" />
         </div>
       </div>
     </section>

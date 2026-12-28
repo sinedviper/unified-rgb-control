@@ -17,16 +17,16 @@ export function WallpaperCard({
   children: React.ReactNode;
 }) {
   return (
-    <li className="flex flex-col overflow-hidden rounded-xl border bg-card">
+    <li className="card flex flex-col overflow-hidden">
       {preview ? (
         <img
           src={preview}
           alt=""
           loading="lazy"
-          className="aspect-video w-full bg-background object-cover"
+          className="aspect-video w-full bg-well object-cover"
         />
       ) : (
-        <span className="flex aspect-video items-center justify-center bg-background text-muted-foreground">
+        <span className="flex aspect-video items-center justify-center bg-well text-muted-foreground">
           <ImageOff className="size-6" strokeWidth={1.5} aria-hidden />
         </span>
       )}

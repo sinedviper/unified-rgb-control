@@ -35,8 +35,11 @@ ureq = { version = "3", default-features = false, features = ["native-tls", "gzi
 windows = { version = "0.62", features = [
     "Storage_Streams",
     "System_UserProfile",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
     "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
+    "Win32_Storage_Xps",
     "Win32_System_Com",
     "Win32_System_IO",
     "Win32_System_Ioctl",

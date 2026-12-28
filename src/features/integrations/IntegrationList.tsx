@@ -16,9 +16,9 @@ export function IntegrationList() {
   if (integrations.length === 0) return null;
 
   return (
-    <section className="mt-10">
-      <h2 className="text-sm font-medium">Integrations</h2>
-      <ul className="mt-3 divide-y rounded-xl border bg-card">
+    <section className="mt-6">
+      <h2 className="h2">Connections</h2>
+      <ul className="mt-3 card rows">
         {integrations.map(({ id, name, state, message }) => (
           <li
             key={id}

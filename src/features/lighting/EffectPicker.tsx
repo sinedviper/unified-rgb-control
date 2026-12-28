@@ -1,4 +1,4 @@
-import { Choice } from '@/features/windows/Choice';
+import { Choice } from '@/components/ui/choice';
 import type { EffectInfo } from '@/services/backend';
 
 /** Offers a fixed color and the effects that every target has. */
@@ -24,7 +24,6 @@ export function EffectPicker({
   return (
     <div className="text-sm">
       <Choice
-        name="effect"
         legend="Effect"
         options={[
           { value: null, label: 'Static' },

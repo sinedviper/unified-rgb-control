@@ -1,0 +1,124 @@
+import {
+  AppWindow,
+  Fan,
+  Monitor,
+  Palette,
+  type LucideIcon,
+} from 'lucide-react';
+import { useEffect } from 'react';
+import { Navigate, NavLink, useNavigate, useParams } from 'react-router';
+import { EmptyState } from '@/components/EmptyState';
+import { BackButton } from '@/components/Page';
+import { Button } from '@/components/ui/button';
+import { CommitLine } from '@/components/ui/commit-line';
+import { Problems } from '@/components/ui/message';
+import { DisplayEditor } from '@/features/display/DisplayEditor';
+import { ThemeFans } from '@/features/fans/ThemeFans';
+import { Lighting } from '@/features/lighting/Lighting';
+import { ThemeSelect } from '@/features/profiles/ThemeSelect';
+import { WindowsEditor } from '@/features/windows/WindowsEditor';
+import { useDeviceStore } from '@/stores/deviceStore';
+import { useProfileStore } from '@/stores/profileStore';
+
+const TABS: { tab: string; label: string; icon: LucideIcon }[] = [
+  { tab: 'lighting', label: 'Lighting', icon: Palette },
+  { tab: 'display', label: 'Display', icon: Monitor },
+  { tab: 'windows', label: 'Windows', icon: AppWindow },
+  { tab: 'fans', label: 'Fans', icon: Fan },
+];
+
+/** The four parts of one theme. */
+export function ThemePage() {
+  const { id, tab } = useParams();
+  const navigate = useNavigate();
+  const { data, problems, busy, applying, load, apply } = useProfileStore();
+  const displayProblem = useDeviceStore(
+    (state) =>
+      state.integrations.find((i) => i.id === 'ocypus-lcd')?.message ?? null,
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!data) {
+    return (
+      <div className="scroll">
+        <Problems problems={problems} />
+      </div>
+    );
+  }
+  const theme = data.profiles.find((p) => p.id === Number(id));
+  if (!theme) return <Navigate to="/themes" replace />;
+  if (!TABS.some((t) => t.tab === tab)) {
+    return <Navigate to={`/themes/${theme.id}/lighting`} replace />;
+  }
+
+  const active = theme.id === data.active;
+  const shown =
+    tab === 'display' && displayProblem
+      ? [...problems, displayProblem]
+      : problems;
+  const applyButton = (label: string) => (
+    <Button disabled={busy !== null} onClick={() => void apply(theme.id)}>
+      {applying && busy === theme.id ? 'Applying' : label}
+    </Button>
+  );
+
+  return (
+    <>
+      <header className="flex min-h-14 items-center gap-3 px-6 pt-3.5 pb-1.5">
+        <BackButton to="/themes" label="Back to Themes" />
+        <ThemeSelect
+          label="Theme to edit"
+          data={data}
+          selected={theme.id}
+          onChange={(next) => void navigate(`/themes/${next}/${tab}`)}
+        />
+        <span className="min-w-0 flex-1" />
+        {tab !== 'lighting' && <CommitLine live={active} name={theme.name} />}
+        {!active && tab !== 'lighting' && applyButton('Apply')}
+      </header>
+      <nav aria-label="Parts of the theme" className="tabs">
+        {TABS.map(({ tab: value, label, icon: Icon }) => (
+          <NavLink
+            key={value}
+            to={`/themes/${theme.id}/${value}`}
+            replace
+            draggable={false}
+          >
+            <Icon className="ic" aria-hidden />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="scroll">
+        <Problems problems={shown} className="mb-5" />
+        {tab === 'lighting' &&
+          (active ? (
+            <Lighting />
+          ) : (
+            <EmptyState
+              icon={Palette}
+              title="Lights are edited live"
+              action={applyButton(`Apply ${theme.name} and edit`)}
+            >
+              You see every change on your devices, so {theme.name} has to be
+              the active theme first.
+            </EmptyState>
+          ))}
+        {tab === 'display' && (
+          <DisplayEditor
+            key={theme.id}
+            profile={theme}
+            display={data.display}
+          />
+        )}
+        {tab === 'windows' && (
+          <WindowsEditor key={theme.id} id={theme.id} active={active} />
+        )}
+        {tab === 'fans' && <ThemeFans theme={theme} />}
+      </div>
+    </>
+  );
+}

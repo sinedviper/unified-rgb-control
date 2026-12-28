@@ -10,6 +10,8 @@ import {
 import { cn } from 'cn';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Problems } from '@/components/ui/message';
+import { Progress } from '@/components/ui/progress';
 import { CropDialog } from '@/features/profiles/CropDialog';
 import {
   chooseProfilePicture,
@@ -38,15 +40,13 @@ const SAVE_DELAY_MS = 250;
 /** Needs a `key` per profile, because it keeps the layers being edited. */
 export function DisplayEditor({
   profile,
-  active,
   display,
 }: {
   profile: Profile;
-  active: boolean;
   display: DisplaySize;
 }) {
-  const { id, name, hasPicture } = profile;
-  const { apply, run, busy, load } = useProfileStore();
+  const { id, hasPicture } = profile;
+  const { run, busy, load } = useProfileStore();
   const [layers, setLayers] = useState<Layer[] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [picture, setPicture] = useState<CropSource | null>(null);
@@ -85,7 +85,7 @@ export function DisplayEditor({
     };
   }, [id, hasPicture, pictureVersion]);
 
-  if (!layers) return error && <p role="alert">{error}</p>;
+  if (!layers) return error && <Problems problems={[error]} />;
 
   const layer = layers.find((l) => l.id === selected);
 
@@ -150,7 +150,6 @@ export function DisplayEditor({
       {cropping && (
         <CropDialog
           id={id}
-          name={name}
           onClose={() => {
             setCropping(false);
             setPictureVersion((version) => version + 1);
@@ -168,32 +167,12 @@ export function DisplayEditor({
           onSelect={setSelected}
           onMove={(layerId, x, y) => edit(layerId, { x, y })}
         />
-        <div className="mt-4 flex items-center justify-between gap-4 text-sm text-muted-foreground">
-          {active ? (
-            <p>Changes appear on the display right away and are saved.</p>
-          ) : (
-            <>
-              <p>Changes are saved. Apply the profile to see them.</p>
-              <Button
-                size="sm"
-                disabled={busy !== null}
-                onClick={() => void apply(id)}
-              >
-                {busy === id ? 'Working…' : 'Apply'}
-              </Button>
-            </>
-          )}
-        </div>
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {error && <Problems problems={[error]} className="mt-3" />}
       </div>
 
-      <div className="space-y-6 rounded-xl border bg-card p-4">
+      <div className="card space-y-6 p-4">
         <section>
-          <h2 className="text-sm font-medium">Layers</h2>
+          <h2 className="lab">Layers</h2>
           <div className="mt-3 flex gap-2">
             <Button
               variant="outline"
@@ -248,12 +227,12 @@ export function DisplayEditor({
             <li
               className={cn(
                 'flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm',
-                !layer && 'bg-accent',
+                !layer && 'bg-selected font-semibold',
               )}
             >
               <button
                 type="button"
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 outline-none focus-visible:underline"
+                className="flex min-w-0 flex-1 items-center gap-2.5"
                 aria-pressed={!layer}
                 onClick={() => setSelected(null)}
               >
@@ -281,6 +260,9 @@ export function DisplayEditor({
               >
                 {hasPicture ? 'Change picture' : 'Choose picture or video'}
               </Button>
+              {progress !== null && (
+                <Progress label="Converting video" value={progress} />
+              )}
               {progress !== null && (
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span role="status" className="tabular-nums">
@@ -363,12 +345,12 @@ function LayerRow({
     <li
       className={cn(
         'flex h-9 items-center rounded-md pr-1 pl-2.5 text-sm',
-        selected && 'bg-accent',
+        selected && 'bg-selected font-semibold',
       )}
     >
       <button
         type="button"
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 outline-none focus-visible:underline"
+        className="flex min-w-0 flex-1 items-center gap-2.5"
         aria-pressed={selected}
         onClick={onSelect}
       >

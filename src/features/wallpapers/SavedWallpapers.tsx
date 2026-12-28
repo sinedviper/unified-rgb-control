@@ -12,6 +12,7 @@ import {
   type EngineWallpaper,
   type SavedWallpaper,
 } from '@/services/backend';
+import { EngineLockButton } from './EngineLockButton';
 import { Filter, SearchField } from './Filters';
 import type { Target } from './target';
 import { WallpaperCard, WallpaperGrid } from './WallpaperGrid';
@@ -160,7 +161,7 @@ export function SavedWallpapers({ target }: { target: Target }) {
                 {deleting !== file
                   ? 'Delete'
                   : usedBy.length > 0
-                    ? 'Delete from profiles too?'
+                    ? 'Delete from themes too?'
                     : 'Really delete?'}
               </Button>
             </WallpaperCard>
@@ -183,6 +184,11 @@ export function SavedWallpapers({ target }: { target: Target }) {
             >
               Desktop
             </Button>
+            <EngineLockButton
+              target={target}
+              file={file}
+              onDone={() => void loadSaved()}
+            />
             <Button
               size="sm"
               variant="ghost"

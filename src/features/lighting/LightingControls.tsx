@@ -1,5 +1,8 @@
 import { cn } from 'cn';
 import { useState } from 'react';
+import { ColorButton } from '@/components/ui/color-button';
+import { Problems } from '@/components/ui/message';
+import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
 import { useDelayed } from '@/features/windows/useDelayed';
 import type {
@@ -10,14 +13,9 @@ import type {
   Rgb,
 } from '@/services/backend';
 import { deviceKey, useDeviceStore } from '@/stores/deviceStore';
-import { parseHex, toHex } from './color';
 import { EffectPicker } from './EffectPicker';
 import { Palette } from './Palette';
-import { SliderRow } from './SliderRow';
 import { Swatch } from './Swatch';
-
-const focusRing =
-  'outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 interface Option {
   key: string;
@@ -91,7 +89,6 @@ export function LightingControls({ devices }: { devices: Device[] }) {
   const [color, setColor] = useState<Rgb>(
     selected.color ?? selected.effect?.color ?? [255, 255, 255],
   );
-  const [hexText, setHexText] = useState(() => toHex(color));
   const [brightness, setBrightness] = useState(selected.brightness);
   const [speed, setSpeed] = useState(selected.effect?.speed ?? 50);
   /** Null for a fixed color. */
@@ -151,11 +148,6 @@ export function LightingControls({ devices }: { devices: Device[] }) {
     run(isStatic ? null : effect, nextColor, nextBrightness, nextSpeed);
   }
 
-  function changeColor(next: Rgb) {
-    setHexText(toHex(next));
-    change({ color: next });
-  }
-
   function select(option: Option) {
     applyNow();
     setSelectedKey(option.key);
@@ -165,26 +157,25 @@ export function LightingControls({ devices }: { devices: Device[] }) {
     const next = option.color ?? option.effect?.color;
     if (next) {
       setColor(next);
-      setHexText(toHex(next));
     }
   }
 
   return (
     <div className="grid gap-8 md:grid-cols-[minmax(0,17rem)_1fr]">
       <fieldset className="flex flex-col gap-1">
-        <legend className="mb-3 text-sm font-medium">Apply to</legend>
+        <legend className="lab mb-2">Apply to</legend>
         {options.map((option) => (
           <label
             key={option.key}
             className={cn(
-              'flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors hover:bg-accent/60 has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring',
+              'flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors hover:bg-accent/60 has-checked:bg-selected has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-ring',
               option.isZone && 'ml-6 py-2',
             )}
           >
             <input
               type="radio"
               name="target"
-              className="accent-primary outline-none"
+              className="sr-only"
               checked={option.key === selected.key}
               onChange={() => select(option)}
             />
@@ -200,7 +191,7 @@ export function LightingControls({ devices }: { devices: Device[] }) {
         ))}
       </fieldset>
 
-      <div className="flex flex-col gap-7 rounded-xl border bg-card p-6">
+      <div className="flex flex-col gap-7 card p-5">
         <EffectPicker
           infos={infos}
           value={isStatic ? null : effect}
@@ -214,47 +205,26 @@ export function LightingControls({ devices }: { devices: Device[] }) {
         />
 
         <div hidden={!hasColor}>
-          <h2 className="text-sm font-medium">Color</h2>
-          <div className="mt-3 flex items-center gap-3">
-            <input
-              type="color"
-              aria-label="Pick a color"
-              value={toHex(color)}
-              onChange={(e) => {
-                const next = parseHex(e.target.value);
-                if (next) changeColor(next);
-              }}
-              className={cn(
-                'h-10 w-16 cursor-pointer rounded-md border bg-transparent p-1',
-                focusRing,
-              )}
-            />
-            <input
-              aria-label="Hex color"
-              aria-invalid={parseHex(hexText) === null}
-              value={hexText}
-              spellCheck={false}
-              onChange={(e) => {
-                setHexText(e.target.value);
-                const next = parseHex(e.target.value);
-                if (next) change({ color: next });
-              }}
-              onBlur={() => setHexText(toHex(color))}
-              className="h-10 w-28 rounded-md border bg-background px-3 text-sm tabular-nums outline-none focus-visible:border-ring aria-invalid:border-destructive"
+          <h2 className="lab">Color</h2>
+          <div className="mt-3 mb-4 w-40">
+            <ColorButton
+              className="w-full"
+              value={color}
+              onChange={(next) => change({ color: next })}
             />
           </div>
-          <Palette current={color} onPick={changeColor} />
+          <Palette current={color} onPick={(next) => change({ color: next })} />
         </div>
 
         {hasBrightness && (
-          <SliderRow
+          <Slider
             label="Brightness"
             value={brightness}
             onChange={(next) => change({ brightness: next })}
           />
         )}
         {hasSpeed && (
-          <SliderRow
+          <Slider
             label="Speed"
             value={speed}
             onChange={(next) => change({ speed: next })}
@@ -273,13 +243,7 @@ export function LightingControls({ devices }: { devices: Device[] }) {
           </Button>
         </div>
 
-        {applyErrors.length > 0 && (
-          <ul role="alert" className="text-sm text-destructive">
-            {applyErrors.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        )}
+        <Problems problems={applyErrors} />
       </div>
     </div>
   );

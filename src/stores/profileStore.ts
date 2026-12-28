@@ -14,6 +14,8 @@ interface ProfileState {
   problems: string[];
   /** The profile being changed, "new", or null when idle. */
   busy: Profile['id'] | 'new' | null;
+  /** Whether the change is a theme being applied. */
+  applying: boolean;
   load: () => Promise<void>;
   apply: (id: number) => Promise<void>;
   /** Runs a change and reloads. Resolves to whether it worked. */
@@ -27,6 +29,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
   data: null,
   problems: [],
   busy: null,
+  applying: false,
 
   load: async () => {
     try {
@@ -55,7 +58,9 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
   },
 
   apply: async (id) => {
+    set({ applying: true });
     await get().run(id, () => applyProfile(id));
+    set({ applying: false });
     await useDeviceStore.getState().refresh();
   },
 }));

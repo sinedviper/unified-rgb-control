@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { PageHeader } from '@/components/PageHeader';
+import { Page } from '@/components/Page';
+import { Problems } from '@/components/ui/message';
+import { Switch } from '@/components/ui/switch';
 import { AppearanceSettings } from '@/features/settings/AppearanceSettings';
 import { BackupSettings } from '@/features/settings/BackupSettings';
 import {
@@ -40,46 +42,34 @@ export function SettingsPage() {
   const canChange = autostart?.available || autostart?.enabled;
 
   return (
-    <>
-      <PageHeader
-        title="Settings"
-        description="Closing the window keeps the app running in the tray."
-      />
-      <div className="divide-y rounded-xl border bg-card text-sm">
-        <label className="flex items-center justify-between gap-4 px-5 py-3.5">
-          <span>
-            Start with Windows
-            <span className="mt-1 block text-muted-foreground">
+    <Page title="Settings">
+      <div className="flex max-w-205 flex-col gap-4">
+        <div className="card row">
+          <div className="flex-1">
+            <p className="lab">Start with Windows</p>
+            <p className="small muted">
               {autostart && !autostart.available
                 ? 'Only the installed app can start with Windows.'
-                : 'The app starts hidden in the tray.'}
-            </span>
-            {error && (
-              <span role="alert" className="mt-1 block text-destructive">
-                {error}
-              </span>
-            )}
-          </span>
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
+                : 'The app starts hidden in the tray. Closing the window also keeps it there.'}
+            </p>
+          </div>
+          <Switch
+            label="Start with Windows"
             checked={autostart?.enabled ?? false}
             disabled={!canChange}
-            onChange={(event) => void changeAutostart(event.target.checked)}
+            onChange={(enabled) => void changeAutostart(enabled)}
           />
-        </label>
-        <dl className="flex items-center justify-between px-5 py-3.5">
-          <dt>App version</dt>
-          <dd className="text-muted-foreground">{version}</dd>
-        </dl>
+        </div>
+        {error && <Problems problems={[error]} />}
+        <AppearanceSettings key={imports} />
+        <BackupSettings
+          onImported={() => {
+            loadAutostart();
+            setImports((count) => count + 1);
+          }}
+        />
+        <p className="small muted">Unified RGB Control {version}</p>
       </div>
-      <AppearanceSettings key={imports} />
-      <BackupSettings
-        onImported={() => {
-          loadAutostart();
-          setImports((count) => count + 1);
-        }}
-      />
-    </>
+    </Page>
   );
 }

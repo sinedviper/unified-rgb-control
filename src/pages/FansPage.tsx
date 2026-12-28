@@ -2,12 +2,13 @@ import { cn } from 'cn';
 import { Check, Fan, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/EmptyState';
-import { PageHeader } from '@/components/PageHeader';
+import { Page } from '@/components/Page';
 import { Button } from '@/components/ui/button';
 import { choiceKey, FAN_SENSORS } from '@/features/fans/curves';
+import { Field } from '@/components/ui/field';
+import { Problems } from '@/components/ui/message';
 import { FanCard } from '@/features/fans/FanCard';
 import { HelperCard } from '@/features/fans/HelperCard';
-import { ThemeFans } from '@/features/fans/ThemeFans';
 import { useReadings } from '@/features/system/useReadings';
 import {
   deleteFanProfile,
@@ -18,7 +19,6 @@ import {
   type FanCurve,
   type FansView,
 } from '@/services/backend';
-import { useProfileStore } from '@/stores/profileStore';
 
 interface Draft {
   key: string;
@@ -37,8 +37,6 @@ export function FansPage() {
   /** Starts the fan cards afresh. */
   const [revision, setRevision] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const loadThemes = useProfileStore((state) => state.load);
-  const themeProblems = useProfileStore((state) => state.problems);
 
   useEffect(() => {
     let ignore = false;
@@ -46,11 +44,10 @@ export function FansPage() {
       (loaded) => !ignore && setView(loaded),
       (reason: unknown) => !ignore && setError(String(reason)),
     );
-    void loadThemes();
     return () => {
       ignore = true;
     };
-  }, [loadThemes]);
+  }, []);
 
   /** Resolves to whether it worked. */
   async function run(action: () => Promise<unknown>) {
@@ -65,7 +62,6 @@ export function FansPage() {
     }
     try {
       setView(await getFans());
-      await loadThemes();
     } catch (reason) {
       setError(String(reason));
     }
@@ -73,27 +69,15 @@ export function FansPage() {
     return worked;
   }
 
-  const header = (
-    <PageHeader
-      title="Fans"
-      description="How fast the fans of the motherboard run, depending on the temperature of the processor."
+  const alert = (
+    <Problems
+      className="mb-5"
+      problems={[error, view?.problem].filter((text) => text != null)}
     />
-  );
-  const problems = [error, view?.problem, ...themeProblems].filter(Boolean);
-  const alert = problems.length > 0 && (
-    <div
-      role="alert"
-      className="mb-6 rounded-xl border border-destructive/50 px-4 py-3 text-sm"
-    >
-      {problems.map((problem) => (
-        <p key={problem}>{problem}</p>
-      ))}
-    </div>
   );
   if (!view || view.helper === 'unsupported') {
     return (
-      <>
-        {header}
+      <Page title="Fans">
         {alert}
         {view && (
           <EmptyState icon={Fan} title="Not available on this PC">
@@ -101,7 +85,7 @@ export function FansPage() {
             PZ.
           </EmptyState>
         )}
-      </>
+      </Page>
     );
   }
 
@@ -163,8 +147,7 @@ export function FansPage() {
   }
 
   return (
-    <>
-      {header}
+    <Page title="Fans">
       {alert}
       <HelperCard
         state={helper}
@@ -186,16 +169,16 @@ export function FansPage() {
               aria-pressed={itemKey === key}
               onClick={() => show(itemKey)}
               className={cn(
-                'flex h-9 items-center gap-2 rounded-md border px-3.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'flex h-9 items-center gap-2 rounded-md border px-3.5 transition-colors',
                 itemKey === key
-                  ? 'border-primary bg-accent font-medium'
+                  ? 'border-input bg-selected font-semibold'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {name}
               {itemKey === selectedKey && (
-                <span className="flex items-center gap-1 font-normal text-primary">
-                  <Check className="size-4" aria-hidden />
+                <span className="tag">
+                  <Check aria-hidden />
                   In use
                 </span>
               )}
@@ -218,11 +201,12 @@ export function FansPage() {
             <span className="text-muted-foreground">
               {ownId === null ? 'Name of your new profile' : 'Name'}
             </span>
-            <input
+            <Field
+              label="Profile name"
+              className="w-48"
               maxLength={40}
               value={current.name}
               onChange={(event) => edit({ name: event.target.value })}
-              className="h-9 w-48 rounded-md border bg-card px-3 outline-none focus-visible:border-ring"
             />
           </label>
         )}
@@ -293,7 +277,7 @@ export function FansPage() {
       </div>
 
       <p className="mb-4 flex items-baseline gap-2 text-sm">
-        <span className="font-display text-3xl font-semibold tabular-nums">
+        <span className="tn text-[40px]/11 font-medium">
           {readings?.cpuTemperature ?? '–'} °C
         </span>
         <span className="text-muted-foreground">processor now</span>
@@ -319,12 +303,10 @@ export function FansPage() {
         ))}
       </div>
 
-      <ThemeFans profiles={profiles} />
-
       {helper !== 'missing' && (
-        <section className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card px-5 py-3.5 text-sm">
+        <section className="card row mt-6 flex-wrap">
           <div className="min-w-64 flex-1">
-            <h2>Fan service</h2>
+            <h2 className="lab">Fan service</h2>
             <p className="mt-1 text-muted-foreground">
               Without it, the fans go back to the curves of MSI Center.
             </p>
@@ -338,6 +320,6 @@ export function FansPage() {
           </Button>
         </section>
       )}
-    </>
+    </Page>
   );
 }

@@ -1,6 +1,6 @@
 import { Check, ImagePlus, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { toHex } from '@/features/lighting/color';
 import {
@@ -24,23 +24,16 @@ export function ProfileCard({
   const { apply, run, busy } = useProfileStore();
   const [newName, setNewName] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const navigate = useNavigate();
-  const editor = `/lcd?profile=${profile.id}`;
+  const editor = `/themes/${profile.id}/display`;
   const { id, name, picture, animated } = profile;
   const disabled = busy !== null;
 
-  async function editColors() {
-    // Colors are chosen on the devices themselves, so show this profile there.
-    if (!active) await apply(id);
-    void navigate('/lighting');
-  }
-
   return (
-    <li className="flex flex-col overflow-hidden rounded-xl border bg-card">
+    <li className="card flex flex-col overflow-hidden">
       <Link
         to={editor}
         aria-label={`Edit the display of ${name}`}
-        className="relative flex flex-col items-center justify-center gap-2 bg-background text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="relative flex flex-col items-center justify-center gap-2 bg-well text-muted-foreground transition-colors hover:text-foreground"
         style={{ aspectRatio: `${display.width} / ${display.height}` }}
       >
         {picture ? (
@@ -52,7 +45,7 @@ export function ProfileCard({
           </>
         )}
         {animated && (
-          <span className="absolute bottom-2 left-2 rounded-md bg-popover/80 px-2 py-0.5 text-xs text-foreground">
+          <span className="tag over absolute top-2.5 right-2.5 text-foreground">
             Animated
           </span>
         )}
@@ -69,13 +62,13 @@ export function ProfileCard({
 
       <div className="flex flex-1 flex-col gap-4 p-4">
         {newName === null ? (
-          <h2 className="flex h-8 items-center gap-2 text-sm font-medium">
+          <h2 className="flex h-8 items-center gap-2 h2">
             <span className="truncate" title={name}>
               {name}
             </span>
             {active && (
-              <span className="flex items-center gap-1 font-normal text-primary">
-                <Check className="size-4" aria-hidden />
+              <span className="tag on">
+                <Check aria-hidden />
                 Active
               </span>
             )}
@@ -106,14 +99,14 @@ export function ProfileCard({
           >
             <input
               autoFocus
-              aria-label="Profile name"
+              aria-label="Theme name"
               maxLength={40}
               value={newName}
               onChange={(event) => setNewName(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') setNewName(null);
               }}
-              className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm outline-none focus-visible:border-ring"
+              className="fld h-7.5! min-w-0 flex-1"
             />
             <Button size="sm" type="submit" disabled={disabled}>
               Save
@@ -129,7 +122,7 @@ export function ProfileCard({
 
         {confirmDelete ? (
           <div className="mt-auto flex items-center gap-2">
-            <span className="flex-1 text-sm">Delete this profile?</span>
+            <span className="flex-1 text-sm">Delete this theme?</span>
             <Button
               variant="ghost"
               size="sm"
@@ -156,21 +149,16 @@ export function ProfileCard({
             >
               {busy === id ? 'Working…' : 'Apply'}
             </Button>
-            <div className="flex items-center gap-1 text-sm [&_[data-slot=button]]:px-2.5">
+            <div className="flex items-center gap-1 text-sm">
               <span className="mr-auto text-muted-foreground">Edit</span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={disabled}
-                onClick={() => void editColors()}
-              >
-                Colors
+              <Button asChild variant="outline" size="sm">
+                <Link to={`/themes/${id}/lighting`}>Lighting</Link>
               </Button>
               <Button asChild variant="outline" size="sm">
                 <Link to={editor}>Display</Link>
               </Button>
               <Button asChild variant="outline" size="sm">
-                <Link to={`/windows?profile=${id}`}>Windows</Link>
+                <Link to={`/themes/${id}/windows`}>Windows</Link>
               </Button>
             </div>
           </div>

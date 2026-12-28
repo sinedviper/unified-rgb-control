@@ -13,7 +13,7 @@ use std::{
 };
 
 use base64::{Engine, prelude::BASE64_STANDARD};
-use image::{DynamicImage, ImageFormat, RgbImage};
+use image::{DynamicImage, ImageFormat, RgbImage, codecs::jpeg::JpegEncoder};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -33,6 +33,7 @@ use crate::{
 
 /// Larger pictures are scaled down when added.
 const MAX_PICTURE_SIDE: u32 = 2560;
+const STILL_QUALITY: u8 = 95;
 const MAX_PREVIEW_SIDE: u32 = 1024;
 /// Larger animations are previewed as a still picture.
 const MAX_ANIMATED_PREVIEW_BYTES: usize = 8 * 1024 * 1024;
@@ -196,6 +197,8 @@ pub struct WallpaperView {
     preview: Option<String>,
     /// Only for wallpapers of Wallpaper Engine.
     engine_title: Option<String>,
+    /// Only for wallpapers of Wallpaper Engine, in percent.
+    volume: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -564,11 +567,12 @@ impl ProfileStore {
         let picture = |file: &String| WallpaperView {
             preview: self.saved_preview(file),
             engine_title: None,
+            volume: None,
         };
         Ok(DesktopView {
             wallpaper: desktop.wallpaper.map(|wallpaper| match wallpaper {
                 Wallpaper::Picture { file } => picture(&file),
-                Wallpaper::Engine { file } => {
+                Wallpaper::Engine { file, volume } => {
                     let project = engine::read_project(&engine::locate(&file));
                     WallpaperView {
                         preview: project
@@ -577,6 +581,7 @@ impl ProfileStore {
                         engine_title: Some(
                             project.map_or("No longer installed".into(), |p| p.title),
                         ),
+                        volume: Some(volume),
                     }
                 }
             }),
@@ -617,10 +622,23 @@ impl ProfileStore {
     }
 
     pub fn use_wallpaper_on_lock_screen(&self, id: u32) -> Result<(), String> {
-        let Some(Wallpaper::Picture { file }) = self.desktop(id)?.wallpaper else {
-            return Err("Choose a desktop picture first".into());
-        };
-        self.set_wallpaper(id, Screen::Lock, Some(file))
+        match self.desktop(id)?.wallpaper {
+            Some(Wallpaper::Picture { file }) => self.set_wallpaper(id, Screen::Lock, Some(file)),
+            Some(Wallpaper::Engine { file, .. }) => self.set_engine_lock_screen(id, &file),
+            None => Err("Choose a desktop wallpaper first".into()),
+        }
+    }
+
+    /// Windows can only show pictures there, so this takes one of the wallpaper
+    /// and saves it in the library.
+    pub fn set_engine_lock_screen(&self, id: u32, file: &Path) -> Result<(), String> {
+        check_installed(file)?;
+        let mut jpeg = vec![];
+        JpegEncoder::new_with_quality(&mut jpeg, STILL_QUALITY)
+            .encode_image(&desktop::still(file)?)
+            .map_err(|e| format!("Could not save the picture: {e}"))?;
+        let picture = self.library().add(&jpeg)?;
+        self.set_wallpaper(id, Screen::Lock, Some(picture))
     }
 
     pub fn library(&self) -> Library {
@@ -715,14 +733,32 @@ impl ProfileStore {
 
     /// `file` has to be one of the installed wallpapers.
     pub fn set_engine_wallpaper(&self, id: u32, file: PathBuf) -> Result<(), String> {
-        let installed = engine::installed().ok_or("Wallpaper Engine is not running")?;
-        if !installed.iter().any(|wallpaper| wallpaper.file == file) {
-            return Err("This wallpaper is not installed".into());
-        }
+        check_installed(&file)?;
         self.hide_engine_wallpaper(file.clone(), false)?;
         self.change_desktop(id, |desktop| {
-            desktop.wallpaper = Some(Wallpaper::Engine { file });
+            desktop.wallpaper = Some(Wallpaper::Engine { file, volume: 0 });
         })
+    }
+
+    pub fn set_engine_volume(&self, id: u32, percent: u8) -> Result<(), String> {
+        if percent > 100 {
+            return Err("The volume has to be between 0 and 100%".into());
+        }
+        self.change_desktop(id, |desktop| {
+            if let Some(Wallpaper::Engine { volume, .. }) = &mut desktop.wallpaper {
+                *volume = percent;
+            }
+        })
+    }
+
+    /// Of the active profile, if it has a Wallpaper Engine wallpaper.
+    pub fn engine_volume(&self) -> Option<u8> {
+        let data = self.lock();
+        let active = data.profiles.iter().find(|p| Some(p.id) == data.active)?;
+        match active.desktop.wallpaper {
+            Some(Wallpaper::Engine { volume, .. }) => Some(volume),
+            _ => None,
+        }
     }
 
     pub fn set_windows_colors(&self, id: u32, colors: WindowsColors) -> Result<(), String> {
@@ -1065,6 +1101,15 @@ fn data_url(format: ImageFormat, data: &[u8]) -> String {
     )
 }
 
+fn check_installed(file: &Path) -> Result<(), String> {
+    let installed = engine::installed().ok_or("Wallpaper Engine is not running")?;
+    if installed.iter().any(|wallpaper| wallpaper.file == file) {
+        Ok(())
+    } else {
+        Err("This wallpaper is not installed".into())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1307,6 +1352,26 @@ mod tests {
         assert_eq!(store.active_content().unwrap().unwrap().layers, layers);
         let view = &store.view(DISPLAY, &Readings::default()).profiles[0];
         assert!(view.picture.is_some() && !view.has_picture);
+    }
+
+    #[test]
+    fn wallpaper_engine_is_silent_unless_wanted() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = ProfileStore::load(folder.path().into());
+        // As saved before there was a volume.
+        let old = r#"{"type":"engine","file":"project.json"}"#;
+        let wallpaper = serde_json::from_str(old).unwrap();
+        store
+            .change_desktop(1, |desktop| desktop.wallpaper = Some(wallpaper))
+            .unwrap();
+        assert_eq!(store.engine_volume(), None);
+        store.activate(1).unwrap();
+        assert_eq!(store.engine_volume(), Some(0));
+        store.set_engine_volume(1, 40).unwrap();
+        assert_eq!(store.engine_volume(), Some(40));
+        assert!(store.set_engine_volume(1, 101).is_err());
+        store.activate(2).unwrap();
+        assert_eq!(store.engine_volume(), None);
     }
 
     #[test]

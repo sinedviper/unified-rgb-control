@@ -44,7 +44,7 @@ export function ShortcutInput({
       {MODIFIERS.map((modifier) => (
         <label
           key={modifier.name}
-          className="cursor-pointer rounded-md border px-2 py-1 text-xs transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring"
+          className="rounded-md border px-2 py-1 text-xs transition-colors hover:bg-accent has-checked:border-foreground has-checked:bg-selected has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-ring"
         >
           <input
             type="checkbox"

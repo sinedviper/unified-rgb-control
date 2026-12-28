@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { parseHex, toHex } from '@/features/lighting/color';
+import { Choice } from '@/components/ui/choice';
+import { ColorButton } from '@/components/ui/color-button';
+import { Slider } from '@/components/ui/slider';
+import { Switch } from '@/components/ui/switch';
 import {
   applyProfileSmooth,
   getSmoothLook,
@@ -8,7 +11,6 @@ import {
   type SmoothLook,
 } from '@/services/backend';
 import { useProfileStore } from '@/stores/profileStore';
-import { Choice } from './Choice';
 import { useDelayed } from './useDelayed';
 
 const THEMES: { value: SmoothLook['theme']; label: string }[] = [
@@ -73,33 +75,30 @@ export function SmoothSettings({
   }
 
   return (
-    <section className="mt-6 rounded-xl border bg-card p-5 text-sm">
+    <section className="card mt-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="font-medium">Smooth taskbar</h2>
-        <label className="flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
+        <h2 className="h2">Smooth taskbar</h2>
+        <span className="flex items-center gap-3">
+          Change with this theme
+          <Switch
+            label="Change Smooth with this theme"
             checked={look !== null}
-            onChange={(event) => change(event.target.checked ? current : null)}
+            onChange={(on) => change(on ? current : null)}
           />
-          Change with this profile
-        </label>
+        </span>
       </div>
 
       {look && (
         <>
           <div className="mt-5 grid gap-6 md:grid-cols-2">
             <Choice
-              name="smooth-theme"
               legend="Theme"
               options={THEMES}
               value={look.theme}
               onChange={(theme) => edit({ theme })}
             />
-            <div className="flex items-end gap-3">
+            <div className="flex flex-wrap items-end gap-3">
               <Choice
-                name="smooth-accent"
                 legend="Accent color"
                 options={ACCENTS}
                 value={look.accent.type}
@@ -113,47 +112,30 @@ export function SmoothSettings({
                 }
               />
               {look.accent.type === 'color' && (
-                <input
-                  type="color"
-                  aria-label="Accent color of Smooth"
-                  value={toHex(look.accent.color)}
-                  onChange={(event) => {
-                    const color = parseHex(event.target.value);
-                    if (color) edit({ accent: { type: 'color', color } });
-                  }}
-                  className="h-9 w-14 shrink-0 cursor-pointer rounded-md border bg-background p-1"
+                <ColorButton
+                  label="Accent color of Smooth"
+                  className="w-37"
+                  value={look.accent.color}
+                  onChange={(color) =>
+                    edit({ accent: { type: 'color', color } })
+                  }
                 />
               )}
             </div>
             <Choice
-              name="smooth-glass"
               legend="Seen through panels"
               options={GLASS}
               value={look.glass}
               onChange={(glass) => edit({ glass })}
             />
             {look.glass !== 'solid' && (
-              <div>
-                <div className="flex justify-between">
-                  <label htmlFor="smooth-transparency" className="font-medium">
-                    Panel transparency
-                  </label>
-                  <span className="text-muted-foreground tabular-nums">
-                    {100 - look.tint}%
-                  </span>
-                </div>
-                <input
-                  id="smooth-transparency"
-                  type="range"
-                  min={MIN_TRANSPARENCY}
-                  max={MAX_TRANSPARENCY}
-                  value={100 - look.tint}
-                  onChange={(event) =>
-                    edit({ tint: 100 - Number(event.target.value) })
-                  }
-                  className="mt-4 w-full cursor-pointer accent-primary"
-                />
-              </div>
+              <Slider
+                label="Panel transparency"
+                min={MIN_TRANSPARENCY}
+                max={MAX_TRANSPARENCY}
+                value={100 - look.tint}
+                onChange={(value) => edit({ tint: 100 - value })}
+              />
             )}
           </div>
           <div className="mt-5 flex items-center justify-between gap-4 border-t pt-4 text-muted-foreground">

@@ -62,7 +62,7 @@ export function SystemLoad({ readings }: { readings: Readings | null }) {
   }, [readings]);
 
   return (
-    <section>
+    <section className="mt-6">
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-sm font-medium">System</h2>
         {info?.os && (
@@ -191,7 +191,7 @@ function Tile({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border bg-card p-5">
+    <div className="card p-5">
       <h3 className="flex items-center gap-2.5 text-sm font-medium">
         <Icon className="size-4 text-muted-foreground" aria-hidden />
         {title}
@@ -217,7 +217,7 @@ function Load({
   return (
     <div className="mt-4">
       <p className="flex items-baseline gap-2">
-        <span className="font-display text-3xl font-semibold tabular-nums">
+        <span className="tn text-[28px]/8 font-medium">
           {value === null ? '–' : `${value}%`}
         </span>
         <span className="text-sm text-muted-foreground">{label}</span>

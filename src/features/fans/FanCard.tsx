@@ -1,7 +1,15 @@
 import { useState } from 'react';
+import { Choice } from '@/components/ui/choice';
+import { NumberField } from '@/components/ui/field';
+import { Slider } from '@/components/ui/slider';
 import type { CurvePoint, Fan, FanCurve } from '@/services/backend';
 import { CurveChart } from './CurveChart';
 import { fixedCurve, fixedSpeed, movePoint, type Limits } from './curves';
+
+const MODES = [
+  { value: true, label: 'Fixed speed' },
+  { value: false, label: 'By temperature' },
+];
 
 export function FanCard({
   fan,
@@ -39,10 +47,10 @@ export function FanCard({
   }
 
   return (
-    <section className="rounded-xl border bg-card p-5 text-sm">
-      <div className="flex items-center justify-between gap-4">
+    <section className="card p-5 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div>
-          <h3 className="font-medium">{fan.name}</h3>
+          <h3 className="lab">{fan.name}</h3>
           <p
             className="text-muted-foreground tabular-nums"
             title={
@@ -52,45 +60,22 @@ export function FanCard({
             {turns ?? '–'} rpm
           </p>
         </div>
-        <div
-          role="group"
-          aria-label={`How ${fan.name} is controlled`}
-          className="flex rounded-md border p-0.5"
-        >
-          {[true, false].map((mode) => (
-            <button
-              key={String(mode)}
-              type="button"
-              aria-pressed={mode === isFixed}
-              onClick={() => setMode(mode)}
-              className="rounded px-2.5 py-1 text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-accent aria-pressed:text-foreground"
-            >
-              {mode ? 'Fixed speed' : 'By temperature'}
-            </button>
-          ))}
-        </div>
+        <Choice
+          legend={`How ${fan.name} is controlled`}
+          hideLegend
+          options={MODES}
+          value={isFixed}
+          onChange={setMode}
+        />
       </div>
       {isFixed ? (
         <div className="mt-5">
-          <label className="block">
-            <span className="flex items-baseline gap-2">
-              <span className="font-display text-3xl font-semibold tabular-nums">
-                {speed}%
-              </span>
-              <span className="text-muted-foreground">of full speed</span>
-            </span>
-            <input
-              type="range"
-              aria-label={`Speed of ${fan.name}`}
-              min={fan.minSpeed}
-              max={100}
-              value={speed}
-              onChange={(event) =>
-                onChange(fixedCurve(Number(event.target.value), fan))
-              }
-              className="mt-4 w-full cursor-pointer accent-primary"
-            />
-          </label>
+          <Slider
+            label="Speed"
+            min={fan.minSpeed}
+            value={speed}
+            onChange={(next) => onChange(fixedCurve(next, fan))}
+          />
           <p className="mt-3 text-muted-foreground">
             At least {fan.minSpeed}%.
             {fan.isCritical &&
@@ -118,7 +103,8 @@ export function FanCard({
                   </th>
                   {curve.map((point, index) => (
                     <td key={index} className="px-1 py-1">
-                      <NumberInput
+                      <NumberField
+                        className="w-full"
                         key={point[field]}
                         label={`${fan.name}, point ${index + 1}, ${field}`}
                         value={point[field]}
@@ -135,38 +121,5 @@ export function FanCard({
         </>
       )}
     </section>
-  );
-}
-
-/** Reports a number when it is complete, not after each digit. */
-function NumberInput({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  const [text, setText] = useState(String(value));
-
-  function finish() {
-    if (text !== '' && Number(text) !== value) onChange(Number(text));
-    // Shows the old value if the new one is limited to the same.
-    setText(String(value));
-  }
-
-  return (
-    <input
-      inputMode="numeric"
-      aria-label={label}
-      value={text}
-      onChange={(event) => setText(event.target.value.replace(/\D/g, ''))}
-      onBlur={finish}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') event.currentTarget.blur();
-      }}
-      className="h-7 w-full max-w-14 rounded border bg-background px-1 text-center outline-none focus-visible:border-ring"
-    />
   );
 }

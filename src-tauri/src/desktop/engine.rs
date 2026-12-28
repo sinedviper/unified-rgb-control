@@ -164,6 +164,21 @@ pub fn open(file: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Shows a wallpaper in a window with this title.
+pub fn open_window(file: &Path, title: &str, width: i32, height: i32) -> Result<(), String> {
+    let program = program().ok_or("Wallpaper Engine is not running")?;
+    run(Command::new(program)
+        .args(["-control", "openWallpaper", "-file"])
+        .arg(locate(file))
+        .args(["-playInWindow", title, "-borderless"])
+        .args(["-width", &width.to_string(), "-height", &height.to_string()]))
+}
+
+pub fn close_window(title: &str) -> Result<(), String> {
+    let program = program().ok_or("Wallpaper Engine is not running")?;
+    run(Command::new(program).args(["-control", "closeWallpaper", "-location", title]))
+}
+
 /// Removes its wallpapers, so that the picture of Windows can be seen. Does
 /// nothing if Wallpaper Engine is not running.
 pub fn close() -> Result<(), String> {

@@ -8,6 +8,8 @@ import {
   Mouse,
   type LucideIcon,
 } from 'lucide-react';
+import { Link } from 'react-router';
+import { Button } from '@/components/ui/button';
 import { Swatch } from '@/features/lighting/Swatch';
 import type { Device, DeviceKind } from '@/services/backend';
 import { LedCountInput } from './LedCountInput';
@@ -29,14 +31,14 @@ export function DeviceCard({ device }: { device: Device }) {
   );
 
   return (
-    <li className="flex flex-col rounded-xl border bg-card p-5">
+    <li className="card flex flex-col p-5">
       <div className="flex items-start justify-between">
         <Icon className="size-5 text-muted-foreground" aria-hidden />
         {device.color && !device.supportsZones && (
           <Swatch color={device.color} />
         )}
       </div>
-      <h3 className="mt-4 text-sm font-medium">{device.name}</h3>
+      <h3 className="lab mt-4">{device.name}</h3>
       <p className="mt-0.5 text-sm text-muted-foreground">{device.vendor}</p>
       <dl className="mt-4 space-y-1 border-t pt-4 text-sm">
         <div className="flex justify-between gap-4">
@@ -68,6 +70,14 @@ export function DeviceCard({ device }: { device: Device }) {
           </div>
         ))}
       </dl>
+      {device.kind === 'mouse' && (
+        <Button asChild variant="outline" className="mt-4">
+          <Link to="/devices/mouse">
+            <Mouse />
+            DPI and buttons
+          </Link>
+        </Button>
+      )}
     </li>
   );
 }

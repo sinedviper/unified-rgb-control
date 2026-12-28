@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
+import { Problems } from '@/components/ui/message';
+import { Slider } from '@/components/ui/slider';
 import {
   getCropSource,
   setProfileCrop,
@@ -25,22 +28,15 @@ const ARROWS: Record<string, [number, number]> = {
 
 export function CropDialog({
   id,
-  name,
   onClose,
 }: {
   id: number;
-  name: string;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const { run, busy } = useProfileStore();
   const [source, setSource] = useState<CropSource | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [crop, setCrop] = useState<Crop | null>(null);
-
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
 
   useEffect(() => {
     let ignore = false;
@@ -72,53 +68,40 @@ export function CropDialog({
   }
 
   return (
-    <dialog
-      ref={dialog}
+    <Dialog
+      title="Choose the visible area"
+      width={600}
       onClose={onClose}
-      aria-label={`Visible area of ${name}`}
-      className="m-auto w-[min(44rem,92vw)] rounded-xl border bg-popover p-6 text-foreground backdrop:bg-black/70"
+      footer={
+        <>
+          <Button data-first variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={!crop || busy !== null} onClick={() => void save()}>
+            Use this area
+          </Button>
+        </>
+      }
     >
-      <h2 className="text-base font-semibold">Choose the visible area</h2>
-      <p className="mt-1 mb-4 text-sm text-muted-foreground">
+      <p className="muted">
         {source ? describe(source) : 'Reading the picture…'}
       </p>
-
-      {error && (
-        <p role="alert" className="text-sm">
-          {error}
-        </p>
-      )}
+      {error && <Problems problems={[error]} />}
       {source && crop && (
         <>
           <CropArea source={source} crop={crop} onChange={setCrop} />
-          <label className="mt-4 flex items-center gap-3 text-sm">
-            Zoom
-            <input
-              type="range"
-              min={1}
-              max={maxZoom}
-              step={0.01}
-              value={zoomOf(crop, ratioOf(source))}
-              onChange={(event) =>
-                setCrop(
-                  zoomTo(crop, Number(event.target.value), ratioOf(source)),
-                )
-              }
-              className="flex-1 accent-primary"
-            />
-          </label>
+          <Slider
+            label="Zoom"
+            min={100}
+            max={Math.round(maxZoom * 100)}
+            value={Math.round(zoomOf(crop, ratioOf(source)) * 100)}
+            onChange={(zoom) =>
+              setCrop(zoomTo(crop, zoom / 100, ratioOf(source)))
+            }
+          />
         </>
       )}
-
-      <div className="mt-6 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button disabled={!crop || busy !== null} onClick={() => void save()}>
-          Save
-        </Button>
-      </div>
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -187,7 +170,7 @@ function CropArea({
         role="group"
         tabIndex={0}
         aria-label="Visible area. Move it with the arrow keys."
-        className="absolute cursor-move shadow-[0_0_0_9999px_rgb(0_0_0/0.65)] outline-2 -outline-offset-2 outline-white focus-visible:outline-primary"
+        className="absolute cursor-move shadow-[0_0_0_9999px_rgb(0_0_0/0.65)] outline-2 -outline-offset-2 outline-white focus-visible:outline-4"
         style={{
           left: `${crop.x * 100}%`,
           top: `${crop.y * 100}%`,

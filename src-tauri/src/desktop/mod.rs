@@ -6,13 +6,17 @@
 
 pub mod engine;
 pub mod smooth;
+mod sound;
+mod still;
 
 use std::{
     io,
     path::{Path, PathBuf},
     thread,
+    time::Duration,
 };
 
+use image::RgbImage;
 use serde::{Deserialize, Serialize};
 use windows::{
     Storage::StorageFile,
@@ -37,10 +41,12 @@ use winreg::{
 };
 
 use crate::devices::Rgb;
+use sound::Keeper;
 
 const DESKTOP_KEY: &str = r"Control Panel\Desktop";
 const MODE_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 const ACCENT_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent";
+const VOLUME_INTERVAL: Duration = Duration::from_secs(1);
 const DWM_KEY: &str = r"Software\Microsoft\Windows\DWM";
 
 /// What a profile changes. Whatever is `None` stays as it is.
@@ -63,7 +69,12 @@ pub enum Wallpaper {
     /// Name of a file in the pictures folder.
     Picture { file: String },
     /// The `project.json` of a Wallpaper Engine wallpaper.
-    Engine { file: PathBuf },
+    Engine {
+        file: PathBuf,
+        /// In percent. Off unless the user wants to hear it.
+        #[serde(default)]
+        volume: u8,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,7 +98,7 @@ pub fn apply(desktop: &Desktop, pictures: &Path) -> Vec<String> {
             "wallpaper",
             match wallpaper {
                 Wallpaper::Picture { file } => set_wallpaper(&pictures.join(file)),
-                Wallpaper::Engine { file } => engine::open(file),
+                Wallpaper::Engine { file, .. } => engine::open(file),
             },
         );
     }
@@ -108,6 +119,34 @@ pub fn apply(desktop: &Desktop, pictures: &Path) -> Vec<String> {
         check("look of Smooth", smooth::apply(look));
     }
     problems
+}
+
+/// A picture of a Wallpaper Engine wallpaper. Takes some seconds.
+pub fn still(file: &Path) -> Result<RgbImage, String> {
+    with_com(|| Ok(still::take(file)))?
+}
+
+/// Keeps Wallpaper Engine as loud as wanted. `None` leaves it alone.
+pub fn keep_volume(wanted: impl Fn() -> Option<u8> + Send + 'static) {
+    thread::spawn(move || {
+        // SAFETY: This thread runs as long as the app.
+        if let Err(error) = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok() {
+            log::error!("volume of wallpapers: {error}");
+            return;
+        }
+        let mut keeper = Keeper::default();
+        let mut failed = false;
+        loop {
+            if let Some(_idle) = still::idle() {
+                let result = keeper.keep(wanted());
+                if let (Err(error), false) = (&result, failed) {
+                    log::warn!("volume of wallpapers: {error}");
+                }
+                failed = result.is_err();
+            }
+            thread::sleep(VOLUME_INTERVAL);
+        }
+    });
 }
 
 /// The picture Windows shows behind the icons, if any.
@@ -433,5 +472,14 @@ mod tests {
         assert_eq!(changed[0], Rgb([140, 0, 255]));
         assert_eq!(changed[1], Rgb([255, 255, 255]));
         assert_eq!(shown(), original);
+    }
+
+    #[test]
+    #[ignore = "needs Wallpaper Engine"]
+    fn real_still() {
+        let file = std::env::var("WALLPAPER").unwrap();
+        let picture = still(Path::new(&file)).unwrap();
+        println!("{:?}", picture.dimensions());
+        picture.save(std::env::var("OUT").unwrap()).unwrap();
     }
 }

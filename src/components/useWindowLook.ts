@@ -6,9 +6,12 @@ import {
 } from '@/services/backend';
 
 export function showLook({ accent, transparency, glass }: WindowLook) {
-  const { classList, style } = document.documentElement;
-  classList.toggle('glass', transparency);
-  style.setProperty('--glass', String(glass.strength / 100));
+  const { dataset, style } = document.documentElement;
+  if (transparency) delete dataset.window;
+  else dataset.window = 'solid';
+  // Would win over the value for a solid window.
+  if (transparency) style.setProperty('--glass', String(glass.strength / 100));
+  else style.removeProperty('--glass');
   if (accent) {
     style.setProperty('--windows-accent', `rgb(${accent.join(' ')})`);
   } else {
