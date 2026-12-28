@@ -1,121 +1,219 @@
-import { useRef, useState } from 'react';
-import type { CurvePoint, FanCurve } from '@/services/backend';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import type { CurvePoint, Fan, FanCurve } from '@/services/backend';
+import { speedAt, withEnds, type Limits } from './curves';
 
-const WIDTH = 400;
-const HEIGHT = 190;
-const LEFT = 38;
-const RIGHT = 12;
-const TOP = 12;
+const LEFT = 40;
+const RIGHT = 16;
+const TOP = 26;
 const BOTTOM = 26;
-const TICKS = [0, 25, 50, 75, 100];
 
-const x = (temperature: number) =>
-  LEFT + (temperature / 100) * (WIDTH - LEFT - RIGHT);
-const y = (speed: number) =>
-  HEIGHT - BOTTOM - (speed / 100) * (HEIGHT - TOP - BOTTOM);
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, 1],
+  ArrowDown: [0, -1],
+};
 
-/** The numbers are also in the inputs below, so it is hidden from readers. */
+/** Fills its parent. The marker shows a target, not a measured speed. */
 export function CurveChart({
+  fan,
   curve,
+  limits,
+  temperature,
+  isFixed,
   onMove,
 }: {
+  fan: Fan;
   curve: FanCurve;
+  limits: Limits;
+  /** Of the processor now. Null if not known. */
+  temperature: number | null;
+  /** Without points to move. */
+  isFixed: boolean;
   onMove: (index: number, target: CurvePoint) => void;
 }) {
-  const svg = useRef<SVGSVGElement>(null);
-  const [active, setActive] = useState<number | null>(null);
-  const first = curve[0];
-  const last = curve[curve.length - 1];
-  const line = [
-    { temperature: 0, speed: first.speed },
-    ...curve,
-    { temperature: 100, speed: last.speed },
-  ]
-    .map((point) => `${x(point.temperature)},${y(point.speed)}`)
-    .join(' ');
+  const box = useRef<HTMLDivElement>(null);
+  const [{ width, height }, setSize] = useState({ width: 600, height: 300 });
+
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) =>
+      setSize({
+        width: Math.max(entry.contentRect.width, 200),
+        height: Math.max(entry.contentRect.height, 120),
+      }),
+    );
+    observer.observe(box.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  const across = width - LEFT - RIGHT;
+  const down = height - TOP - BOTTOM;
+  const x = (degrees: number) => LEFT + (degrees / 100) * across;
+  const y = (speed: number) => TOP + (1 - speed / 100) * down;
+  const right = width - RIGHT;
 
   function drag(event: React.PointerEvent, index: number) {
-    const box = svg.current?.getBoundingClientRect();
-    if (!box || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    const across = ((event.clientX - box.left) / box.width) * WIDTH;
-    const down = ((event.clientY - box.top) / box.height) * HEIGHT;
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const area = box.current!.getBoundingClientRect();
     onMove(index, {
-      temperature: ((across - LEFT) / (WIDTH - LEFT - RIGHT)) * 100,
-      speed: ((HEIGHT - BOTTOM - down) / (HEIGHT - TOP - BOTTOM)) * 100,
+      temperature: ((event.clientX - area.left - LEFT) / across) * 100,
+      speed: (1 - (event.clientY - area.top - TOP) / down) * 100,
     });
   }
 
-  const shown = active === null ? null : curve[active];
+  function press(event: KeyboardEvent, index: number) {
+    const step = ARROWS[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const size = event.shiftKey ? 5 : 1;
+    const point = curve[index];
+    onMove(index, {
+      temperature: point.temperature + step[0] * size,
+      speed: point.speed + step[1] * size,
+    });
+  }
+
+  const now = temperature === null ? null : Math.min(temperature, 100);
+  const target = now === null ? null : speedAt(curve, now);
+  const isHot = now !== null && now > 70;
+
   return (
-    <svg
-      ref={svg}
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      className="w-full select-none"
-      aria-hidden
-    >
-      {TICKS.map((tick) => (
-        <g key={tick} className="fill-muted-foreground text-[11px]">
-          <line
-            x1={LEFT}
-            x2={WIDTH - RIGHT}
-            y1={y(tick)}
-            y2={y(tick)}
-            className="stroke-border"
-          />
-          <text x={LEFT - 6} y={y(tick) + 4} textAnchor="end">
-            {tick}%
+    <div ref={box} className="chart">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        role="group"
+        aria-label={`${fan.name}: speed by processor temperature`}
+      >
+        {[0, 25, 50, 75, 100].map((speed) => (
+          <g key={speed}>
+            <line
+              x1={LEFT}
+              x2={right}
+              y1={y(speed)}
+              y2={y(speed)}
+              stroke="var(--border)"
+            />
+            <text x={LEFT - 8} y={y(speed) + 4} textAnchor="end">
+              {speed}%
+            </text>
+          </g>
+        ))}
+        {[0, 20, 40, 60, 80, 100].map((degrees) => (
+          <text
+            key={degrees}
+            x={x(degrees)}
+            y={height - 6}
+            textAnchor={degrees === 100 ? 'end' : 'middle'}
+          >
+            {degrees}°
           </text>
-          <text x={x(tick)} y={HEIGHT - 8} textAnchor="middle">
-            {tick}°
-          </text>
-        </g>
-      ))}
-      <polyline
-        points={line}
-        fill="none"
-        strokeWidth={2}
-        strokeLinejoin="round"
-        className="stroke-primary"
-      />
-      {curve.map((point, index) => (
-        <g
-          key={index}
-          onPointerEnter={() => setActive(index)}
-          onPointerLeave={() => setActive(null)}
-          onPointerDown={(event) => {
-            event.currentTarget.setPointerCapture(event.pointerId);
-          }}
-          onPointerMove={(event) => drag(event, index)}
-          className="cursor-grab touch-none active:cursor-grabbing"
-        >
-          {/* Easier to hit than the point itself. */}
-          <circle
-            cx={x(point.temperature)}
-            cy={y(point.speed)}
-            r={14}
-            fill="transparent"
-          />
-          <circle
-            cx={x(point.temperature)}
-            cy={y(point.speed)}
-            r={active === index ? 6 : 5}
-            strokeWidth={2}
-            className="fill-primary stroke-popover"
-          />
-        </g>
-      ))}
-      {shown && (
-        <text
-          x={Math.min(WIDTH - 44, Math.max(LEFT + 40, x(shown.temperature)))}
-          y={y(shown.speed) < 40 ? y(shown.speed) + 26 : y(shown.speed) - 13}
-          textAnchor="middle"
-          paintOrder="stroke"
-          strokeWidth={4}
-          className="pointer-events-none fill-foreground stroke-popover text-xs font-medium"
-        >
-          {shown.temperature} °C, {shown.speed}%
+        ))}
+
+        <rect
+          x={LEFT}
+          y={y(fan.minSpeed)}
+          width={across}
+          height={y(0) - y(fan.minSpeed)}
+          fill="var(--well)"
+        />
+        <line
+          x1={LEFT}
+          x2={right}
+          y1={y(fan.minSpeed)}
+          y2={y(fan.minSpeed)}
+          stroke="var(--input)"
+          strokeDasharray="3 4"
+        />
+        <text x={x(95) - 8} y={y(fan.minSpeed) + 17} textAnchor="end">
+          Lowest speed {fan.minSpeed}%
         </text>
-      )}
-    </svg>
+        {fan.isCritical && (
+          <>
+            <line
+              x1={x(limits.fullSpeedBy)}
+              x2={x(limits.fullSpeedBy)}
+              y1={TOP - 8}
+              y2={y(0)}
+              stroke="var(--input)"
+              strokeDasharray="3 4"
+            />
+            <text x={x(limits.fullSpeedBy) + 4} y={TOP - 13} textAnchor="end">
+              Always 100% by {limits.fullSpeedBy}°
+            </text>
+          </>
+        )}
+
+        <polyline
+          points={withEnds(curve)
+            .map((point) => `${x(point.temperature)},${y(point.speed)}`)
+            .join(' ')}
+          fill="none"
+          stroke="var(--primary-line)"
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+        />
+
+        {now !== null && target !== null && (
+          <g pointerEvents="none">
+            <line
+              x1={x(now)}
+              x2={x(now)}
+              y1={TOP}
+              y2={y(0)}
+              stroke="var(--foreground)"
+            />
+            <rect
+              x={x(now) - 5}
+              y={y(target) - 5}
+              width="10"
+              height="10"
+              transform={`rotate(45 ${x(now)} ${y(target)})`}
+              fill="var(--popover)"
+              stroke="var(--foreground)"
+              strokeWidth="2"
+            />
+            <text
+              className="now"
+              x={x(now) + (isHot ? -10 : 10)}
+              y={TOP + 12}
+              textAnchor={isHot ? 'end' : 'start'}
+            >
+              Now {temperature} °C, {target}%
+            </text>
+          </g>
+        )}
+
+        {!isFixed &&
+          curve.map((point, index) => (
+            <g
+              key={index}
+              role="button"
+              tabIndex={0}
+              aria-label={`Point ${index + 1}: ${point.temperature} °C, ${point.speed}%. Move it with the arrow keys.`}
+              className="pt"
+              onPointerDown={(event) =>
+                event.currentTarget.setPointerCapture(event.pointerId)
+              }
+              onPointerMove={(event) => drag(event, index)}
+              onKeyDown={(event) => press(event, index)}
+            >
+              {/* Easier to hit than the point itself. */}
+              <circle
+                className="reach"
+                cx={x(point.temperature)}
+                cy={y(point.speed)}
+                r="15"
+                fill="transparent"
+              />
+              <circle
+                className="knob"
+                cx={x(point.temperature)}
+                cy={y(point.speed)}
+                r="8"
+              />
+            </g>
+          ))}
+      </svg>
+    </div>
   );
 }

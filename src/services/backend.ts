@@ -161,6 +161,8 @@ export interface CropSource {
 }
 
 export interface Wallpaper {
+  /** Name in the library, or the project of Wallpaper Engine. */
+  file: string;
   /** Data URL of a thumbnail. */
   preview: string | null;
   /** Only for wallpapers of Wallpaper Engine. */

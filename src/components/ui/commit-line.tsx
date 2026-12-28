@@ -37,12 +37,15 @@ const MODES = {
 export function CommitLine({
   mode,
   name = '',
+  note,
   bar,
   children,
 }: {
   mode: keyof typeof MODES;
   /** The theme that keeps the change. */
   name?: string;
+  /** Says more, for example what has to happen next. */
+  note?: string;
   /** Below the page instead of in its header. */
   bar?: boolean;
   /** Buttons. */
@@ -55,7 +58,7 @@ export function CommitLine({
       <Icon className="ic" aria-hidden />
       <p className="small muted min-w-0 flex-1" role="status">
         <strong className="font-semibold text-foreground">{start}</strong>
-        {text && ` ${text}`}.
+        {text && ` ${text}`}.{note && ` ${note}.`}
       </p>
       {children}
     </div>

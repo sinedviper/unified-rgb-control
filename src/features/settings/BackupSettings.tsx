@@ -1,6 +1,8 @@
+import { Download, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Problems } from '@/components/ui/message';
+import { Dialog } from '@/components/ui/dialog';
+import { Message, Problems } from '@/components/ui/message';
 import {
   chooseBackup,
   exportBackup,
@@ -48,7 +50,7 @@ export function BackupSettings({ onImported }: { onImported: () => void }) {
       replace(result.palette);
       setChosen(null);
       setProblems(result.problems);
-      setMessage(`Imported. Your previous settings are in ${result.previous}.`);
+      setMessage(`Your previous settings are in ${result.previous}.`);
       setImported(true);
       await load();
       onImported();
@@ -57,85 +59,90 @@ export function BackupSettings({ onImported }: { onImported: () => void }) {
   const active = data?.profiles.find(({ id }) => id === data.active);
 
   return (
-    <section className="card p-4">
-      <h2 className="lab">Backup</h2>
-      <p className="mt-1 text-muted-foreground">
-        One file with all themes, pictures, wallpapers, your palette, these
-        settings and the LED counts of your fan headers. Before you reinstall
-        Windows, keep it on another drive or a USB stick.
-      </p>
-      <div className="mt-3 flex gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() => void save()}
-        >
+    <>
+      <section className="card row">
+        <div className="min-w-0 flex-1">
+          <h2 className="lab">Backup</h2>
+          <p className="small muted">
+            One file with all themes, pictures, wallpapers, your palette, these
+            settings and the LED counts. Keep it on another drive before you
+            reinstall Windows.
+          </p>
+        </div>
+        <Button variant="outline" disabled={busy} onClick={() => void save()}>
+          <Download />
           Export
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() => void choose()}
-        >
+        <Button variant="outline" disabled={busy} onClick={() => void choose()}>
+          <Upload />
           Import
         </Button>
-      </div>
-
-      {chosen && (
-        <div className="mt-4 rounded-md border px-4 py-3">
-          <p>
-            {count(chosen.profiles.length, 'theme')}
-            {chosen.profiles.length > 0 &&
-              ` (${chosen.profiles.join(', ')})`},{' '}
-            {count(chosen.pictures, 'picture')},{' '}
-            {count(chosen.colors, 'palette color')}.
-          </p>
-          <p className="mt-1 text-muted-foreground">
-            This replaces your current themes, palette and settings. Your saved
-            wallpapers stay.
-          </p>
-          <div className="mt-3 flex gap-2">
-            <Button
-              size="sm"
-              disabled={busy}
-              onClick={() => void restore(chosen)}
-            >
-              Replace and import
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => setChosen(null)}
-            >
-              Cancel
-            </Button>
-          </div>
-        </div>
-      )}
+      </section>
 
       {message && (
-        <p role="status" className="mt-3 break-words">
-          {message}
-        </p>
-      )}
-      <Problems problems={problems} className="mt-3" />
-      {imported && active && (
-        <Button
-          size="sm"
-          className="mt-3"
-          disabled={busy || applying !== null}
-          onClick={() => void apply(active.id)}
+        <Message
+          kind="ok"
+          title={imported ? 'Backup imported' : 'Backup saved'}
+          onClose={() => setMessage(null)}
+          action={
+            imported &&
+            active && (
+              <Button
+                size="sm"
+                disabled={busy || applying !== null}
+                onClick={() => void apply(active.id)}
+              >
+                Apply {active.name}
+              </Button>
+            )
+          }
         >
-          Apply {active.name}
-        </Button>
+          {message}
+        </Message>
       )}
-    </section>
-  );
-}
+      <Problems problems={problems} />
 
-function count(number: number, what: string) {
-  return `${number} ${what}${number === 1 ? '' : 's'}`;
+      {chosen && (
+        <Dialog
+          title="Replace everything with this backup?"
+          onClose={() => !busy && setChosen(null)}
+          footer={
+            <>
+              <Button
+                data-first
+                variant="outline"
+                disabled={busy}
+                onClick={() => setChosen(null)}
+              >
+                Cancel
+              </Button>
+              <Button disabled={busy} onClick={() => void restore(chosen)}>
+                {busy ? 'Importing…' : 'Replace and import'}
+              </Button>
+            </>
+          }
+        >
+          <dl className="card rows bg-secondary">
+            {[
+              ['File', chosen.path.split(/[\\/]/).at(-1)],
+              ['Themes', chosen.profiles.join(', ') || 'None'],
+              ['Pictures and wallpapers', chosen.pictures],
+              ['Palette colors', chosen.colors],
+            ].map(([name, value]) => (
+              <div key={name} className="flex gap-4 px-3.5 py-2">
+                <dt className="muted shrink-0">{name}</dt>
+                <dd className="tn min-w-0 flex-1 text-right break-words">
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="muted">
+            Your present themes, palette and settings are replaced. A copy of
+            them is kept, and your saved wallpapers stay.
+          </p>
+        </Dialog>
+      )}
+    </>
+  );
 }

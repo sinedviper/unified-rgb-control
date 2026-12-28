@@ -1,15 +1,17 @@
+import { ExternalLink, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   getWorkshopFiles,
   openInSteam,
   searchWorkshop,
+  setEngineLockScreen,
   setEngineWallpaper,
   type SearchSort,
 } from '@/services/backend';
-import { EngineLockButton } from './EngineLockButton';
-import { Filter, named, SearchField } from './Filters';
+import { Filter, named } from './Filters';
 import { GENRES, SORTS } from './options';
+import { ScreenButton, TAKING_PICTURE } from './ScreenButton';
 import type { Target } from './target';
 import { useSearch } from './useSearch';
 import { SearchEnd, WallpaperCard, WallpaperGrid } from './WallpaperGrid';
@@ -24,8 +26,17 @@ const RESOLUTIONS = named('Any resolution', [
   '3840 x 2160',
 ]);
 
-export function WorkshopSearch({ target }: { target: Target }) {
-  const [text, setText] = useState('');
+export function WorkshopSearch({
+  target,
+  text,
+  onClear,
+}: {
+  target: Target;
+  text: string;
+  onClear: () => void;
+}) {
+  /** Gives its picture to the lock screen. */
+  const [working, setWorking] = useState<string | null>(null);
   const [type, setType] = useState('');
   const [genre, setGenre] = useState('');
   const [resolution, setResolution] = useState('');
@@ -56,12 +67,7 @@ export function WorkshopSearch({ target }: { target: Target }) {
 
   return (
     <>
-      <div className="mb-5 flex flex-wrap gap-3 text-sm">
-        <SearchField
-          label="Search the Steam Workshop"
-          value={text}
-          onChange={setText}
-        />
+      <div className="mb-4 flex flex-wrap gap-2.5">
         <Filter label="Type" options={TYPES} value={type} onChange={setType} />
         <Filter
           label="Genre"
@@ -82,7 +88,7 @@ export function WorkshopSearch({ target }: { target: Target }) {
           onChange={(value) => setSort(value as SearchSort)}
         />
       </div>
-      <p className="mb-5 text-sm text-muted-foreground">
+      <p className="small muted mb-4">
         Press Get in Steam and subscribe there. When Steam has downloaded the
         wallpaper, you can set it here. Wallpaper Engine has to be running.
       </p>
@@ -93,16 +99,17 @@ export function WorkshopSearch({ target }: { target: Target }) {
             <WallpaperCard
               key={id}
               preview={preview}
+              icon={Users}
               title={title}
               detail={`${subscriptions.toLocaleString('en')} subscribers, ${tags
                 .filter((tag) => tag !== 'Wallpaper' && tag !== 'Everyone')
                 .join(', ')}`}
+              busy={working === id && TAKING_PICTURE}
             >
               {file ? (
                 <>
-                  <Button
-                    size="sm"
-                    variant="outline"
+                  <ScreenButton
+                    screen="Desktop"
                     disabled={busy || profile === null}
                     onClick={() =>
                       void run(
@@ -110,10 +117,19 @@ export function WorkshopSearch({ target }: { target: Target }) {
                         'Desktop',
                       )
                     }
-                  >
-                    Desktop
-                  </Button>
-                  <EngineLockButton target={target} file={file} />
+                  />
+                  <ScreenButton
+                    screen="Lock screen"
+                    disabled={busy || profile === null}
+                    onClick={async () => {
+                      setWorking(id);
+                      await run(
+                        () => setEngineLockScreen(profile!, file),
+                        'Lock screen',
+                      );
+                      setWorking(null);
+                    }}
+                  />
                 </>
               ) : (
                 <Button
@@ -125,6 +141,7 @@ export function WorkshopSearch({ target }: { target: Target }) {
                     void run(() => openInSteam(id), null);
                   }}
                 >
+                  <ExternalLink />
                   {opened.includes(id) ? 'Waiting for Steam…' : 'Get in Steam'}
                 </Button>
               )}
@@ -132,7 +149,14 @@ export function WorkshopSearch({ target }: { target: Target }) {
           );
         })}
       </WallpaperGrid>
-      <SearchEnd {...rest} count={items.length} onMore={loadMore} />
+      <SearchEnd
+        {...rest}
+        site="The Steam Workshop"
+        text={text}
+        count={items.length}
+        onMore={loadMore}
+        onClear={text ? onClear : undefined}
+      />
     </>
   );
 }

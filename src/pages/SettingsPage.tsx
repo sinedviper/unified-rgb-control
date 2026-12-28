@@ -44,24 +44,26 @@ export function SettingsPage() {
   return (
     <Page title="Settings">
       <div className="flex max-w-205 flex-col gap-4">
-        <div className="card row">
-          <div className="flex-1">
-            <p className="lab">Start with Windows</p>
-            <p className="small muted">
-              {autostart && !autostart.available
-                ? 'Only the installed app can start with Windows.'
-                : 'The app starts hidden in the tray. Closing the window also keeps it there.'}
-            </p>
+        <div className="card rows">
+          <div className="row">
+            <div className="flex-1">
+              <p className="lab">Start with Windows</p>
+              <p className="small muted">
+                {autostart && !autostart.available
+                  ? 'Only the installed app can start with Windows.'
+                  : 'The app starts hidden in the tray. Closing the window also keeps it there.'}
+              </p>
+            </div>
+            <Switch
+              label="Start with Windows"
+              checked={autostart?.enabled ?? false}
+              disabled={!canChange}
+              onChange={(enabled) => void changeAutostart(enabled)}
+            />
           </div>
-          <Switch
-            label="Start with Windows"
-            checked={autostart?.enabled ?? false}
-            disabled={!canChange}
-            onChange={(enabled) => void changeAutostart(enabled)}
-          />
+          <AppearanceSettings key={imports} />
         </div>
         {error && <Problems problems={[error]} />}
-        <AppearanceSettings key={imports} />
         <BackupSettings
           onImported={() => {
             loadAutostart();

@@ -1,59 +1,68 @@
+import {
+  OctagonX,
+  Plug,
+  PlugZap,
+  RefreshCw,
+  ShieldAlert,
+  type LucideIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { setMemoryAccess, type IntegrationState } from '@/services/backend';
+import {
+  setMemoryAccess,
+  type Integration,
+  type IntegrationState,
+} from '@/services/backend';
 import { useDeviceStore } from '@/stores/deviceStore';
 
-const STATE_LABELS: Record<IntegrationState, string> = {
-  connected: 'Connected',
-  disconnected: 'Not connected',
-  needsAccess: 'Needs permission',
-  error: 'Error',
+const STATES: Record<IntegrationState, { label: string; icon: LucideIcon }> = {
+  connected: { label: 'Connected', icon: PlugZap },
+  disconnected: { label: 'Not connected', icon: Plug },
+  needsAccess: { label: 'Needs permission', icon: ShieldAlert },
+  error: { label: 'Error', icon: OctagonX },
 };
 
-export function IntegrationList() {
-  const integrations = useDeviceStore((state) => state.integrations);
+export function needsAttention({ state }: Integration) {
+  return state === 'error' || state === 'needsAccess';
+}
 
+export function IntegrationList({
+  title,
+  integrations,
+}: {
+  title: string;
+  integrations: Integration[];
+}) {
   if (integrations.length === 0) return null;
-
   return (
-    <section className="mt-6">
-      <h2 className="h2">Connections</h2>
-      <ul className="mt-3 card rows">
-        {integrations.map(({ id, name, state, message }) => (
-          <li
-            key={id}
-            className="flex items-center justify-between gap-4 px-5 py-3.5 text-sm"
-          >
-            <div>
-              <p>{name}</p>
-              {message && (
-                <p className="mt-1 text-muted-foreground">{message}</p>
-              )}
-              {id === 'msi-memory' && <MemoryAccess state={state} />}
-            </div>
-            <span className="shrink-0 text-muted-foreground">
-              {STATE_LABELS[state]}
-            </span>
-          </li>
+    <section>
+      <h2 className="h2 mb-2.5">{title}</h2>
+      <ul className="card rows">
+        {integrations.map((integration) => (
+          <Row key={integration.id} integration={integration} />
         ))}
       </ul>
     </section>
   );
 }
 
-function MemoryAccess({ state }: { state: IntegrationState }) {
+function Row({
+  integration: { id, name, state, message },
+}: {
+  integration: Integration;
+}) {
   const refresh = useDeviceStore((store) => store.refresh);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  if (state !== 'needsAccess' && state !== 'connected') return null;
+  const { label, icon: Icon } = STATES[state];
   const allow = state === 'needsAccess';
+  const isMemory = id === 'msi-memory';
 
-  async function change() {
+  async function run(action?: () => Promise<void>) {
     setWaiting(true);
     setError(null);
     try {
-      await setMemoryAccess(allow);
+      await action?.();
     } catch (reason) {
       setError(String(reason));
     }
@@ -62,16 +71,47 @@ function MemoryAccess({ state }: { state: IntegrationState }) {
   }
 
   return (
-    <div className="mt-2 flex items-center gap-3">
-      <Button
-        variant={allow ? 'default' : 'outline'}
-        size="sm"
-        disabled={waiting}
-        onClick={() => void change()}
-      >
-        {allow ? 'Allow memory control' : 'Remove permission'}
-      </Button>
-      {error && <span role="alert">{error}</span>}
-    </div>
+    <li className="row">
+      <div className="min-w-0 flex-1">
+        <p>{name}</p>
+        {message && <p className="small muted">{message}</p>}
+        {error && (
+          <p className="small" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      {isMemory && (allow || state === 'connected') && (
+        <Button
+          variant={allow ? 'default' : 'ghost'}
+          size="sm"
+          disabled={waiting}
+          onClick={() => void run(() => setMemoryAccess(allow))}
+        >
+          {allow ? 'Allow memory control' : 'Remove permission'}
+        </Button>
+      )}
+      {state === 'error' && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={waiting}
+          onClick={() => void run()}
+        >
+          <RefreshCw />
+          Try again
+        </Button>
+      )}
+      <span className="small flex w-36.5 shrink-0 items-center gap-2">
+        {state === 'error' ? (
+          <span className="hz">
+            <Icon aria-hidden />
+          </span>
+        ) : (
+          <Icon className="ic" aria-hidden />
+        )}
+        {label}
+      </span>
+    </li>
   );
 }

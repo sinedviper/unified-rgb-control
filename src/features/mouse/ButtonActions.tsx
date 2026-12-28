@@ -20,26 +20,23 @@ export function ButtonActions({
   onChange: (buttons: MouseAction[]) => void;
 }) {
   return (
-    <section className="card mt-4 p-5">
-      <h2 className="h2">Buttons</h2>
-      <p className="mt-1 text-muted-foreground">
-        Press a button on the mouse to see which row it is. DPI, media and
-        keyboard actions work while this app runs, also in the tray.
-      </p>
-      <ul className="mt-4 divide-y">
+    <section className="card">
+      <div className="px-4 py-3">
+        <h2 className="h2">Buttons</h2>
+        <p className="small muted">
+          Press a button on the mouse and its row lights up here. DPI, media and
+          keyboard actions work while the app runs, also in the tray.
+        </p>
+      </div>
+      <ul className="rows border-t">
         {buttons.map((action, index) => {
           const name = `Button ${index + FIRST_BUTTON}`;
+          const isPressed = pressed.includes(index);
           const change = (next: MouseAction) =>
             onChange(buttons.map((old, i) => (i === index ? next : old)));
           return (
-            <li
-              key={index}
-              className={cn(
-                'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md px-3 py-3 transition-colors',
-                pressed.includes(index) && 'bg-primary-soft',
-              )}
-            >
-              <span className="w-20 font-medium">{name}</span>
+            <li key={index} className={cn('row flex-wrap', isPressed && 'hit')}>
+              <span className="lab w-22">{name}</span>
               <Select
                 label={`Action of ${name}`}
                 className="w-57"
@@ -63,6 +60,8 @@ export function ButtonActions({
                   onChange={(shortcut) => change({ type: 'keys', shortcut })}
                 />
               )}
+              <span className="flex-1" />
+              {isPressed && <span className="tag on">Pressed now</span>}
             </li>
           );
         })}

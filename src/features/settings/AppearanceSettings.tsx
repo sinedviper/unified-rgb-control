@@ -17,6 +17,7 @@ const MODES: { value: Glass['mode']; label: string }[] = [
   { value: 'off', label: 'Off' },
 ];
 
+/** Rows of a card. */
 export function AppearanceSettings() {
   const [look, setLook] = useState<WindowLook | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +47,7 @@ export function AppearanceSettings() {
   const [saveLater, saveNow] = useDelayed((glass: Glass) => void save(glass));
 
   if (!look) {
-    return error && <Problems problems={[error]} />;
+    return error && <Problems problems={[error]} className="m-3" />;
   }
   const { glass, transparency, windowsTransparency } = look;
 
@@ -59,31 +60,38 @@ export function AppearanceSettings() {
   }
 
   return (
-    <section className="card space-y-4 p-4">
-      <Choice
-        legend="Transparent window"
-        options={MODES}
-        value={glass.mode}
-        onChange={(mode) => {
-          saveNow();
-          void save({ ...glass, mode });
-        }}
-      />
-      {transparency && (
+    <>
+      <div className="row flex-wrap">
+        <span className="lab flex-1" aria-hidden>
+          Transparent window
+        </span>
+        <Choice
+          legend="Transparent window"
+          hideLegend
+          options={MODES}
+          value={glass.mode}
+          onChange={(mode) => {
+            saveNow();
+            void save({ ...glass, mode });
+          }}
+        />
+      </div>
+      <div className="row flex-col items-stretch gap-1">
         <Slider
           label="Transparency"
           value={glass.strength}
+          disabled={!transparency}
           onChange={changeStrength}
         />
-      )}
-      <p className="small muted">
-        {glass.mode !== 'off' && !windowsTransparency
-          ? 'Transparency effects are turned off in Windows, so nothing shows through.'
-          : glass.strength > 40
-            ? 'Text outside the panels can be hard to read over bright windows.'
-            : 'The color follows the accent color of Windows.'}
-      </p>
-      {error && <Problems problems={[error]} />}
-    </section>
+        <p className="small muted">
+          {glass.mode !== 'off' && !windowsTransparency
+            ? 'Transparency effects are turned off in Windows, so nothing shows through.'
+            : glass.strength > 40 && transparency
+              ? 'Text outside the panels can be hard to read over bright windows.'
+              : 'The color follows the accent color of Windows.'}
+        </p>
+        {error && <Problems problems={[error]} />}
+      </div>
+    </>
   );
 }

@@ -5,12 +5,12 @@ import { Problems } from '@/components/ui/message';
 import {
   getFans,
   setProfileFans,
-  type FanCurve,
   type FansView,
   type Profile,
 } from '@/services/backend';
 import { useProfileStore } from '@/stores/profileStore';
 import { choiceKey } from './curves';
+import { Spark } from './Spark';
 
 /** Lets a theme bring a fan profile along. */
 export function ThemeFans({ theme }: { theme: Profile }) {
@@ -93,33 +93,5 @@ export function ThemeFans({ theme }: { theme: Profile }) {
         .
       </p>
     </div>
-  );
-}
-
-function Spark({ curve }: { curve: FanCurve }) {
-  const points = [
-    { temperature: 0, speed: curve[0].speed },
-    ...curve,
-    { temperature: 100, speed: curve[curve.length - 1].speed },
-  ];
-  return (
-    <svg
-      viewBox="0 0 100 100"
-      preserveAspectRatio="none"
-      className="h-6.5 w-full"
-      aria-hidden
-    >
-      <polyline
-        points={points
-          .map(
-            ({ temperature, speed }) => `${temperature},${98 - speed * 0.96}`,
-          )
-          .join(' ')}
-        fill="none"
-        stroke="var(--foreground)"
-        strokeWidth="1.5"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
   );
 }

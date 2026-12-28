@@ -191,6 +191,8 @@ pub struct WindowsColors {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WallpaperView {
+    /// Name in the library, or the project of Wallpaper Engine.
+    file: String,
     preview: Option<String>,
     /// Only for wallpapers of Wallpaper Engine.
     engine_title: Option<String>,
@@ -545,6 +547,7 @@ impl ProfileStore {
     pub fn desktop_view(&self, id: u32) -> Result<DesktopView, String> {
         let desktop = self.desktop(id)?;
         let picture = |file: &String| WallpaperView {
+            file: file.clone(),
             preview: self.saved_preview(file),
             engine_title: None,
             volume: None,
@@ -553,8 +556,10 @@ impl ProfileStore {
             wallpaper: desktop.wallpaper.map(|wallpaper| match wallpaper {
                 Wallpaper::Picture { file } => picture(&file),
                 Wallpaper::Engine { file, volume } => {
-                    let project = engine::read_project(&engine::locate(&file));
+                    let file = engine::locate(&file);
+                    let project = engine::read_project(&file);
                     WallpaperView {
+                        file: file.to_string_lossy().into_owned(),
                         preview: project
                             .as_ref()
                             .and_then(|p| wallpaper_thumbnail(p.preview.as_deref()?)),

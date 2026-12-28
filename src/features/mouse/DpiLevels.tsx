@@ -1,4 +1,4 @@
-import { Plus, X } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { NumberField } from '@/components/ui/field';
 import type { MouseSettings, MouseView } from '@/services/backend';
@@ -17,6 +17,9 @@ export function DpiLevels({
   const limit = (dpi: number) =>
     Math.min(view.maxDpi, Math.max(view.minDpi, Math.round(dpi)));
 
+  /** Not known before the mouse has answered for the first time. */
+  const hasRange = view.maxDpi > 0;
+
   function remove(index: number) {
     const next = levels.filter((_, i) => i !== index);
     const moved = index < level ? level - 1 : level;
@@ -24,34 +27,31 @@ export function DpiLevels({
   }
 
   return (
-    <section className="card p-5">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="h2">DPI</h2>
-        <p className="text-muted-foreground tabular-nums">Now {view.dpi}</p>
+    <section className="card flex flex-col gap-3.5 p-4">
+      <div className="flex items-center gap-3">
+        <h2 className="h2 flex-1">DPI</h2>
+        <span className="tn">Now {view.connected ? view.dpi : '–'}</span>
       </div>
-      <p className="mt-1 text-muted-foreground">
-        From {view.minDpi} to {view.maxDpi}. Select a level to use it, or go
-        through them with a button of the mouse.
-      </p>
-      <ul className="mt-4 flex flex-wrap gap-3">
+      <ul className="flex flex-wrap items-center gap-2.5">
         {levels.map((dpi, index) => (
-          <li
-            key={index}
-            className="flex items-center gap-2 rounded-md border px-3 py-1.5 has-[input[type=radio]:checked]:border-input has-[input[type=radio]:checked]:bg-selected"
-          >
-            <input
-              type="radio"
-              name="dpi-level"
-              aria-label={`Use ${dpi} DPI`}
-              className="size-4 accent-primary-line"
-              checked={index === level}
-              onChange={() => onChange({ level: index })}
-            />
+          <li key={index} className="level">
+            <label>
+              <input
+                type="radio"
+                name="dpi-level"
+                className="sr-only"
+                checked={index === level}
+                onChange={() => onChange({ level: index })}
+              />
+              {index === level ? <Check className="ic" aria-hidden /> : <i />}
+              Level {index + 1}
+            </label>
             <NumberField
               className="w-18"
               key={dpi}
               label={`DPI of level ${index + 1}`}
               value={dpi}
+              disabled={!hasRange}
               onChange={(value) =>
                 onChange({
                   levels: levels.map((old, i) =>
@@ -62,9 +62,10 @@ export function DpiLevels({
               }
             />
             <Button
-              size="icon-xs"
+              size="icon-sm"
               variant="ghost"
               aria-label={`Remove level ${index + 1}`}
+              title="Remove"
               disabled={levels.length === 1}
               onClick={() => remove(index)}
             >
@@ -75,7 +76,8 @@ export function DpiLevels({
         {levels.length < MAX_LEVELS && (
           <li>
             <Button
-              variant="outline"
+              variant="ghost"
+              disabled={!hasRange}
               onClick={() =>
                 onChange({ levels: [...levels, limit(levels.at(-1)! * 2)] })
               }
@@ -86,6 +88,11 @@ export function DpiLevels({
           </li>
         )}
       </ul>
+      <p className="small muted">
+        {hasRange
+          ? `Up to ${MAX_LEVELS} levels, each from ${view.minDpi} to ${view.maxDpi}.`
+          : 'Levels can be changed once the mouse has answered.'}
+      </p>
     </section>
   );
 }

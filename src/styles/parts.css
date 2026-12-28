@@ -935,6 +935,207 @@
   stroke-width: 1.75;
 }
 
+/* fans page */
+.fans {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 304px minmax(0, 1fr);
+  gap: 20px;
+  padding: 0 var(--space-6) 20px;
+}
+.fan-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  cursor: default;
+}
+.fan-row .spark {
+  grid-area: 1 / 2 / 3;
+}
+.fan-row:hover {
+  background: var(--accent);
+}
+.fan-row:has(:checked) {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--input);
+}
+.fan-row:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.fan-editor {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 18px;
+  overflow: auto;
+}
+.chart {
+  position: relative;
+  flex: 1 0 180px;
+}
+.chart svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  touch-action: none;
+  user-select: none;
+}
+.chart text {
+  font-size: 12px;
+  fill: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.chart .now {
+  fill: var(--foreground);
+  font-weight: 600;
+}
+.pt {
+  outline: none;
+  cursor: grab;
+}
+.pt:active {
+  cursor: grabbing;
+}
+.pt .knob {
+  fill: var(--foreground);
+  stroke: var(--popover);
+  stroke-width: 3;
+  transition: r var(--duration-fast);
+}
+.pt:hover .knob {
+  r: 10px;
+}
+.pt:focus-visible .reach {
+  stroke: var(--ring);
+  stroke-width: 2;
+}
+.pts {
+  display: grid;
+  grid-template-columns: 72px repeat(4, minmax(0, 1fr));
+  gap: 8px 12px;
+  align-items: center;
+  max-width: 560px;
+}
+.pts .fld.num {
+  width: 100%;
+}
+
+/* devices and mouse */
+.dgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.dgrid > :first-child {
+  grid-row: span 2;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+.level {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.level:has(:checked) {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--input);
+  font-weight: 600;
+}
+.level:has([type='radio']:focus-visible) {
+  outline: 2px solid var(--ring);
+}
+.level label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+}
+.level i {
+  width: 16px;
+}
+.hit {
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary-line);
+}
+
+/* wallpapers */
+.wgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+.wcard {
+  min-width: 0;
+}
+.wcard .shot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--well);
+}
+.wcard .shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wcard .acts {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 28px 8px 8px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.8));
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+.wcard:is(:hover, :focus-within, .busy) .acts {
+  opacity: 1;
+}
+.wcard .acts .btn {
+  background: rgb(20 20 22 / 0.88);
+}
+.wcard .acts .btn:not(.icon) {
+  padding: 0 8px;
+}
+.wcard .acts .btn.icon {
+  width: 28px;
+}
+.wcard .acts .btn:hover {
+  background: #3a3a3e;
+}
+.wcard .acts .btn:disabled {
+  opacity: 1;
+  color: var(--muted-foreground);
+}
+.skel {
+  background: var(--secondary);
+  border-radius: 6px;
+}
+
 /* lamps: the one place light is drawn, always from real data */
 .lamp {
   display: block;
@@ -1183,6 +1384,15 @@
   .switcher {
     grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
   }
+  .fans {
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 16px;
+    padding: 0 20px 16px;
+  }
+  .fan-row {
+    grid-template-columns: minmax(0, 1fr) 52px;
+    padding: 6px 12px;
+  }
   .tsw .lcd {
     width: 54px;
   }
@@ -1227,6 +1437,13 @@
   }
   .fxs {
     grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+  .wgrid {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+  }
+  .dgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .hero .screen {
     width: 560px;

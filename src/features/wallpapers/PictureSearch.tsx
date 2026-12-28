@@ -1,3 +1,4 @@
+import { Check, Download, Image } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -7,8 +8,9 @@ import {
   type SearchSort,
   type WindowsScreen,
 } from '@/services/backend';
-import { Filter, SearchField } from './Filters';
+import { Filter } from './Filters';
 import { CATEGORIES, SORTS, TOPICS } from './options';
+import { ScreenButton } from './ScreenButton';
 import type { Target } from './target';
 import { useSearch } from './useSearch';
 import { SearchEnd, WallpaperCard, WallpaperGrid } from './WallpaperGrid';
@@ -26,8 +28,15 @@ const RATIOS = [
   { value: '21x9', label: '21:9' },
 ];
 
-export function PictureSearch({ target }: { target: Target }) {
-  const [text, setText] = useState('');
+export function PictureSearch({
+  target,
+  text,
+  onClear,
+}: {
+  target: Target;
+  text: string;
+  onClear: () => void;
+}) {
   const [category, setCategory] = useState('');
   const [topic, setTopic] = useState('');
   const [atLeast, setAtLeast] = useState('1920x1080');
@@ -65,12 +74,7 @@ export function PictureSearch({ target }: { target: Target }) {
 
   return (
     <>
-      <div className="mb-5 flex flex-wrap gap-3 text-sm">
-        <SearchField
-          label="Search pictures on Wallhaven"
-          value={text}
-          onChange={setText}
-        />
+      <div className="mb-4 flex flex-wrap gap-2.5">
         <Filter
           label="Category"
           options={CATEGORIES}
@@ -102,46 +106,51 @@ export function PictureSearch({ target }: { target: Target }) {
           onChange={(value) => setSort(value as SearchSort)}
         />
       </div>
-      <p className="mb-5 text-sm text-muted-foreground">
-        Pictures from wallhaven.cc. English words find the most. Everything you
-        save or set is added to My wallpapers.
-      </p>
       <WallpaperGrid>
         {items.map(({ id, preview, resolution }) => (
           <WallpaperCard
             key={id}
             preview={preview}
+            icon={Image}
             title={resolution.replace('x', ' × ')}
-            detail={saving === id ? 'Downloading…' : `wallhaven.cc/w/${id}`}
+            detail={`wallhaven.cc/w/${id}`}
+            busy={saving === id && 'Downloading…'}
           >
-            <Button
-              size="sm"
-              variant="outline"
+            <ScreenButton
+              screen="Desktop"
               disabled={busy || profile === null}
               onClick={() => void save(id, 'desktop')}
-            >
-              Desktop
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
+            />
+            <ScreenButton
+              screen="Lock screen"
               disabled={busy || profile === null}
               onClick={() => void save(id, 'lock')}
-            >
-              Lock screen
-            </Button>
+            />
+            <span className="flex-1" />
             <Button
-              size="sm"
-              variant="ghost"
+              size="icon-sm"
+              variant="outline"
+              aria-label={id in saved ? 'Saved' : 'Save to My wallpapers'}
+              title={id in saved ? 'Saved' : 'Save to My wallpapers'}
               disabled={busy || id in saved}
               onClick={() => void save(id, null)}
             >
-              {id in saved ? 'Saved' : 'Save'}
+              {id in saved ? <Check /> : <Download />}
             </Button>
           </WallpaperCard>
         ))}
       </WallpaperGrid>
-      <SearchEnd {...rest} count={items.length} onMore={loadMore} />
+      <SearchEnd
+        {...rest}
+        site="wallhaven.cc"
+        text={text}
+        count={items.length}
+        onMore={loadMore}
+        onClear={text ? onClear : undefined}
+      />
+      <p className="small muted mt-6 text-center">
+        Everything you save or set is added to My wallpapers.
+      </p>
     </>
   );
 }

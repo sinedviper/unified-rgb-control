@@ -1,23 +1,42 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
 import {
-  addWallpapers,
+  Box,
+  Clapperboard,
+  ExternalLink,
+  Globe,
+  Image,
+  Trash2,
+  Undo2,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { EmptyState } from '@/components/EmptyState';
+import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Switch } from '@/components/ui/switch';
+import {
   deleteWallpaper,
   getEngineWallpapers,
+  getProfileDesktop,
   getSavedWallpapers,
   hideEngineWallpaper,
   openInSteam,
+  setEngineLockScreen,
   setEngineWallpaper,
   setSavedWallpaper,
+  type Desktop,
   type EngineWallpaper,
   type SavedWallpaper,
 } from '@/services/backend';
-import { EngineLockButton } from './EngineLockButton';
-import { Filter, SearchField } from './Filters';
+import { ScreenButton, TAKING_PICTURE } from './ScreenButton';
 import type { Target } from './target';
-import { WallpaperCard, WallpaperGrid } from './WallpaperGrid';
+import {
+  LoadingCards,
+  NothingFound,
+  WallpaperCard,
+  WallpaperGrid,
+} from './WallpaperGrid';
 
-const TYPES = [
+export const TYPES = [
   { value: '', label: 'All types' },
   { value: 'picture', label: 'Picture' },
   { value: 'video', label: 'Video' },
@@ -25,14 +44,31 @@ const TYPES = [
   { value: 'web', label: 'Web' },
 ];
 
-export function SavedWallpapers({ target }: { target: Target }) {
+const KIND_ICONS = { video: Clapperboard, scene: Box, web: Globe };
+
+export function SavedWallpapers({
+  target,
+  text,
+  type,
+  onClear,
+  onFind,
+}: {
+  target: Target;
+  text: string;
+  /** One of `TYPES`. */
+  type: string;
+  onClear: () => void;
+  onFind: () => void;
+}) {
   const [saved, setSaved] = useState<SavedWallpaper[] | null>(null);
   /** Null if Wallpaper Engine is not running, undefined until loaded. */
   const [engine, setEngine] = useState<EngineWallpaper[] | null>();
-  const [text, setText] = useState('');
-  const [type, setType] = useState('');
+  /** What the theme shows now. */
+  const [desktop, setDesktop] = useState<Desktop | null>(null);
+  /** Gives its picture to the lock screen. */
+  const [working, setWorking] = useState<string | null>(null);
   const [showHidden, setShowHidden] = useState(false);
-  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<SavedWallpaper | null>(null);
   const { id, busy, run } = target;
 
   const loadSaved = useCallback(
@@ -44,6 +80,13 @@ export function SavedWallpapers({ target }: { target: Target }) {
     () => getEngineWallpapers().then(setEngine, () => setEngine(null)),
     [],
   );
+
+  const loadDesktop = useCallback(async () => {
+    setDesktop(id === null ? null : await getProfileDesktop(id));
+  }, [id]);
+  useEffect(() => {
+    loadDesktop().catch((reason: unknown) => console.error(reason));
+  }, [loadDesktop]);
 
   // Also after the user has unsubscribed in Steam.
   useEffect(() => {
@@ -59,7 +102,14 @@ export function SavedWallpapers({ target }: { target: Target }) {
     done: string | null,
   ) {
     await run(action, done);
-    await loadSaved();
+    await Promise.all([loadSaved(), loadDesktop()]);
+  }
+
+  function usedOn(file: string) {
+    const isDesktop = desktop?.wallpaper?.file === file;
+    const isLock = desktop?.lockScreen?.file === file;
+    if (isDesktop) return isLock ? 'Desktop and lock screen' : 'Desktop';
+    return isLock ? 'Lock screen' : undefined;
   }
 
   const words = text.trim().toLowerCase();
@@ -79,51 +129,39 @@ export function SavedWallpapers({ target }: { target: Target }) {
   }
   const loading = saved === null || engine === undefined;
 
+  if (loading) return <LoadingCards />;
+
+  const isFiltered = words !== '' || type !== '';
   return (
     <>
-      <div className="mb-5 flex flex-wrap gap-3 text-sm">
-        <SearchField
-          label="Search my wallpapers"
-          value={text}
-          onChange={setText}
-        />
-        <Filter label="Type" options={TYPES} value={type} onChange={setType} />
-        {hidden > 0 && (
-          <Button
-            variant="outline"
-            aria-pressed={showHidden}
-            onClick={() => setShowHidden(!showHidden)}
-          >
-            {showHidden ? 'Leave out removed' : `Show removed (${hidden})`}
-          </Button>
-        )}
-        <Button
-          disabled={busy}
-          onClick={() => void change(addWallpapers, null)}
+      {deleting && (
+        <ConfirmDialog
+          title="Delete this picture?"
+          action="Delete picture"
+          busy={busy}
+          onConfirm={() => change(() => deleteWallpaper(deleting.file), null)}
+          onClose={() => setDeleting(null)}
         >
-          Add pictures
-        </Button>
-      </div>
-      <p className="mb-5 text-sm text-muted-foreground">
-        Pictures are copied into this app, so you can delete the originals.
-        Removing a Wallpaper Engine wallpaper only takes it off this list. To
-        delete its files, unsubscribe in Steam.
-        {engine === null &&
-          ' Wallpaper Engine is not running, so its wallpapers are not listed.'}
-      </p>
+          {deleting.usedBy.length > 0
+            ? `It is also taken out of ${deleting.usedBy.join(', ')}. `
+            : 'The copy in this app is deleted. '}
+          This cannot be undone.
+        </ConfirmDialog>
+      )}
       <WallpaperGrid>
         {pictures.map((picture) => {
-          const { file, preview, width, height, usedBy } = picture;
+          const { file, preview, width, height } = picture;
           return (
             <WallpaperCard
               key={file}
               preview={preview}
+              icon={Image}
               title={pictureTitle(picture)}
               detail={`Picture, ${width} × ${height}`}
+              used={usedOn(file)}
             >
-              <Button
-                size="sm"
-                variant="outline"
+              <ScreenButton
+                screen="Desktop"
                 disabled={busy || id === null}
                 onClick={() =>
                   void change(
@@ -131,12 +169,9 @@ export function SavedWallpapers({ target }: { target: Target }) {
                     'Desktop',
                   )
                 }
-              >
-                Desktop
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
+              />
+              <ScreenButton
+                screen="Lock screen"
                 disabled={busy || id === null}
                 onClick={() =>
                   void change(
@@ -144,25 +179,17 @@ export function SavedWallpapers({ target }: { target: Target }) {
                     'Lock screen',
                   )
                 }
-              >
-                Lock screen
-              </Button>
+              />
+              <span className="flex-1" />
               <Button
-                size="sm"
-                variant={deleting === file ? 'destructive' : 'ghost'}
+                size="icon-sm"
+                variant="outline"
+                aria-label="Delete this picture"
+                title="Delete"
                 disabled={busy}
-                onBlur={() => setDeleting(null)}
-                onClick={() => {
-                  if (deleting !== file) return setDeleting(file);
-                  setDeleting(null);
-                  void change(() => deleteWallpaper(file), null);
-                }}
+                onClick={() => setDeleting(picture)}
               >
-                {deleting !== file
-                  ? 'Delete'
-                  : usedBy.length > 0
-                    ? 'Delete from themes too?'
-                    : 'Really delete?'}
+                <Trash2 />
               </Button>
             </WallpaperCard>
           );
@@ -171,52 +198,92 @@ export function SavedWallpapers({ target }: { target: Target }) {
           <WallpaperCard
             key={file}
             preview={preview}
+            icon={KIND_ICONS[kind]}
             title={title}
             detail={`Wallpaper Engine, ${kind}`}
+            used={usedOn(file)}
+            busy={working === file && TAKING_PICTURE}
           >
-            <Button
-              size="sm"
-              variant="outline"
+            <ScreenButton
+              screen="Desktop"
               disabled={busy || id === null}
               onClick={() =>
                 void change(() => setEngineWallpaper(id!, file), 'Desktop')
               }
-            >
-              Desktop
-            </Button>
-            <EngineLockButton
-              target={target}
-              file={file}
-              onDone={() => void loadSaved()}
             />
+            <ScreenButton
+              screen="Lock screen"
+              disabled={busy || id === null}
+              onClick={async () => {
+                setWorking(file);
+                await change(
+                  () => setEngineLockScreen(id!, file),
+                  'Lock screen',
+                );
+                setWorking(null);
+              }}
+            />
+            <span className="flex-1" />
             <Button
-              size="sm"
-              variant="ghost"
+              size="icon-sm"
+              variant="outline"
+              aria-label={
+                hidden ? `Put ${title} back` : `Take ${title} off this list`
+              }
+              title={hidden ? 'Put back' : 'Take off this list'}
               disabled={busy}
               onClick={() => void hide(file, !hidden)}
             >
-              {hidden ? 'Put back' : 'Remove'}
+              {hidden ? <Undo2 /> : <X />}
             </Button>
             {workshopId && (
               <Button
-                size="sm"
-                variant="ghost"
+                size="icon-sm"
+                variant="outline"
+                aria-label={`Unsubscribe from ${title} in Steam`}
+                title="Unsubscribe in Steam"
                 disabled={busy}
                 onClick={() => void run(() => openInSteam(workshopId), null)}
               >
-                Unsubscribe in Steam
+                <ExternalLink />
               </Button>
             )}
           </WallpaperCard>
         ))}
       </WallpaperGrid>
-      <p role="status" className="mt-6 text-sm text-muted-foreground">
-        {loading
-          ? 'Reading your wallpapers…'
-          : pictures.length + engines.length === 0
-            ? 'No wallpapers here yet.'
-            : ''}
-      </p>
+      {pictures.length + engines.length === 0 &&
+        (isFiltered ? (
+          <NothingFound text={text} onClear={onClear}>
+            <Button variant="outline" onClick={onFind}>
+              Find pictures
+            </Button>
+          </NothingFound>
+        ) : (
+          <EmptyState
+            icon={Image}
+            title="No wallpapers yet"
+            action={<Button onClick={onFind}>Find pictures</Button>}
+          >
+            Add pictures from your PC, or look for new ones.
+          </EmptyState>
+        ))}
+      <div className="small mt-6 flex flex-col items-center gap-3 text-center">
+        {hidden > 0 && (
+          <span className="flex items-center gap-3">
+            <Switch
+              label="Show wallpapers taken off this list"
+              checked={showHidden}
+              onChange={setShowHidden}
+            />
+            Show wallpapers taken off this list ({hidden})
+          </span>
+        )}
+        <p className="muted">
+          {engine === null
+            ? 'Wallpaper Engine is not running, so its wallpapers are not listed.'
+            : 'To delete the files of a Wallpaper Engine wallpaper, unsubscribe in Steam.'}
+        </p>
+      </div>
     </>
   );
 }

@@ -7,6 +7,7 @@ import type {
   Rgb,
   ThemeLight,
 } from '@/services/backend';
+import { recallDevice } from '@/stores/knownDevices';
 import { effectName } from './effects';
 
 /** One zone, or a whole device that has no zones. */
@@ -176,7 +177,7 @@ export function themeRig(
     const entry = missing.get(key) ?? {
       key,
       name: device,
-      kind: 'other' as const,
+      kind: recallDevice(device)?.kind ?? 'other',
       missing: devices !== null,
       lamps: [],
     };

@@ -12,7 +12,8 @@ export function Choice<T extends string | boolean | number | null>({
 }: {
   legend: string;
   hideLegend?: boolean;
-  options: { value: T; label: string }[];
+  /** A tag is a word behind the label. */
+  options: { value: T; label: string; tag?: string }[];
   value: T;
   disabled?: boolean;
   onChange: (value: T) => void;
@@ -33,6 +34,7 @@ export function Choice<T extends string | boolean | number | null>({
             />
             {value === option.value && <Check aria-hidden />}
             {option.label}
+            {option.tag && <span className="tag">{option.tag}</span>}
           </label>
         ))}
       </div>

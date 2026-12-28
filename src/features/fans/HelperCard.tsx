@@ -35,7 +35,6 @@ export function HelperCard({
     <Message
       kind="allow"
       title={title}
-      className="mb-5"
       action={
         <Button disabled={busy} onClick={onInstall}>
           {busy ? 'Working…' : action}

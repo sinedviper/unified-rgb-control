@@ -51,6 +51,26 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, Math.round(value)));
 }
 
+/** The speed stays the same before the first point and after the last one. */
+export function withEnds(curve: FanCurve): FanCurve {
+  return [
+    { temperature: 0, speed: curve[0].speed },
+    ...curve,
+    { temperature: 100, speed: curve[curve.length - 1].speed },
+  ];
+}
+
+/** The speed a curve asks for, in percent. */
+export function speedAt(curve: FanCurve, temperature: number) {
+  const points = withEnds(curve);
+  const next = points.findIndex((point) => point.temperature >= temperature);
+  const after = points[next];
+  const before = points[Math.max(next - 1, 0)];
+  const span = after.temperature - before.temperature;
+  const share = span === 0 ? 1 : (temperature - before.temperature) / span;
+  return Math.round(before.speed + share * (after.speed - before.speed));
+}
+
 /** For comparing choices, and as a key. */
 export function choiceKey(choice: FanChoice | null) {
   if (!choice) return '';

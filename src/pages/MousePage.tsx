@@ -1,7 +1,6 @@
-import { Mouse } from 'lucide-react';
-import { EmptyState } from '@/components/EmptyState';
+import { Unplug } from 'lucide-react';
 import { Page } from '@/components/Page';
-import { Problems } from '@/components/ui/message';
+import { Message, Problems } from '@/components/ui/message';
 import { Switch } from '@/components/ui/switch';
 import { FACTORY } from '@/features/mouse/actions';
 import { ButtonActions } from '@/features/mouse/ButtonActions';
@@ -29,21 +28,30 @@ export function MousePage() {
     if (settings) void change({ ...settings, ...changes });
   }
 
+  const isWaiting = view !== null && !view.connected;
   return (
     <Page
       title="PRO 2 LIGHTSPEED"
       back={{ to: '/devices', label: 'Back to Devices' }}
+      actions={
+        isWaiting && (
+          <span className="tag">
+            <Unplug aria-hidden />
+            Not connected
+          </span>
+        )
+      }
     >
-      <Problems problems={problem ? [problem] : []} className="mb-5" />
-      {view && !view.connected && (
-        <EmptyState icon={Mouse} title="Mouse not found">
-          Switch the mouse on or move it to wake it up. This page looks for it
-          every few seconds.
-        </EmptyState>
-      )}
-      {view?.connected && (
-        <div className="max-w-225">
-          <div className="card row mb-4">
+      <div className="flex max-w-225 flex-col gap-4">
+        <Problems problems={problem ? [problem] : []} />
+        {isWaiting && (
+          <Message kind="info" title="Waiting for the mouse">
+            Switch it on, move it or press a button to wake it.
+            {settings && ' Your changes are sent as soon as it answers.'}
+          </Message>
+        )}
+        {view && (
+          <div className="card row">
             <div className="flex-1">
               <p className="lab">Set up the mouse with this app</p>
               <p className="small muted">
@@ -54,21 +62,23 @@ export function MousePage() {
             <Switch
               label="Set up the mouse with this app"
               checked={settings !== null}
+              // It starts with the levels in the mouse.
+              disabled={isWaiting && !settings}
               onChange={(on) => (on ? start() : void change(null))}
             />
           </div>
-          {settings && (
-            <>
-              <DpiLevels view={view} settings={settings} onChange={edit} />
-              <ButtonActions
-                buttons={settings.buttons}
-                pressed={view.pressed}
-                onChange={(buttons) => edit({ buttons })}
-              />
-            </>
-          )}
-        </div>
-      )}
+        )}
+        {view && settings && (
+          <>
+            <DpiLevels view={view} settings={settings} onChange={edit} />
+            <ButtonActions
+              buttons={settings.buttons}
+              pressed={view.pressed}
+              onChange={(buttons) => edit({ buttons })}
+            />
+          </>
+        )}
+      </div>
     </Page>
   );
 }

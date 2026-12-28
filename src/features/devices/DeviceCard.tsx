@@ -6,11 +6,18 @@ import {
   Keyboard,
   MemoryStick,
   Mouse,
+  Unplug,
   type LucideIcon,
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { Swatch } from '@/features/lighting/Swatch';
+import { Lamp } from '@/features/lamps/Lamps';
+import {
+  currentRig,
+  describeLight,
+  lampKey,
+  type LampState,
+} from '@/features/lamps/rig';
 import type { Device, DeviceKind } from '@/services/backend';
 import { LedCountInput } from './LedCountInput';
 
@@ -24,60 +31,143 @@ export const KIND_ICONS: Record<DeviceKind, LucideIcon> = {
   other: Cpu,
 };
 
-export function DeviceCard({ device }: { device: Device }) {
-  const Icon = KIND_ICONS[device.kind];
-  const zones = device.zones.filter(
-    (zone) => zone.ledCount !== 0 || zone.maxLedCount !== null,
-  );
+/** A device and its light now. */
+export function DeviceCard({
+  device,
+  states,
+}: {
+  device: Device;
+  states: Record<string, LampState>;
+}) {
+  const lamps = currentRig([device])[0]?.lamps ?? [];
+  const hasCounts = device.zones.some((zone) => zone.maxLedCount !== null);
 
   return (
-    <li className="card flex flex-col p-5">
-      <div className="flex items-start justify-between">
-        <Icon className="size-5 text-muted-foreground" aria-hidden />
-        {device.color && !device.supportsZones && (
-          <Swatch color={device.color} />
-        )}
-      </div>
-      <h3 className="lab mt-4">{device.name}</h3>
-      <p className="mt-0.5 text-sm text-muted-foreground">{device.vendor}</p>
-      <dl className="mt-4 space-y-1 border-t pt-4 text-sm">
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">Mode</dt>
-          <dd>{device.effect?.name ?? device.activeMode ?? 'Unknown'}</dd>
+    <li className="card tile">
+      <Head kind={device.kind} name={device.name} vendor={device.vendor} />
+      {hasCounts ? (
+        <div className="flex flex-col gap-2">
+          {device.zones.map((zone) => {
+            const key = lampKey({
+              integrationId: device.integrationId,
+              deviceId: device.id,
+              zone: zone.index,
+            });
+            const lamp = lamps.find((l) => l.key === key);
+            return (
+              <div
+                key={zone.index}
+                className="flex min-h-8 items-center gap-3"
+                title={lamp && describeLight(lamp.light)}
+              >
+                <span className="w-16 truncate">{zone.name}</span>
+                <span className="min-w-0 flex-1">
+                  {zone.ledCount === 0 ? (
+                    <span className="small muted">Nothing connected</span>
+                  ) : (
+                    lamp && <Lamp light={lamp.light} state={states[key]} />
+                  )}
+                </span>
+                {zone.maxLedCount !== null && (
+                  <LedCountInput
+                    key={zone.ledCount}
+                    device={device}
+                    zone={zone}
+                    max={zone.maxLedCount}
+                  />
+                )}
+              </div>
+            );
+          })}
+          <p className="small muted">
+            The board cannot count its LEDs. Enter how many are connected, or 0
+            for none.
+          </p>
         </div>
-        {zones.map((zone) => (
-          <div
-            key={zone.name}
-            className="flex items-center justify-between gap-4"
-          >
-            <dt className="text-muted-foreground">{zone.name}</dt>
-            <dd className="flex items-center gap-2.5 tabular-nums">
-              {zone.maxLedCount !== null ? (
-                <LedCountInput
-                  key={zone.ledCount}
-                  device={device}
-                  zone={zone}
-                  max={zone.maxLedCount}
-                />
-              ) : (
-                zone.ledCount !== null &&
-                `${zone.ledCount} ${zone.ledCount === 1 ? 'LED' : 'LEDs'}`
-              )}
-              {device.supportsZones && zone.color && zone.ledCount !== 0 && (
-                <Swatch color={zone.color} />
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {device.kind === 'mouse' && (
-        <Button asChild variant="outline" className="mt-4">
-          <Link to="/devices/mouse">
-            <Mouse />
-            DPI and buttons
-          </Link>
-        </Button>
+      ) : lamps.length > 0 ? (
+        <div className="zones">
+          {lamps.map(({ key, zone, light }) => (
+            <div key={key}>
+              <Lamp light={light} state={states[key]} columns={16} />
+              <p className="cap">
+                <span className="muted truncate">{zone || 'Light'}</span>
+                <span className="tn shrink-0">
+                  {states[key] === 'gone' ? 'No answer' : describeLight(light)}
+                </span>
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="small muted">No lights that can be changed.</p>
       )}
+      {device.kind === 'mouse' && <MouseLink />}
     </li>
+  );
+}
+
+/** A device that a theme lights, but that does not answer. */
+export function MissingCard({
+  name,
+  kind,
+  vendor,
+}: {
+  name: string;
+  kind: DeviceKind;
+  vendor: string | undefined;
+}) {
+  return (
+    <li className="card tile">
+      <Head kind={kind} name={name} vendor={vendor}>
+        <span className="tag">
+          <Unplug aria-hidden />
+          Not connected
+        </span>
+      </Head>
+      <div className="zones">
+        <div>
+          <Lamp light={null} state="gone" />
+          <p className="cap">
+            <span className="muted">Light</span>–
+          </p>
+        </div>
+      </div>
+      {kind === 'mouse' && <MouseLink />}
+    </li>
+  );
+}
+
+function Head({
+  kind,
+  name,
+  vendor,
+  children,
+}: {
+  kind: DeviceKind;
+  name: string;
+  vendor: string | undefined;
+  children?: React.ReactNode;
+}) {
+  const Icon = KIND_ICONS[kind];
+  return (
+    <div className="flex items-start gap-3">
+      <Icon className="size-5.5 shrink-0 stroke-[1.75]" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <h2 className="lab">{name}</h2>
+        {vendor && <p className="small muted">{vendor}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function MouseLink() {
+  return (
+    <Button asChild variant="outline">
+      <Link to="/devices/mouse">
+        <Mouse />
+        DPI and buttons
+      </Link>
+    </Button>
   );
 }

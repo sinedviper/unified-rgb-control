@@ -62,7 +62,7 @@ export function RenameTheme({ theme: { id, name }, onClose }: Props) {
   );
 }
 
-function NameDialog({
+export function NameDialog({
   title,
   confirm,
   name: before = '',

@@ -1,14 +1,19 @@
 import { cn } from 'cn';
-import { Check, Fan, Plus, Trash2 } from 'lucide-react';
+import { Fan, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/EmptyState';
 import { Page } from '@/components/Page';
 import { Button } from '@/components/ui/button';
-import { choiceKey, FAN_SENSORS } from '@/features/fans/curves';
+import { Choice } from '@/components/ui/choice';
+import { CommitLine } from '@/components/ui/commit-line';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Field } from '@/components/ui/field';
 import { Problems } from '@/components/ui/message';
-import { FanCard } from '@/features/fans/FanCard';
+import { choiceKey, FAN_SENSORS } from '@/features/fans/curves';
+import { FanEditor } from '@/features/fans/FanEditor';
 import { HelperCard } from '@/features/fans/HelperCard';
+import { Spark } from '@/features/fans/Spark';
+import { NameDialog } from '@/features/profiles/ThemeDialogs';
 import { useReadings } from '@/features/system/useReadings';
 import {
   deleteFanProfile,
@@ -20,8 +25,10 @@ import {
   type FansView,
 } from '@/services/backend';
 
+/** Changes that are not saved yet. */
 interface Draft {
-  key: string;
+  /** The own profile that is changed, or null for a new one. */
+  id: number | null;
   name: string;
   curves: FanCurve[];
 }
@@ -32,11 +39,13 @@ export function FansPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
-  /** Changes that are not saved yet. */
+  const [fanIndex, setFanIndex] = useState(0);
   const [draft, setDraft] = useState<Draft | null>(null);
-  /** Starts the fan cards afresh. */
+  /** Starts the editor afresh. */
   const [revision, setRevision] = useState(0);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [dialog, setDialog] = useState<'rename' | 'delete' | 'service' | null>(
+    null,
+  );
 
   useEffect(() => {
     let ignore = false;
@@ -69,16 +78,11 @@ export function FansPage() {
     return worked;
   }
 
-  const alert = (
-    <Problems
-      className="mb-5"
-      problems={[error, view?.problem].filter((text) => text != null)}
-    />
-  );
+  const problems = [error, view?.problem].filter((text) => text != null);
   if (!view || view.helper === 'unsupported') {
     return (
       <Page title="Fans">
-        {alert}
+        <Problems problems={problems} />
         {view && (
           <EmptyState icon={Fan} title="Not available on this PC">
             Fans can only be controlled on the motherboard MSI PRO B850M-A WIFI
@@ -90,6 +94,7 @@ export function FansPage() {
   }
 
   const { fans, profiles, helper } = view;
+  const isReady = helper === 'ready';
   const selectedKey = choiceKey(view.selected);
   const open =
     profiles.find(({ choice }) => choiceKey(choice) === openKey) ??
@@ -97,27 +102,9 @@ export function FansPage() {
     profiles[0];
   const key = choiceKey(open.choice);
   const ownId = open.choice.type === 'own' ? open.choice.id : null;
-  const current = draft?.key === key ? draft : { key, ...open };
-  const isChanged = current === draft;
+  const curves = draft?.curves ?? open.curves;
   const usual =
     profiles.find(({ choice }) => choice.type === 'balanced') ?? open;
-
-  function show(next: string) {
-    setOpenKey(next);
-    setConfirmDelete(false);
-    setError(null);
-  }
-
-  function discard() {
-    setDraft(null);
-    setRevision((old) => old + 1);
-  }
-
-  function edit(changes: Partial<Draft>) {
-    const { curves } = current;
-    const name = ownId === null && !isChanged ? newName() : current.name;
-    setDraft({ key, name, curves, ...changes });
-  }
 
   function newName() {
     const names = profiles.map(({ name }) => name);
@@ -126,200 +113,245 @@ export function FansPage() {
     return name;
   }
 
-  /** A copy of what is shown. */
-  async function add() {
-    await run(async () => {
-      const id = await saveFanProfile(null, newName(), current.curves);
-      discard();
-      show(`own-${id}`);
+  function changeCurve(curve: FanCurve) {
+    setDraft({
+      // Only own profiles can be changed. Others give a new one.
+      id: draft ? draft.id : ownId,
+      name: draft?.name ?? (ownId === null ? newName() : open.name),
+      curves: curves.map((old, i) => (i === fanIndex ? curve : old)),
     });
   }
 
-  /** An own profile is changed, any other one stays and gives a new one. */
-  async function save(id: number | null, use: boolean) {
-    const { name, curves } = current;
+  function discard() {
+    setDraft(null);
+    setRevision((old) => old + 1);
+  }
+
+  async function save({ id, name, curves }: Draft, use: boolean) {
     await run(async () => {
       const saved = await saveFanProfile(id, name, curves);
       discard();
-      show(`own-${saved}`);
+      setOpenKey(`own-${saved}`);
       if (use) await selectFans({ type: 'own', id: saved });
     });
   }
 
+  function describe({ id }: Draft) {
+    if (id !== null) return `Your changes to ${open.name} are not saved`;
+    return ownId === null
+      ? `${open.name} is built in, so your changes become a new profile`
+      : `This copy of ${open.name} becomes a new profile`;
+  }
+
+  const fan = fans[fanIndex];
   return (
-    <Page title="Fans">
-      {alert}
-      <HelperCard
-        state={helper}
-        busy={busy}
-        onInstall={() => void run(() => setFanHelper(true))}
-      />
-
-      <div
-        role="group"
-        aria-label="Fan profiles"
-        className="flex flex-wrap gap-2"
-      >
-        {profiles.map(({ choice, name }) => {
-          const itemKey = choiceKey(choice);
-          return (
-            <button
-              key={itemKey}
-              type="button"
-              aria-pressed={itemKey === key}
-              onClick={() => show(itemKey)}
-              className={cn(
-                'flex h-9 items-center gap-2 rounded-md border px-3.5 transition-colors',
-                itemKey === key
-                  ? 'border-input bg-selected font-semibold'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {name}
-              {itemKey === selectedKey && (
-                <span className="tag">
-                  <Check aria-hidden />
-                  In use
-                </span>
-              )}
-            </button>
-          );
-        })}
-        <Button variant="ghost" disabled={busy} onClick={() => void add()}>
-          <Plus />
-          New profile
-        </Button>
-      </div>
-
-      <div className="my-4 flex min-h-9 flex-wrap items-center gap-2 text-sm">
-        {ownId === null && !isChanged ? (
-          <p className="mr-auto text-muted-foreground">
-            Change any fan below to make your own profile from this one.
-          </p>
-        ) : (
-          <label className="mr-auto flex items-center gap-2">
-            <span className="text-muted-foreground">
-              {ownId === null ? 'Name of your new profile' : 'Name'}
-            </span>
-            <Field
-              label="Profile name"
-              className="w-48"
-              maxLength={40}
-              value={current.name}
-              onChange={(event) => edit({ name: event.target.value })}
-            />
-          </label>
-        )}
-        {confirmDelete && ownId !== null ? (
+    <>
+      <header className="head px-6 pt-5">
+        <h1 className="title">Fans</h1>
+        <Choice
+          legend="Fan profile"
+          hideLegend
+          options={profiles.map(({ choice, name }) => ({
+            value: choiceKey(choice),
+            label: name,
+            tag: choiceKey(choice) === selectedKey ? 'In use' : undefined,
+          }))}
+          value={key}
+          disabled={draft !== null}
+          onChange={setOpenKey}
+        />
+        {!draft && (
           <>
-            <span>Delete this fan profile?</span>
-            <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-              Cancel
-            </Button>
             <Button
-              variant="destructive"
+              variant="ghost"
               disabled={busy}
-              onClick={async () => {
-                setConfirmDelete(false);
-                if (await run(() => deleteFanProfile(ownId))) discard();
-              }}
-            >
-              Delete
-            </Button>
-          </>
-        ) : isChanged ? (
-          <>
-            <Button variant="ghost" onClick={discard}>
-              Discard
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy || current.name.trim() === ''}
-              onClick={() => void save(ownId, false)}
-            >
-              Save
-            </Button>
-            <Button
-              disabled={
-                busy || current.name.trim() === '' || helper !== 'ready'
+              onClick={() =>
+                setDraft({ id: null, name: newName(), curves: open.curves })
               }
-              onClick={() => void save(ownId, true)}
             >
-              {busy ? 'Working…' : 'Save and use'}
+              <Plus />
+              New profile
             </Button>
-          </>
-        ) : (
-          <>
+            <span className="flex-1" />
             {ownId !== null && (
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Rename ${open.name}`}
+                  title="Rename"
+                  disabled={busy}
+                  onClick={() => setDialog('rename')}
+                >
+                  <Pencil />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Delete ${open.name}`}
+                  title={
+                    key === selectedKey
+                      ? 'A profile in use cannot be deleted'
+                      : 'Delete'
+                  }
+                  disabled={busy || key === selectedKey}
+                  onClick={() => setDialog('delete')}
+                >
+                  <Trash2 />
+                </Button>
+              </>
+            )}
+            {key !== selectedKey && (
               <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Delete this fan profile"
-                title={
-                  key === selectedKey
-                    ? 'Use another profile first'
-                    : 'Delete this fan profile'
-                }
-                disabled={busy || key === selectedKey}
-                onClick={() => setConfirmDelete(true)}
+                disabled={busy || !isReady}
+                onClick={() => void run(() => selectFans(open.choice))}
               >
-                <Trash2 />
+                <span className="max-w-40 truncate">Use {open.name}</span>
               </Button>
             )}
-            <Button
-              disabled={busy || helper !== 'ready'}
-              onClick={() => void run(() => selectFans(open.choice))}
-            >
-              {busy ? 'Working…' : 'Use'}
-            </Button>
           </>
         )}
+      </header>
+
+      {(problems.length > 0 || !isReady) && (
+        <div className="flex flex-col gap-3 px-6 pb-4">
+          <Problems problems={problems} />
+          <HelperCard
+            state={helper}
+            busy={busy}
+            onInstall={() => void run(() => setFanHelper(true))}
+          />
+        </div>
+      )}
+
+      <div className="fans">
+        <div className="flex min-h-0 flex-col gap-3.5 overflow-auto">
+          <p className="flex items-baseline gap-2.5 px-3.5">
+            <span className="tn text-[40px]/11 font-medium tracking-tight">
+              {readings?.cpuTemperature ?? '–'} °C
+            </span>
+            <span className="muted">processor now</span>
+          </p>
+          <fieldset className="card p-1">
+            <legend className="sr-only">Fan</legend>
+            {fans.map(({ name }, index) => {
+              const turns = readings?.[FAN_SENSORS[index]] ?? null;
+              return (
+                <label key={name} className="fan-row">
+                  <input
+                    type="radio"
+                    name="fan"
+                    className="sr-only"
+                    checked={index === fanIndex}
+                    onChange={() => setFanIndex(index)}
+                  />
+                  <span className={cn('truncate', index === fanIndex && 'lab')}>
+                    {name}
+                  </span>
+                  <span className="spark">
+                    <Spark curve={curves[index]} className="h-7.5" />
+                  </span>
+                  <span className="small muted tn">
+                    {turns ?? '–'} rpm
+                    {turns === 0 && ', nothing connected?'}
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+          <span className="flex-1" />
+          {isReady && (
+            <div className="small flex items-center gap-2.5 px-3.5">
+              <ShieldCheck className="ic" aria-hidden />
+              <span className="flex-1">Fan service is ready</span>
+              <Button
+                size="sm"
+                variant="ghost"
+                title="The fans go back to the curves of MSI Center"
+                disabled={busy}
+                onClick={() => setDialog('service')}
+              >
+                Remove
+              </Button>
+            </div>
+          )}
+        </div>
+        <FanEditor
+          key={`${key} ${fanIndex} ${revision}`}
+          fan={fan}
+          curve={curves[fanIndex]}
+          usualCurve={usual.curves[fanIndex]}
+          limits={view}
+          temperature={readings?.cpuTemperature ?? null}
+          onChange={changeCurve}
+        />
       </div>
 
-      <p className="mb-4 flex items-baseline gap-2 text-sm">
-        <span className="tn text-[40px]/11 font-medium">
-          {readings?.cpuTemperature ?? '–'} °C
-        </span>
-        <span className="text-muted-foreground">processor now</span>
-      </p>
-
-      <div className="grid items-start gap-4 md:grid-cols-2">
-        {fans.map((fan, index) => (
-          <FanCard
-            key={`${key}-${revision}-${fan.name}`}
-            fan={fan}
-            curve={current.curves[index]}
-            usualCurve={usual.curves[index]}
-            limits={view}
-            turns={readings?.[FAN_SENSORS[index]] ?? null}
-            onChange={(curve) =>
-              edit({
-                curves: current.curves.map((old, i) =>
-                  i === index ? curve : old,
-                ),
-              })
+      {draft && (
+        <CommitLine bar mode="wait" note={describe(draft)}>
+          <Field
+            label="Profile name"
+            className="w-42"
+            maxLength={40}
+            value={draft.name}
+            onChange={(event) =>
+              setDraft({ ...draft, name: event.target.value })
             }
           />
-        ))}
-      </div>
-
-      {helper !== 'missing' && (
-        <section className="card row mt-6 flex-wrap">
-          <div className="min-w-64 flex-1">
-            <h2 className="lab">Fan service</h2>
-            <p className="mt-1 text-muted-foreground">
-              Without it, the fans go back to the curves of MSI Center.
-            </p>
-          </div>
+          <Button variant="ghost" disabled={busy} onClick={discard}>
+            Discard
+          </Button>
           <Button
             variant="outline"
-            disabled={busy}
-            onClick={() => void run(() => setFanHelper(false))}
+            disabled={busy || draft.name.trim() === ''}
+            onClick={() => void save(draft, false)}
           >
-            Remove
+            Save
           </Button>
-        </section>
+          <Button
+            disabled={busy || draft.name.trim() === '' || !isReady}
+            onClick={() => void save(draft, true)}
+          >
+            Save and use
+          </Button>
+        </CommitLine>
       )}
-    </Page>
+
+      {dialog === 'rename' && (
+        <NameDialog
+          title={`Rename ${open.name}`}
+          confirm="Rename"
+          name={open.name}
+          onClose={() => setDialog(null)}
+          onConfirm={async (name) => {
+            await run(() => saveFanProfile(ownId, name, open.curves));
+          }}
+        />
+      )}
+      {dialog === 'delete' && ownId !== null && (
+        <ConfirmDialog
+          title={`Delete ${open.name}?`}
+          action={`Delete ${open.name}`}
+          busy={busy}
+          onConfirm={() => run(() => deleteFanProfile(ownId))}
+          onClose={() => setDialog(null)}
+        >
+          Themes that bring it along no longer change the fans. This cannot be
+          undone.
+        </ConfirmDialog>
+      )}
+      {dialog === 'service' && (
+        <ConfirmDialog
+          title="Remove the fan service?"
+          action="Remove service"
+          busy={busy}
+          onConfirm={() => run(() => setFanHelper(false))}
+          onClose={() => setDialog(null)}
+        >
+          The fans go back to the curves of MSI Center. Your profiles stay, and
+          you can allow the service again later. Windows asks you to confirm.
+        </ConfirmDialog>
+      )}
+    </>
   );
 }

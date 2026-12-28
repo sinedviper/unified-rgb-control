@@ -130,7 +130,14 @@ function GifResults(props: Props) {
         {...props}
         items={items.map(({ id, title, preview }) => ({ id, title, preview }))}
       />
-      <SearchEnd {...rest} count={items.length} onMore={loadMore} />
+      <SearchEnd
+        {...rest}
+        site="The Steam Workshop"
+        text={text}
+        count={items.length}
+        onMore={loadMore}
+        onClear={text ? () => setText('') : undefined}
+      />
     </>
   );
 }
@@ -185,7 +192,14 @@ function PictureResults(props: Props) {
           preview,
         }))}
       />
-      <SearchEnd {...rest} count={items.length} onMore={loadMore} />
+      <SearchEnd
+        {...rest}
+        site="wallhaven.cc"
+        text={text}
+        count={items.length}
+        onMore={loadMore}
+        onClear={text ? () => setText('') : undefined}
+      />
     </>
   );
 }
