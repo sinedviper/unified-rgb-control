@@ -1,6 +1,6 @@
 [package]
 name = "unified-rgb-control"
-version = "0.3.0"
+version = "0.3.1"
 description = "Unified control for PC RGB lighting"
 edition = "2024"
 rust-version = "1.94"
