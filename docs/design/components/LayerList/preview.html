@@ -1,4 +1,4 @@
-<!-- @dsCard group="Components" height=198 -->
+<!-- @dsCard group="Components" height=220 -->
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>LayerList</title></head><body><div id="r"></div><script>
 const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
 const C=()=>{const [l,s]=React.useState([{id:3,text:"Red Night"},...D.LAYERS]),[c,sc]=React.useState(1);return h("div",{style:{width:260}},h(U.LayerList,{layers:l,selected:c,force:2,onSelect:sc,onDelete:i=>s(l.filter(x=>x.id!==i)),onMove:(i,k)=>{const n=[...l];[n[i],n[i+k]]=[n[i+k],n[i]];s(n)}}))};show(h(C))

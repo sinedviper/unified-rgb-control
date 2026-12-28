@@ -1,4 +1,4 @@
-<!-- @dsCard group="Components" height=302 -->
+<!-- @dsCard group="Components" height=350 -->
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>ColorPickerAndPalette</title></head><body><div id="r"></div><script>
 const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
 const C=()=>{const [c,s]=React.useState("#78d2ff"),[p,sp]=React.useState(D.PALETTE);return S(["Picker",h(U.ColorPicker,{value:c,onChange:s})],["Button that opens it",h(U.ColorButton,{value:c,onChange:s,width:150})],["Palette. Red shows hover with the remove button",h("div",{style:{maxWidth:330}},h(U.Palette,{colors:p,value:c,force:"#ff0000",onPick:s,onAdd:x=>sp([...p,x]),onRemove:x=>sp(p.filter(y=>y!==x)),onRestore:()=>sp(D.PALETTE)}))])};show(h(C))

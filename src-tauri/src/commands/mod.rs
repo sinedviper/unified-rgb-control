@@ -12,7 +12,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use tauri::{
-    AppHandle, Emitter, Manager, State,
+    AppHandle, Emitter, Manager, State, WebviewWindow,
     ipc::{InvokeBody, Request, Response},
 };
 use tauri_plugin_dialog::DialogExt;
@@ -25,6 +25,7 @@ use crate::{
     mouse::{self, Mouse},
     ocypus::Lcd,
     overlay::Layer,
+    panel,
     picture::Crop,
     profiles::backup::{self, Settings, Summary},
     profiles::{
@@ -33,6 +34,8 @@ use crate::{
     },
     rgb::{msi_board, msi_memory, openrgb::OpenRgbAdapter},
     system::{self, Disk, Readings, SystemInfo},
+    title_bar,
+    updates::{self, UpdateView, Updates},
     wallpapers::{Page, wallhaven, workshop},
 };
 
@@ -895,4 +898,57 @@ fn show_active_picture(store: &ProfileStore, lcd: &Lcd) -> Result<(), String> {
     let content = store.active_content();
     lcd.show(content.as_ref().ok().cloned().flatten());
     content.map(|_| ())
+}
+
+#[tauri::command(async)]
+pub fn get_update(updates: State<'_, Updates>) -> UpdateView {
+    updates.view()
+}
+
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> Result<(), String> {
+    updates::check(&app).await
+}
+
+/// Ends the app if it works.
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Result<(), String> {
+    updates::install(&app).await
+}
+
+#[tauri::command(async)]
+pub fn postpone_update(app: AppHandle) {
+    updates::postpone(&app);
+}
+
+#[tauri::command(async)]
+pub fn close_news(app: AppHandle) {
+    updates::forget_news(&app);
+}
+
+/// The panel is as high as its content.
+#[tauri::command(async)]
+pub fn fit_panel(app: AppHandle, height: f64) -> Result<(), String> {
+    panel::fit(&app, height).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn hide_panel(app: AppHandle) {
+    panel::hide(&app);
+}
+
+#[tauri::command(async)]
+pub fn show_main_window(app: AppHandle) {
+    background::show_window(&app);
+}
+
+/// Not async, because the menu belongs to the thread of the window.
+#[tauri::command]
+pub fn open_window_menu(window: WebviewWindow) -> Result<(), String> {
+    title_bar::open_menu(&window).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn quit(app: AppHandle) {
+    app.exit(0);
 }

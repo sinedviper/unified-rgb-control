@@ -1,1 +1,1 @@
-Start, transparency and backup. The transparency slider in this preview really changes the window.
+Start, language, transparency and backup. The language list opens with “Same as Windows”; every language is written in its own language. A change takes effect at once, without a restart. The transparency slider in this preview really changes the window.

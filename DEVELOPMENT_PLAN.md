@@ -355,7 +355,14 @@ come from its source code; no code was copied, because it is GPL.
 
 - Done: tray, single instance, autostart (current user's `Run` key, `--hidden`). The
   start profile waits up to 3 minutes for devices, each gets its color once.
-- To do: device loss handling, signed installer, user docs.
+- The title bar is drawn by the page. `title_bar.rs` puts an empty window over Maximize,
+  because Windows shows its snap layouts only over a window that answers `HTMAXBUTTON`.
+- The updater quits the app the normal way first (`background::shut_down`), and the
+  installer asks a running app to quit with `--quit`: killing the app in the middle of a
+  frame can hang the display until its power is cut.
+- The tray panel asks the main window to apply a theme, which knows about unsaved lights.
+- Giphy is left out: its rules forbid storing the GIFs, which the display needs.
+- To do: translations, places of the mouse buttons, user docs.
 - Verify: clean install and uninstall; sleep and wake; no MSI or Ocypus software
   running.
 

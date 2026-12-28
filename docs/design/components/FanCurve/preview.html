@@ -1,4 +1,4 @@
-<!-- @dsCard group="Components" height=708 width=820 -->
+<!-- @dsCard group="Components" height=760 width=820 -->
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>FanCurve</title></head><body><div id="r"></div><script>
 const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
 const C=({f,force})=>{const [v,s]=React.useState(D.FAN_PROFILES[0].fans[f.id]);return h("div",null,h("div",{className:"lab"},f.name),h(U.FanCurve,{fan:f,value:v,temp:50,height:300,onChange:pts=>s({...v,pts})}))};show(h("div",{style:{display:"grid",gap:20}},h(C,{f:D.FANS[0]}),h(C,{f:D.FANS[1]})))

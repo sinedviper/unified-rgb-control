@@ -1,4 +1,4 @@
-<!-- @dsCard group="Components" height=204 -->
+<!-- @dsCard group="Components" height=206 -->
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Slider</title></head><body><div id="r"></div><script>
 const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
 const W=n=>h("div",{style:{width:230}},n);show(S(["Default",W(Keep(U.Slider,{label:"Brightness",value:70}))],["Hover",W(h(U.Slider,{label:"Brightness",value:70,force:"hover"}))],["Focus",W(h(U.Slider,{label:"Speed",value:50,force:"focus"}))],["Disabled",W(h(U.Slider,{label:"Speed",value:50,disabled:true}))]))

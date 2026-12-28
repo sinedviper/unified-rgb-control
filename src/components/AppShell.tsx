@@ -10,7 +10,9 @@ import {
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { ApplyMessage } from '@/features/profiles/ApplyMessage';
 import { UnsavedLights } from '@/features/profiles/UnsavedLights';
+import { Updates } from '@/features/updates/Updates';
 import { ErrorBoundary } from './ErrorBoundary';
+import { TitleBar } from './TitleBar';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Home', icon: House },
@@ -24,6 +26,7 @@ export function AppShell() {
   const { pathname } = useLocation();
   return (
     <div className="app">
+      <TitleBar />
       <nav aria-label="Pages" className="rail">
         {NAV_ITEMS.map((item) => (
           <NavItem key={item.to} {...item} />
@@ -38,6 +41,7 @@ export function AppShell() {
         </ErrorBoundary>
         <ApplyMessage />
         <UnsavedLights />
+        <Updates />
       </main>
     </div>
   );

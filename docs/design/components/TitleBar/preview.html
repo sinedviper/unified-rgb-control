@@ -1,0 +1,5 @@
+<!-- @dsCard group="Components" height=348 -->
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>TitleBar</title></head><body><div id="r"></div><script>
+const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
+const i=URGB_IMG.appicon,B=(l,p)=>h("div",{key:l},h("div",{className:"cap muted",style:{marginBottom:6}},l),h("div",{style:{border:"1px solid var(--border)"}},h(U.TitleBar,{icon:i,...p})));show(h("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20}},B("Window in front",{}),B("Another window in front",{inactive:true}),B("Hover on Maximize",{force:{max:"hover"}}),B("Hover on Close",{force:{close:"hover"}}),B("Pressed Close",{force:{close:"press"}}),B("Keyboard focus",{force:{min:"focus"}}),B("Maximized: Restore",{maximized:true})),{background:"var(--background)"})
+</script></body></html>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CircuitBoard, Mouse, Keyboard, MemoryStick, Gpu, Fan, Check, MoreHorizontal, Pencil, RefreshCw, Trash2, Play, ChevronUp, ChevronDown, Type, Gauge, Image as Img, Monitor, Lock, ExternalLink, Clapperboard, Globe, Box, Moon, X, Download, ShieldAlert, Plug } from 'lucide-react';
 import { ZONES, READINGS, LAYERS, speedAt, APP_DRAWN } from './data.js';
 import { Lamp, Lamps } from './lamps.jsx';
@@ -70,7 +70,7 @@ export function limit(pts, i, t, s, fan) {
 }
 export function FanCurve({ fan, value, onChange, temp, disabled, height }) {
   const box = useRef(), [size, set] = useState([600, 300]), drag = useRef();
-  useEffect(() => { const ro = new ResizeObserver(([e]) => set([e.contentRect.width, e.contentRect.height])); ro.observe(box.current); return () => ro.disconnect(); }, []);
+  useLayoutEffect(() => { const c = box.current; set([c.clientWidth, c.clientHeight]); const ro = new ResizeObserver(([e]) => set([e.contentRect.width, e.contentRect.height])); ro.observe(box.current); return () => ro.disconnect(); }, []);
   const [W, H] = size, L = 40, R = 16, T = 26, B = 26, x = t => L + t / 100 * (W - L - R), y = s => T + (1 - s / 100) * (H - T - B), pts = value.pts, fixed = value.mode === 'fixed';
   const line = fixed ? [[0, value.fixed], [100, value.fixed]] : [[0, pts[0][1]], ...pts, [100, pts[3][1]]], now = temp == null ? null : fixed ? value.fixed : speedAt(pts, temp);
   const move = e => { if (drag.current == null) return; const r = box.current.getBoundingClientRect(), k = W / r.width; onChange(limit(pts, drag.current, ((e.clientX - r.left) * k - L) / (W - L - R) * 100, (1 - ((e.clientY - r.top) * k - T) / (H - T - B)) * 100, fan)); };

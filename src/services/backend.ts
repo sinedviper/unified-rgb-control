@@ -1,6 +1,6 @@
 import { getVersion } from '@tauri-apps/api/app';
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { emitTo, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 // These types mirror devices, profiles, overlay and system in src-tauri/src.
@@ -844,4 +844,159 @@ export async function onWindowLook(
 ): Promise<() => void> {
   requireTauri();
   return listen<WindowLook>('window-look', ({ payload }) => handler(payload));
+}
+
+export type UpdateStatus =
+  | { type: 'unknown' | 'checking' | 'newest' | 'available' }
+  | { type: 'installing' }
+  | { type: 'downloading'; percent: number | null }
+  | { type: 'failed'; message: string };
+
+export interface UpdateView {
+  status: UpdateStatus;
+  /** The new version, if there is one. */
+  version: string | null;
+  notes: string | null;
+  /** The user does not want it before the next start. */
+  postponed: boolean;
+  /** The version before the update that was just installed. */
+  updatedFrom: string | null;
+}
+
+export async function getUpdate(): Promise<UpdateView> {
+  requireTauri();
+  return invoke<UpdateView>('get_update');
+}
+
+export async function onUpdateChange(handler: () => void): Promise<() => void> {
+  requireTauri();
+  return listen('update-changed', handler);
+}
+
+export async function checkUpdate(): Promise<void> {
+  requireTauri();
+  await invoke('check_update');
+}
+
+/** Ends the app if it works. */
+export async function installUpdate(): Promise<void> {
+  requireTauri();
+  await invoke('install_update');
+}
+
+export async function postponeUpdate(): Promise<void> {
+  requireTauri();
+  await invoke('postpone_update');
+}
+
+/** What is new is not shown again. */
+export async function closeNews(): Promise<void> {
+  requireTauri();
+  await invoke('close_news');
+}
+
+export async function minimizeWindow(): Promise<void> {
+  requireTauri();
+  await getCurrentWindow().minimize();
+}
+
+export async function toggleMaximizeWindow(): Promise<void> {
+  requireTauri();
+  await getCurrentWindow().toggleMaximize();
+}
+
+/** The app goes on in the tray. */
+export async function closeWindow(): Promise<void> {
+  requireTauri();
+  await getCurrentWindow().close();
+}
+
+export async function openWindowMenu(): Promise<void> {
+  requireTauri();
+  await invoke('open_window_menu');
+}
+
+/** Tells the state at once and whenever it changes. */
+export async function onWindowState(
+  handler: (state: { maximized: boolean; focused: boolean }) => void,
+): Promise<() => void> {
+  requireTauri();
+  const current = getCurrentWindow();
+  const tell = async () =>
+    handler({
+      maximized: await current.isMaximized(),
+      focused: await current.isFocused(),
+    });
+  const stops = [
+    await current.onResized(() => void tell()),
+    await current.onFocusChanged(() => void tell()),
+  ];
+  await tell();
+  return () => stops.forEach((stop) => stop());
+}
+
+export type MaximizeButton = 'none' | 'hover' | 'pressed';
+
+export async function onMaximizeButton(
+  handler: (state: MaximizeButton) => void,
+): Promise<() => void> {
+  requireTauri();
+  return listen<MaximizeButton>('maximize-button', ({ payload }) =>
+    handler(payload),
+  );
+}
+
+/** Whether this page is the quick panel of the tray. */
+export function isPanel() {
+  return isTauri() && getCurrentWindow().label === 'panel';
+}
+
+export async function fitPanel(height: number): Promise<void> {
+  requireTauri();
+  await invoke('fit_panel', { height });
+}
+
+export async function hidePanel(): Promise<void> {
+  requireTauri();
+  await invoke('hide_panel');
+}
+
+export async function onPanelOpened(handler: () => void): Promise<() => void> {
+  requireTauri();
+  return listen('panel-opened', handler);
+}
+
+export async function showMainWindow(): Promise<void> {
+  requireTauri();
+  await invoke('show_main_window');
+}
+
+export async function quitApp(): Promise<void> {
+  requireTauri();
+  await invoke('quit');
+}
+
+/** The main window applies it, because it knows about unsaved lights. */
+export async function askForTheme(id: number): Promise<void> {
+  requireTauri();
+  await emitTo('main', 'apply-theme', id);
+}
+
+export async function onThemeRequest(
+  handler: (id: number) => void,
+): Promise<() => void> {
+  requireTauri();
+  return listen<number>('apply-theme', ({ payload }) => handler(payload));
+}
+
+export async function tellThemeApplied(worked: boolean): Promise<void> {
+  requireTauri();
+  await emitTo('panel', 'theme-applied', worked);
+}
+
+export async function onThemeApplied(
+  handler: (worked: boolean) => void,
+): Promise<() => void> {
+  requireTauri();
+  return listen<boolean>('theme-applied', ({ payload }) => handler(payload));
 }

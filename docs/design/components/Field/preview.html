@@ -1,4 +1,4 @@
-<!-- @dsCard group="Components" height=184 -->
+<!-- @dsCard group="Components" height=186 -->
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Field</title></head><body><div id="r"></div><script>
 const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
 show(S(["Text",Keep(U.Field,{label:"Name",value:"Red Night",width:170})],["Placeholder",h(U.Field,{label:"s",icon:I.Search,placeholder:"Search my wallpapers",width:220})],["Hover",h(U.Field,{label:"h",value:"Red Night",force:"hover",width:120})],["Focus",h(U.Field,{label:"f",value:"Red Night",force:"focus",width:120})],["Number",Keep(U.Field,{label:"n",num:true,value:800})],["Not allowed",h(U.Field,{label:"b",num:true,value:50000,bad:true,width:80})],["Disabled",h(U.Field,{label:"d",num:true,value:100,disabled:true})]))

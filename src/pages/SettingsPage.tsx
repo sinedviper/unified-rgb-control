@@ -4,22 +4,16 @@ import { Problems } from '@/components/ui/message';
 import { Switch } from '@/components/ui/switch';
 import { AppearanceSettings } from '@/features/settings/AppearanceSettings';
 import { BackupSettings } from '@/features/settings/BackupSettings';
-import {
-  getAppVersion,
-  getAutostart,
-  setAutostart,
-  type Autostart,
-} from '@/services/backend';
+import { VersionRow } from '@/features/updates/VersionRow';
+import { getAutostart, setAutostart, type Autostart } from '@/services/backend';
 
 export function SettingsPage() {
-  const [version, setVersion] = useState('');
   const [autostart, setAutostartState] = useState<Autostart | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** Loads the appearance again after an import. */
   const [imports, setImports] = useState(0);
 
   useEffect(() => {
-    getAppVersion().then(setVersion, () => setVersion('Unavailable'));
     loadAutostart();
   }, []);
 
@@ -70,7 +64,7 @@ export function SettingsPage() {
             setImports((count) => count + 1);
           }}
         />
-        <p className="small muted">Unified RGB Control {version}</p>
+        <VersionRow />
       </div>
     </Page>
   );

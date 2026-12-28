@@ -1,4 +1,4 @@
-<!-- @dsCard group="Components" height=338 width=860 -->
+<!-- @dsCard group="Components" height=340 width=860 -->
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>DeviceTile</title></head><body><div id="r"></div><script>
 const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
 const l=D.THEMES[1].lights;show(h("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,alignItems:"start"}},h(U.DeviceTile,{device:D.DEVICES[1],lights:l,counts:{JAF:0,"JARGB 1":1,"JARGB 2":2,"JARGB 3":3}}),h("div",{className:"vstack",style:{gap:16}},h(U.DeviceTile,{device:D.DEVICES[3],lights:l}),h(U.DeviceTile,{device:D.DEVICES[2],lights:l,state:"gone"}))),{background:"var(--background)"})

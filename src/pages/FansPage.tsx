@@ -158,7 +158,7 @@ export function FansPage() {
   const fan = fans[fanIndex];
   return (
     <>
-      <header className="head px-6 pt-5">
+      <header className="head fhead">
         <h1 className="title">Fans</h1>
         <Choice
           legend="Fan profile"

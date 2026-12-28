@@ -22,10 +22,20 @@ Take over: the CSS, the layout, the texts, `FanCurve` with `limit()`, `Lamps`, t
 
 ## Window
 
-- Keep the normal title bar of Windows. A custom one would only win 32 px and costs snap layouts.
+- The title bar is our own (`TitleBar`): set `decorations: false`, keep the shadow and the rounded corners of Windows. The window opens at 1200 × 780 including the bar.
+- The empty part carries `data-tauri-drag-region`. Buttons call minimize, toggle maximize, and hide. Read the maximized and focused state from the window events, because Windows can change them too.
+- Keep what a normal title bar gives for free: resizing at the edges, the snap layouts when pointing at Maximize (Windows needs `HTMAXBUTTON` as the hit test there), the window menu on right click and with Alt + Space, Alt + F4. If snap layouts cannot be made to work, say so before shipping.
+- When maximized, make sure the bar is not cut off at the top edge of the screen.
 - The app sets three things on the root element: `--windows-accent`, `--glass` (0 to 1) and, when transparency is off, `data-window="solid"`.
 - Use the acrylic effect of Windows behind a transparent WebView. In the previews a blurred picture stands in for it.
-- The layout reacts to the width of `.app` through container queries at 1040 and 1500 px.
+- The layout reacts to the width of `.app` through container queries at 1040, 1500 and 2200 px. Checked from 900 × 600 to 3840 × 2100, every page, without cut or overflowing content. Sizes are CSS pixels, so the scaling of Windows (125%, 150%, 200%) works by itself.
+
+## Language
+
+- Settings offers Same as Windows, English, Українська and Русский. Only the choice is designed; **the texts have to be translated**, and languages without texts must not be listed.
+- "Same as Windows" falls back to English. A change takes effect at once, also in the tray menu.
+- Move all texts out of the components first, with proper plural forms. Leave names of themes, devices, files and the terms DPI, BIOS, Smooth and Steam as they are.
+- Ukrainian and Russian run up to a third longer. Buttons grow with their text and rows wrap; do not set fixed widths on them. Number and date format follow the language.
 
 ## Accent recipes
 
@@ -43,4 +53,4 @@ Take over: the CSS, the layout, the texts, `FanCurve` with `limit()`, `Lamps`, t
 
 ## Limits of the prototype
 
-File pickers, Steam, wallhaven.cc and the recording of a shortcut do nothing. Animated pictures are still. Search inside the GIF dialog does not filter.
+File pickers, Steam, wallhaven.cc and the recording of a shortcut do nothing. Animated pictures are still. Search inside the GIF dialog does not filter. The window buttons only change their look, and the language does not change the texts.

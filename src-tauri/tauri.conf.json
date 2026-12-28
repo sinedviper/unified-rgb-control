@@ -1,7 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Unified RGB Control",
-  "version": "0.1.0",
   "identifier": "io.github.unified-rgb-control",
   "build": {
     "frontendDist": "../dist",
@@ -18,6 +17,7 @@
         "height": 780,
         "minWidth": 900,
         "minHeight": 600,
+        "decorations": false,
         "theme": "Dark",
         "transparent": true
       }
@@ -37,6 +37,25 @@
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "./windows/hooks.nsh",
+        "languages": ["English", "Ukrainian", "Russian"]
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU0MTJFNDcwQjE3NEZGMUUKUldRZS8zU3hjT1FTNUR0SGpoZU5GWlZSVkJKMXVzbW80NE1idkZsMjlINHFiOXh4Ym8zcmhmZk4K",
+      "endpoints": [
+        "https://github.com/sinedviper/unified-rgb-control/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

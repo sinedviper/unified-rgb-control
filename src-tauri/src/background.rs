@@ -14,12 +14,20 @@ use tauri_plugin_autostart::ManagerExt;
 
 use crate::{
     desktop::{self, WindowLook},
+    devices::AdapterRegistry,
+    mouse::Mouse,
+    ocypus::Lcd,
+    panel,
     profiles::ProfileStore,
+    title_bar,
+    updates::Updates,
 };
 
 /// Passed by Windows at startup, so that the window stays closed.
 pub const HIDDEN_ARGUMENT: &str = "--hidden";
-const WINDOW: &str = "main";
+/// Sent by the installer, which cannot replace a running app.
+pub const QUIT_ARGUMENT: &str = "--quit";
+pub const WINDOW: &str = "main";
 const LOOK_CHANGED: &str = "window-look";
 const CHECK_LOOK: Duration = Duration::from_secs(1);
 
@@ -33,6 +41,31 @@ pub fn show_window(app: &AppHandle) {
             log::error!("could not show the window: {error}");
         }
     }
+}
+
+pub fn is_window_visible(app: &AppHandle) -> bool {
+    app.get_webview_window(WINDOW)
+        .is_some_and(|window| window.is_visible().unwrap_or(false))
+}
+
+pub fn has_argument(arguments: &[String], wanted: &str) -> bool {
+    arguments.iter().any(|argument| argument == wanted)
+}
+
+/// The app was started while it already runs.
+pub fn on_second_start(app: &AppHandle, arguments: &[String]) {
+    if has_argument(arguments, QUIT_ARGUMENT) {
+        app.exit(0);
+    } else {
+        show_window(app);
+    }
+}
+
+/// Leaves the devices in a state that lasts without the app.
+pub fn shut_down(app: &AppHandle) {
+    app.state::<Lcd>().stop();
+    app.state::<AdapterRegistry>().stop();
+    app.state::<Mouse>().stop();
 }
 
 pub fn set_up(app: &App) -> tauri::Result<()> {
@@ -54,7 +87,7 @@ pub fn set_up(app: &App) -> tauri::Result<()> {
                 ..
             } = event
             {
-                show_window(tray.app_handle());
+                panel::toggle(tray.app_handle());
             }
         });
     if let Some(icon) = app.default_window_icon() {
@@ -63,7 +96,16 @@ pub fn set_up(app: &App) -> tauri::Result<()> {
     tray.build(app)?;
 
     follow_windows(app.handle().clone());
-    if !std::env::args().any(|argument| argument == HIDDEN_ARGUMENT) {
+    if let Some(window) = app.get_webview_window(WINDOW)
+        && let Err(error) = title_bar::set_up(&window)
+    {
+        log::warn!("no snap layouts: {error}");
+    }
+    keep_autostart(app.handle());
+
+    let arguments: Vec<_> = std::env::args().collect();
+    // After an update, the window shows what is new.
+    if !has_argument(&arguments, HIDDEN_ARGUMENT) || app.state::<Updates>().was_updated() {
         show_window(app.handle());
     }
     Ok(())
@@ -104,6 +146,18 @@ fn set_glass(app: &AppHandle, look: WindowLook) {
 
 /// Closing the window only hides it. The tray menu quits the app.
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
+    if window.label() == panel::WINDOW {
+        if let WindowEvent::Focused(false) = event {
+            panel::hide(window.app_handle());
+        }
+        return;
+    }
+    if let WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } = event
+        && let Some(window) = window.get_webview_window(WINDOW)
+        && let Err(error) = title_bar::place(&window)
+    {
+        log::warn!("no snap layouts: {error}");
+    }
     if let WindowEvent::CloseRequested { api, .. } = event {
         match window.hide() {
             Ok(()) => api.prevent_close(),
@@ -118,6 +172,19 @@ pub struct Autostart {
     pub enabled: bool,
     /// The development version needs its dev server and cannot start alone.
     pub available: bool,
+}
+
+/// The installed app takes over from a copy that was started from elsewhere.
+fn keep_autostart(app: &AppHandle) {
+    let is_installed =
+        std::env::current_exe().is_ok_and(|file| file.with_file_name("uninstall.exe").exists());
+    let autolaunch = app.autolaunch();
+    if is_installed
+        && autolaunch.is_enabled().unwrap_or(false)
+        && let Err(error) = autolaunch.enable()
+    {
+        log::warn!("could not keep the start with Windows: {error}");
+    }
 }
 
 pub fn autostart(app: &AppHandle) -> Result<Autostart, String> {

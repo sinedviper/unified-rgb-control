@@ -1,4 +1,4 @@
-<!-- @dsCard group="Components" height=260 -->
+<!-- @dsCard group="Components" height=300 -->
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Dialog</title></head><body><div id="r"></div><script>
 const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
 const t=D.THEMES[1];show(h(U.Dialog,{inline:true,title:"Delete Red Night?",footer:h(React.Fragment,null,h(U.Button,null,"Cancel"),h(U.Button,{variant:"danger"},"Delete Red Night"))},h("p",{className:"muted"},"Its colors, display and Windows look are removed. Your PC keeps the look it has now. This cannot be undone."),h(U.RigStrip,{lights:t.lights})),{})

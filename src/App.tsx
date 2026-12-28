@@ -11,12 +11,30 @@ import { SettingsPage } from '@/pages/SettingsPage';
 import { ThemePage } from '@/pages/ThemePage';
 import { ThemesPage } from '@/pages/ThemesPage';
 import { WallpapersPage } from '@/pages/WallpapersPage';
-import { isWindowVisible, onLightAnswer } from '@/services/backend';
+import { PanelPage } from '@/pages/PanelPage';
+import {
+  isPanel,
+  isWindowVisible,
+  onLightAnswer,
+  onThemeRequest,
+  showMainWindow,
+  tellThemeApplied,
+} from '@/services/backend';
 import { useDeviceStore } from '@/stores/deviceStore';
+import { useProfileStore } from '@/stores/profileStore';
 
 const REFRESH_INTERVAL_MS = 3000;
 
 export function App() {
+  return isPanel() ? <Panel /> : <MainWindow />;
+}
+
+function Panel() {
+  useWindowLook();
+  return <PanelPage />;
+}
+
+function MainWindow() {
   useWindowLook();
   const refresh = useDeviceStore((state) => state.refresh);
 
@@ -45,6 +63,25 @@ export function App() {
     listening.catch((reason: unknown) => console.error(reason));
     return () => void listening.then((stop) => stop()).catch(() => {});
   }, []);
+
+  // From the panel of the tray, while this window is usually hidden.
+  useEffect(() => {
+    async function apply(id: number) {
+      // Old data would hide lights that are not saved.
+      await Promise.all([refresh(), useProfileStore.getState().load()]);
+      await useProfileStore.getState().apply(id);
+      const { asking, partial, problems } = useProfileStore.getState();
+      if (asking !== null) await showMainWindow();
+      await tellThemeApplied(
+        asking !== null || (!partial && problems.length === 0),
+      );
+    }
+    const listening = onThemeRequest(
+      (id) => void apply(id).catch(console.error),
+    );
+    listening.catch(console.error);
+    return () => void listening.then((stop) => stop()).catch(() => {});
+  }, [refresh]);
 
   return (
     <Routes>

@@ -1,4 +1,4 @@
-<!-- @dsCard group="Components" height=322 -->
+<!-- @dsCard group="Components" height=324 -->
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Select</title></head><body><div id="r"></div><script>
 const h=React.createElement,U=URGB,D=U.data,I=U.icons,N=()=>{};const S=(...c)=>h("div",{className:"st"},...c.map(([l,n],i)=>h("div",{key:i},n,h("span",{className:"cap muted"},l))));const show=(n,s)=>U.mount(document.getElementById("r"),h("div",{className:"demo",style:s},n));const Keep=(C,p,k="value",ev="onChange")=>h(()=>{const [v,s]=React.useState(p[k]);return h(C,{...p,[k]:v,[ev]:s})});
 const o=[{value:"b",label:"Arctic Blue",tag:"Active"},{value:"r",label:"Red Night"},{value:"q",label:"Тихий вечер"}];show(S(["Default",Keep(U.Select,{label:"Theme",value:"b",options:o})],["Hover",h(U.Select,{label:"x",value:"b",options:o,force:"hover"})],["Focus",h(U.Select,{label:"y",value:"r",options:o,force:"focus"})],["Disabled",h(U.Select,{label:"z",value:"r",options:o,disabled:true})],["Open",h("div",{style:{height:170}},h(U.Select,{label:"w",value:"r",options:o,open:true}))]),{})

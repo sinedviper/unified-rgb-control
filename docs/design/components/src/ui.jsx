@@ -57,6 +57,14 @@ export function Dialog({ title, children, footer, onClose, width, inline }) {
   const d = <div className="dlg" ref={ref} role="dialog" aria-modal="true" aria-labelledby={id} style={{ width }} onKeyDown={trap}><h2 className="h2" id={id}>{title}</h2>{children}{footer && <footer>{footer}</footer>}</div>;
   return inline ? d : <div className="scrim">{d}</div>;
 }
+/* Window bar. The empty part drags the window (data-tauri-drag-region). Close hides the window to the tray. */
+export function TitleBar({ icon, title = 'Unified RGB Control', maximized, inactive, onMinimize, onMaximize, onClose, force = {} }) {
+  const B = ({ id, label, tip = label, on, children }) => <button type="button" className={cx(id, st(force[id]))} aria-label={label} title={tip} onClick={on}><svg viewBox="0 0 10 10" shapeRendering={id === 'close' ? undefined : 'crispEdges'} aria-hidden="true">{children}</svg></button>;
+  return <header className={cx('tbar', inactive && 'inactive')}><div className="drag" data-tauri-drag-region onDoubleClick={onMaximize}>{icon && <img src={icon} alt="" draggable="false" />}<span className="clip">{title}</span></div>
+    <B id="min" label="Minimize" on={onMinimize}><path d="M0 5.5h10" /></B>
+    <B id="max" label={maximized ? 'Restore' : 'Maximize'} on={onMaximize}>{maximized ? <path d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2" /> : <path d="M.5 .5h9v9h-9z" />}</B>
+    <B id="close" label="Close to tray" on={onClose}><path d="M.5 .5l9 9M9.5 .5l-9 9" /></B></header>;
+}
 export const Progress = ({ value, label }) => <div className="prog" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: value + '%' }} /></div>;
 
 const toHsv = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), M = Math.max(r, g, b), d = M - Math.min(r, g, b); const h = !d ? 0 : M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, M ? d / M : 0, M]; };

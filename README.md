@@ -31,9 +31,25 @@ If `cargo` is not found, reopen the terminal or IDE after installing Rust.
 `npm run dev` alone serves the UI in a browser, where it shows a "backend is not
 running" error by design.
 
-Closing the window keeps the app in the tray; quit it from the tray icon's menu. The
+Closing the window keeps the app in the tray. A click on the tray icon opens a quick
+panel with the themes; quit from there or from the icon's menu. The
 installed app can start with Windows, hidden in the tray (Settings). Turn on "Apply the
 last profile when the app starts" on the Profiles page to get your colors back.
+
+## Releases
+
+The installed app looks at the releases of this repository when it starts and every six
+hours, and installs a new one after a click on **Update now**.
+
+1. Add the new version to the top of `src/changelog.json` in all languages and commit it.
+2. `node scripts/release.mjs 0.3.0` sets the version, commits and tags.
+3. Push the branch and the tag. GitHub Actions builds, signs and publishes the installer.
+
+The updater only accepts installers signed with the key whose public half is in
+`tauri.conf.json`. The private key is the repository secret `TAURI_SIGNING_PRIVATE_KEY`.
+Without it, installed apps can never be updated again, so keep a copy in a safe place and
+never commit it. The installer has no paid certificate, so Windows warns about an unknown
+publisher.
 
 ## Checks
 

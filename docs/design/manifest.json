@@ -64,6 +64,7 @@
     "components/Switch/README.md",
     "components/Tabs/README.md",
     "components/ThemeCard/README.md",
+    "components/TitleBar/README.md",
     "components/TrayPanel/README.md",
     "components/WallpaperCard/README.md",
     "components/WhiteBackdrop/README.md",
@@ -163,7 +164,7 @@
     {
       "name": "PageSettings",
       "group": "Pages at 1200 × 780",
-      "summary": "Start, transparency and backup."
+      "summary": "Start, language, transparency and backup."
     },
     {
       "name": "SmallHome",
@@ -344,6 +345,11 @@
       "name": "Switch",
       "group": "Components",
       "summary": "For one setting that is on or off and takes effect at once."
+    },
+    {
+      "name": "TitleBar",
+      "group": "Components",
+      "summary": "The top bar of the window, 36 px high, in the tone of the rail so both read as one frame."
     },
     {
       "name": "CardAndRow",

@@ -6,10 +6,13 @@ pub mod fans;
 pub mod mouse;
 pub mod ocypus;
 pub mod overlay;
+pub mod panel;
 pub mod picture;
 pub mod profiles;
 pub mod rgb;
 pub mod system;
+pub mod title_bar;
+pub mod updates;
 pub mod wallpapers;
 
 use tauri::{Manager, RunEvent};
@@ -18,17 +21,19 @@ use devices::AdapterRegistry;
 use fans::Fans;
 use mouse::Mouse;
 use ocypus::{Lcd, OcypusLcdAdapter};
+use panel::Panel;
 use profiles::ProfileStore;
 use rgb::{
     gigabyte_gpu::GigabyteGpuAdapter, msi_board::MsiBoardAdapter, msi_memory::MsiMemoryAdapter,
     nuphy::NuphyAdapter, openrgb::OpenRgbAdapter,
 };
+use updates::Updates;
 
 pub fn run() {
     tauri::Builder::default()
         // Has to be the first plugin. A second start only shows the window.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            background::show_window(app);
+        .plugin(tauri_plugin_single_instance::init(|app, arguments, _| {
+            background::on_second_start(app, &arguments);
         }))
         .plugin(
             tauri_plugin_log::Builder::new()
@@ -36,6 +41,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .arg(background::HIDDEN_ARGUMENT)
@@ -43,6 +49,14 @@ pub fn run() {
         )
         .on_window_event(background::on_window_event)
         .setup(|app| {
+            // There was no running app to quit.
+            let arguments: Vec<_> = std::env::args().collect();
+            if background::has_argument(&arguments, background::QUIT_ARGUMENT) {
+                std::process::exit(0);
+            }
+            let version = app.package_info().version.to_string();
+            app.manage(Updates::new(&app.path().app_data_dir()?, &version));
+            app.manage(Panel::default());
             let lcd = Lcd::start();
             let store = ProfileStore::load(app.path().app_data_dir()?);
             let handle = app.handle().clone();
@@ -67,6 +81,7 @@ pub fn run() {
             commands::apply_start_profile(app.handle().clone());
             commands::keep_wallpaper_volume(app.handle().clone());
             background::set_up(app)?;
+            updates::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -130,6 +145,16 @@ pub fn run() {
             commands::set_glass,
             commands::get_disks,
             commands::get_system_info,
+            commands::get_update,
+            commands::check_update,
+            commands::install_update,
+            commands::postpone_update,
+            commands::close_news,
+            commands::fit_panel,
+            commands::hide_panel,
+            commands::show_main_window,
+            commands::open_window_menu,
+            commands::quit,
             commands::get_autostart,
             commands::set_autostart,
         ])
@@ -137,9 +162,7 @@ pub fn run() {
         .expect("error while running tauri application")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                app.state::<Lcd>().stop();
-                app.state::<AdapterRegistry>().stop();
-                app.state::<Mouse>().stop();
+                background::shut_down(app);
             }
         });
 }

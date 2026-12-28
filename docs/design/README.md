@@ -23,7 +23,7 @@ Start with the **Prototype** component to click through the app. *Concept*, *Mot
 - `primary-line` draws lines and icons: the fan curve, slider fill, selected tab, check marks. **Never set text in it.** Text is `foreground` or `muted-foreground`.
 - Selected things never rely on the accent alone: they also get a check mark, heavier text or an outline.
 - `ring` is white for every accent, so focus and selection never look alike.
-- Errors and deleting use the **hatched tile** with an octagon or a bin, in pale clay (`destructive`). The hatch is used for nothing else, so a red accent cannot be mistaken for danger. There is no red button.
+- Errors and deleting use the **hatched tile** with an octagon or a bin, in pale clay (`destructive`). The hatch is used for nothing else, so a red accent cannot be mistaken for danger. There is no red button, not even Close in the title bar: it turns white on hover.
 - Readings are not colored by value. The app does not know which temperature is bad for this hardware.
 
 ## Surfaces
@@ -43,14 +43,14 @@ Start with the **Prototype** component to click through the app. *Concept*, *Mot
 
 ## Layout
 
-- Rail of 88 px, then the page. Page padding `space-6`, gaps between panels `space-4`.
+- Title bar of 36 px across the window, rail of 104 px, then the page. The rail is wide enough for its labels in Ukrainian and Russian. Page padding `space-6`, gaps between panels `space-4`.
 - Below 1040 px: padding `space-5`, theme names shorter, effects in four columns, layers and settings of the display editor stacked on one side.
-- From 1500 px: larger display on Home, nine effects in a row, more wallpapers per row. Settings and forms stop at 820 to 900 px; do not stretch them.
+- From 1500 px: larger display on Home, nine effects in a row, more wallpapers per row. From 2200 px the content stops at 2000 px and stays in the middle. Settings and forms stop at 820 to 900 px; do not stretch them.
 - Each page has one thing that is larger than the rest: the theme on Home, the curve on Fans, the canvas on Display.
 
 ## Icons
 
-Lucide, 16 px in text and buttons, 20 px in the rail, stroke 1.75. An icon without a word needs an accessible name and a tooltip. The app has a logo of its own that is not part of these files; the cover sets the name in plain type.
+Lucide, 16 px in text and buttons, 20 px in the rail, stroke 1.75. An icon without a word needs an accessible name and a tooltip. The app icon in the title bar is cut from a screenshot; replace it with the original file.
 
 ## Pictures
 
