@@ -1,12 +1,14 @@
 mod animation;
 pub mod gigabyte_board;
 pub mod gigabyte_gpu;
+pub mod icue_memory;
 pub mod logitech_keyboard;
 pub mod msi_board;
 pub mod msi_memory;
 pub mod nuphy;
 mod nvapi;
 pub mod openrgb;
+mod patterns;
 
 use std::{
     thread,

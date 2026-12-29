@@ -1,6 +1,6 @@
 //! Wallpapers: the saved pictures and where to find new ones.
 
-mod http;
+pub mod http;
 pub mod library;
 pub mod wallhaven;
 pub mod workshop;

@@ -602,6 +602,7 @@ export const names = {
   Flowers: 'Цветы',
   Wave: 'Волна',
   'Vertical wave': 'Вертикальная волна',
+  'Wave from the center': 'Волна от центра',
   Fountain: 'Фонтан',
   Galaxy: 'Галактика',
   Rotation: 'Вращение',
@@ -623,6 +624,7 @@ export const names = {
   'Gigabyte motherboard': 'Материнская плата Gigabyte',
   'Logitech keyboard': 'Клавиатура Logitech',
   'Memory via MSI Center': 'Память через MSI Center',
+  'Memory via iCUE': 'Память через iCUE',
   'NuPhy keyboard': 'Клавиатура NuPhy',
   'Logitech mouse': 'Мышь Logitech',
   'Ocypus LCD': 'Дисплей Ocypus',
@@ -706,6 +708,7 @@ export const names = {
   web: 'веб-страница',
   'Any resolution': 'Любое разрешение',
   'via MSI Center': 'через MSI Center',
+  'via iCUE': 'через iCUE',
 };
 
 /** Messages of Rust, see `errorText`. */
@@ -883,6 +886,18 @@ export const errors = {
   'The light controller of the board was not found':
     'Контроллер подсветки платы не найден',
   'The keyboard was not found': 'Клавиатура не найдена',
+  'Start iCUE to change the color of the memory.':
+    'Запустите iCUE, чтобы менять цвет памяти.',
+  'iCUE does not let other programs change colors. Turn on its SDK in the settings of iCUE.':
+    'iCUE не разрешает другим программам менять цвета. Включите SDK в настройках iCUE.',
+  'iCUE refused the color (error {code})':
+    'iCUE отклонила цвет (ошибка {code})',
+  "Corsair's SDK could not be loaded: {error}":
+    'Не удалось загрузить SDK от Corsair: {error}',
+  "Corsair's SDK could not be saved: {error}":
+    'Не удалось сохранить SDK от Corsair: {error}',
+  "The download of Corsair's SDK is not the known file":
+    'Скачанный SDK от Corsair не совпадает с проверенным файлом',
   'The keyboard does not answer': 'Клавиатура не отвечает',
   'The keyboard refused a setting (error {code})':
     'Клавиатура отклонила настройку (ошибка {code})',

@@ -33,6 +33,7 @@ tauri-plugin-log = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls"] }
 toml_edit = "0.25"
+sha2 = "0.11"
 ureq = { version = "3", default-features = false, features = ["native-tls", "gzip", "json"] }
 windows = { version = "0.62", features = [
     "Storage_Streams",

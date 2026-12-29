@@ -39,7 +39,7 @@ const ANSWER_TIMEOUT: Duration = Duration::from_millis(1000);
 /// The layout of the buttons is only known for this mouse.
 pub const MODEL: &str = "PRO 2 LIGHTSPEED";
 /// Only its lighting and battery are supported. Its full name depends on the
-/// version.
+/// version, "Logitech G903 Wired/Wireless Gaming Mouse" is one of them.
 const G903: &str = "G903";
 const G903_NAME: &str = "G903 LIGHTSPEED";
 /// The G903 has two lights. This only limits the search.
@@ -177,7 +177,7 @@ impl Mouse {
             events: VecDeque::new(),
         };
         let name = mouse.name()?;
-        if name.starts_with(G903) {
+        if name.contains(G903) {
             mouse.model = G903_NAME;
             return mouse.open_lights_only();
         }
@@ -623,6 +623,25 @@ mod tests {
         assert_eq!(read(4150, 0x81), (Some(100), false));
         assert_eq!(read(0, 0), (Some(0), false));
         assert_eq!(read(u16::MAX, 0), (Some(100), false));
+    }
+
+    #[test]
+    #[ignore = "needs a mouse, only reads"]
+    fn real_mouse_is_found() {
+        HidApi::disable_device_discovery();
+        let mut api = HidApi::new().unwrap();
+        api.add_devices(LOGITECH, 0).unwrap();
+        for d in api.device_list() {
+            let channel = (d.usage_page(), d.usage());
+            println!("{:04x} {channel:04x?}", d.product_id());
+        }
+        let mut mouse = Mouse::find().unwrap();
+        println!("{}, on cable: {}", mouse.model, mouse.is_on_cable());
+        println!("effects {:x?}, {:?}", mouse.zones, mouse.lights_off_after);
+        println!("older lighting: {}", mouse.lights_itself);
+        println!("PC controls lights: {:?}", mouse.controls_lights());
+        println!("{:?}", mouse.battery);
+        println!("{:?}", mouse.battery());
     }
 
     #[test]

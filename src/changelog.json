@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.3.6",
+    "date": "2026-12-29",
+    "changes": {
+      "en": [
+        "Color and 14 effects for Corsair Vengeance RGB Pro memory. iCUE has to run, with its SDK turned on in its settings",
+        "The Logitech G Pro keyboard has 20 effects, and follows the app again after its light button was used",
+        "The Logitech G903 mouse is found, with both of its lights and its battery",
+        "The CPU load is also shown on PCs where the performance counters of Windows are broken"
+      ],
+      "uk": [
+        "Колір і 14 ефектів для пам’яті Corsair Vengeance RGB Pro. Має працювати iCUE, а в її налаштуваннях треба ввімкнути SDK",
+        "Клавіатура Logitech G Pro має 20 ефектів і знову слухається застосунку після натискання кнопки підсвітки",
+        "Миша Logitech G903 тепер знаходиться: працюють обидві зони світла й показується заряд",
+        "Завантаження процесора видно й на комп’ютерах, де не працюють лічильники продуктивності Windows"
+      ],
+      "ru": [
+        "Цвет и 14 эффектов для памяти Corsair Vengeance RGB Pro. Должна работать iCUE, а в её настройках нужно включить SDK",
+        "У клавиатуры Logitech G Pro 20 эффектов, и она снова слушается приложения после нажатия кнопки подсветки",
+        "Мышь Logitech G903 теперь находится: работают обе зоны света и показывается заряд",
+        "Загрузка процессора видна и на компьютерах, где не работают счётчики производительности Windows"
+      ]
+    }
+  },
+  {
     "version": "0.3.5",
     "date": "2026-12-29",
     "changes": {

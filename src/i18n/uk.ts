@@ -611,6 +611,7 @@ export const names: Record<keyof typeof ruNames, string> = {
   Flowers: 'Квіти',
   Wave: 'Хвиля',
   'Vertical wave': 'Вертикальна хвиля',
+  'Wave from the center': 'Хвиля від центру',
   Fountain: 'Фонтан',
   Galaxy: 'Галактика',
   Rotation: 'Обертання',
@@ -631,6 +632,7 @@ export const names: Record<keyof typeof ruNames, string> = {
   'MSI motherboard': 'Материнська плата MSI',
   'Gigabyte motherboard': 'Материнська плата Gigabyte',
   'Logitech keyboard': 'Клавіатура Logitech',
+  'Memory via iCUE': 'Пам’ять через iCUE',
   'Memory via MSI Center': 'Пам’ять через MSI Center',
   'NuPhy keyboard': 'Клавіатура NuPhy',
   'Logitech mouse': 'Миша Logitech',
@@ -714,6 +716,7 @@ export const names: Record<keyof typeof ruNames, string> = {
   scene: 'сцена',
   web: 'вебсторінка',
   'Any resolution': 'Будь-яка роздільна здатність',
+  'via iCUE': 'через iCUE',
   'via MSI Center': 'через MSI Center',
 };
 
@@ -892,6 +895,18 @@ export const errors: Record<keyof typeof ruErrors, string> = {
   'The light controller of the board was not found':
     'Контролер підсвітки плати не знайдено',
   'The keyboard was not found': 'Клавіатуру не знайдено',
+  'Start iCUE to change the color of the memory.':
+    'Запустіть iCUE, щоб змінювати колір пам’яті.',
+  'iCUE does not let other programs change colors. Turn on its SDK in the settings of iCUE.':
+    'iCUE не дозволяє іншим програмам змінювати кольори. Увімкніть SDK у налаштуваннях iCUE.',
+  'iCUE refused the color (error {code})':
+    'iCUE відхилила колір (помилка {code})',
+  "Corsair's SDK could not be loaded: {error}":
+    'Не вдалося завантажити SDK від Corsair: {error}',
+  "Corsair's SDK could not be saved: {error}":
+    'Не вдалося зберегти SDK від Corsair: {error}',
+  "The download of Corsair's SDK is not the known file":
+    'Завантажений SDK від Corsair не збігається з перевіреним файлом',
   'The keyboard does not answer': 'Клавіатура не відповідає',
   'The keyboard refused a setting (error {code})':
     'Клавіатура відхилила налаштування (помилка {code})',

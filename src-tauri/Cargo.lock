@@ -4447,6 +4447,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serialport",
+ "sha2",
  "sysinfo",
  "tauri",
  "tauri-build",

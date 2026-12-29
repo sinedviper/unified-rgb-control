@@ -115,8 +115,9 @@ pub fn adopt_led_counts(app: AppHandle) {
     });
 }
 
-/// The start profile only waits a while for devices, but a mouse can sleep longer.
-pub fn color_late_mouse(app: &AppHandle) {
+/// The start profile only waits a while for devices, but a mouse can sleep longer,
+/// and iCUE can start later.
+pub fn color_late_device(app: &AppHandle, integration: &str) {
     let (Some(store), Some(registry)) = (
         app.try_state::<ProfileStore>(),
         app.try_state::<AdapterRegistry>(),
@@ -124,8 +125,8 @@ pub fn color_late_mouse(app: &AppHandle) {
         return; // The app is still starting, so the start profile will do it.
     };
     if let Some((_, entries)) = store.start_profile() {
-        for problem in profiles::apply_to_integration(&registry, &entries, mouse::INTEGRATION) {
-            log::warn!("mouse: {problem}");
+        for problem in profiles::apply_to_integration(&registry, &entries, integration) {
+            log::warn!("{integration}: {problem}");
         }
     }
 }

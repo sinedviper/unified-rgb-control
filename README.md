@@ -126,14 +126,15 @@ switch the theme and see the temperatures. Quit the app there or from the icon's
 | --- | --- | --- | --- |
 | Cooler display | Ocypus Sigma L24 Pro LCD | Pictures, animations, text and readings | |
 | Motherboard | MSI PRO B850M-A WIFI PZ | Light of the three JARGB headers | |
-| Motherboard | Gigabyte B550M AORUS ELITE AX | Its five light headers | New, not yet tested |
+| Motherboard | Gigabyte B550M AORUS ELITE AX | Its five light headers | |
 | Fans and pump | on the same board | Speed, curves | MSI Center |
 | Memory | Modules that MSI Center can light, tried with G.Skill | Color, effects | MSI Center |
+| Memory | Corsair Vengeance RGB Pro | Color, effects | iCUE, with its SDK turned on |
 | Graphics card | Gigabyte RTX 5070 Ti Eagle OC ICE | Color, effects | |
 | Keyboard | NuPhy Air75 V3 | Keys and side lights | USB cable, wired mode |
-| Keyboard | Logitech G Pro (wired) | Color, effects | New, not yet tested |
+| Keyboard | Logitech G Pro (wired) | Color, 20 effects | |
 | Mouse | Logitech PRO 2 LIGHTSPEED | Color, DPI, buttons | Its receiver |
-| Mouse | Logitech G903 | Color, effects, battery | New, not yet tested |
+| Mouse | Logitech G903 | Color, effects, battery | Its receiver |
 | Others | [Supported by OpenRGB](https://openrgb.org/devices.html) | What OpenRGB offers | OpenRGB 1.0 or newer with its SDK server started |
 
 Optional: Wallpaper Engine for moving wallpapers, Smooth for the look of the taskbar.

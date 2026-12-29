@@ -321,21 +321,28 @@ come from its source code; no code was copied, because it is GPL.
   the card shows its stored color again after it lost power.
 - The controller takes at most nine changes per second, so changes are spaced.
 
-### Second PC (written from sources, not tested on the hardware)
+### Second PC (tested there over SSH)
 
 - Gigabyte B550M AORUS ELITE AX (`rgb/gigabyte_board.rs`): ITE controller `048D:5702`, 64-byte
   feature reports, as in OpenRGB. Effects run in the controller. Commands that store something
   (`33`, `34`, `47`, `5E`) are never sent. Only used if Windows reports exactly this board.
-- Logitech G Pro keyboard (`rgb/logitech_keyboard.rs`): `046D:C339`, HID++ feature `8070`, as in
-  g810-led. Refused if the feature is not at index `0D`. Nothing is stored.
+- Logitech G Pro keyboard (`rgb/logitech_keyboard.rs`): `046D:C339`, HID++ features `8070` (own
+  effects) and `8080` (colors of keys, 40 ms for a picture). After its light button it
+  accepts effects without showing them, unless software control (`8070` function 8) is on
+  while they are sent. They stay when the control is given back. Nothing is stored.
 - Logitech G903 (receiver `046D:C53A`, cable `C086`/`C091`): lighting and battery only, in
-  `mouse/hidpp.rs`. Lighting is `8071`, or `8070` on versions without it. The battery is `1001`
-  (voltage, so the percentage is an estimate). DPI, buttons and host mode are left alone. The
-  effect is stored by the mouse with `8071`, as OpenRGB does it.
-- Gigabyte Control Center, iCUE and G HUB are installed there and may change the same lights.
+  `mouse/hidpp.rs`. This one has `8070` with two lights, other versions `8071`. The battery is
+  `1001` (voltage, so the percentage is an estimate). DPI, buttons and host mode are left
+  alone. Open: whether its lights go off when it is not used.
+- Corsair CMW16GX4M2C3000C15 memory (`rgb/icue_memory.rs`): through the official iCUE SDK, which
+  shows four modules as one device with 40 lights. iCUE has to run. It does not answer a
+  user who is signed in over SSH. Corsair's license forbids passing the library on, so the app
+  downloads it from Corsair and checks its SHA-256. No access to the SMBus (see R2).
+- CPU load comes from `GetSystemTimes`, because the performance counters failed there. The
+  temperature of the Ryzen needs a kernel driver, so it is not shown.
 - RTX 3080 Ti Founders Edition: OpenRGB lists it with NVIDIA Illumination. Not started.
-- Corsair CMW16GX4M2C3000C15 memory: only over the SMBus, so left out (see R2).
 - The USB list also shows `33C3:7789`, the ID of the Ocypus display.
+- Gigabyte Control Center, iCUE and G HUB are installed there and may change the same lights.
 
 ### M5: Ocypus LCD (picture implemented)
 

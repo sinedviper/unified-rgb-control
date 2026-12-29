@@ -767,8 +767,11 @@ mod tests {
                 color: crate::devices::Rgb(color),
                 brightness: 100,
             };
-            let command = lights::command(&mouse.zones[0], lighting).unwrap();
-            mouse.show(&[command]).unwrap();
+            let zones = mouse.zones.iter();
+            let commands: Vec<_> = zones
+                .map(|offered| lights::command(offered, lighting).unwrap())
+                .collect();
+            mouse.show(&commands).unwrap();
             assert!(mouse.controls_lights().unwrap());
             thread::sleep(Duration::from_secs(3));
         }

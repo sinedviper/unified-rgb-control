@@ -140,8 +140,8 @@ fn light_report(light: u8, lighting: Lighting) -> Option<Report> {
 struct Board(HidDevice);
 
 impl Board {
-    /// Clears all lights, so every one has to be sent afterwards.
-    fn open() -> Result<Self, String> {
+    /// Only asks the controller about itself.
+    fn find() -> Result<(Self, Report), String> {
         let failed = |e: &dyn std::fmt::Display| {
             format!("The light controller of the board could not be opened: {e}")
         };
@@ -168,6 +168,12 @@ impl Board {
             return Err(failed(&"unknown answer"));
         }
         log::info!("board: {:02x?}", &answer[..12]);
+        Ok((board, answer))
+    }
+
+    /// Clears all lights, so every one has to be sent afterwards.
+    fn open() -> Result<Self, String> {
+        let (board, answer) = Self::find()?;
         if answer[ABILITIES.0] & ABILITIES.1 != 0 {
             board.send(&report(&[LAMP_ARRAY, 0]))?;
         }
@@ -415,9 +421,26 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "needs the board, only reads"]
+    fn real_board_answers() {
+        println!("supported: {}", is_supported());
+        println!("{:02x?}", Board::find().unwrap().1);
+    }
+
+    #[test]
     #[ignore = "needs the board, and changes its colors"]
     fn real_board_shows_colors() {
         let adapter = GigabyteBoardAdapter::start();
+        let red = Lighting::Static {
+            color: Rgb([255, 0, 0]),
+            brightness: 100,
+        };
+        for (zone, (name, _)) in ZONES.iter().enumerate() {
+            println!("{name}");
+            adapter.apply(DEVICE_ID, None, Lighting::Off).unwrap();
+            adapter.apply(DEVICE_ID, Some(zone), red).unwrap();
+            thread::sleep(Duration::from_secs(15));
+        }
         for color in [[255, 0, 0], [0, 255, 0], [0, 0, 255]] {
             let lighting = Lighting::Static {
                 color: Rgb(color),

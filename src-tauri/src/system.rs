@@ -13,6 +13,7 @@ use std::{
 use nvml_wrapper::{Nvml, enum_wrappers::device::TemperatureSensor};
 use serde::Serialize;
 use sysinfo::{MINIMUM_CPU_UPDATE_INTERVAL, System};
+use windows::Win32::{Foundation::FILETIME, System::Threading::GetSystemTimes};
 
 use crate::fans::live;
 pub use disks::Disk;
@@ -64,12 +65,44 @@ struct Monitor {
     disks_read_at: Instant,
     /// The CPU load is an average since the previous reading.
     read_at: Instant,
+    cpu_times: Option<CpuTimes>,
+}
+
+/// How long all cores together were idle and running since the start. Unlike the
+/// performance counters of Windows, which can be broken, this always works.
+#[derive(Debug, Clone, Copy)]
+struct CpuTimes {
+    idle: u64,
+    total: u64,
+}
+
+impl CpuTimes {
+    fn read() -> Option<Self> {
+        let [mut idle, mut kernel, mut user] = [FILETIME::default(); 3];
+        // SAFETY: the pointers are valid for the call.
+        unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)) }.ok()?;
+        let number =
+            |time: FILETIME| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
+        Some(Self {
+            idle: number(idle),
+            // The time of the kernel contains the idle time.
+            total: number(kernel) + number(user),
+        })
+    }
+
+    fn load_since(self, before: Self) -> Option<u8> {
+        let total = self.total.saturating_sub(before.total);
+        let idle = self.idle.saturating_sub(before.idle);
+        percent(total.saturating_sub(idle), total)
+    }
 }
 
 impl Monitor {
     fn new() -> Self {
         let mut system = System::new();
+        // For the name of the CPU.
         system.refresh_cpu_usage();
+        let cpu_times = CpuTimes::read();
         let nvml = Nvml::init()
             .inspect_err(|error| log::info!("no NVIDIA readings: {error}"))
             .ok();
@@ -81,13 +114,18 @@ impl Monitor {
             disks: disks::read(),
             disks_read_at: Instant::now(),
             read_at: Instant::now(),
+            cpu_times,
         };
         monitor.refresh();
         monitor
     }
 
     fn refresh(&mut self) {
-        self.system.refresh_cpu_usage();
+        let cpu_times = CpuTimes::read();
+        let cpu_load = cpu_times
+            .zip(self.cpu_times)
+            .and_then(|(now, before)| now.load_since(before));
+        self.cpu_times = cpu_times;
         self.system.refresh_memory();
         if self.disks_read_at.elapsed() >= MAX_DISK_AGE {
             self.disks = disks::read();
@@ -95,7 +133,7 @@ impl Monitor {
         }
         let disk = self.disks.first();
         self.readings = Readings {
-            cpu_load: Some(self.system.global_cpu_usage().round().clamp(0.0, 100.0) as u8),
+            cpu_load,
             memory_load: percent(self.system.used_memory(), self.system.total_memory()),
             disk_load: disk.and_then(|disk| {
                 let (used, total) = disk.usage();
@@ -189,6 +227,20 @@ mod tests {
         assert!(info().cpu.is_some() && info().memory_bytes > 0);
         assert!(readings.cpu_load.is_some_and(|load| load <= 100));
         assert!(readings.memory_load.is_some_and(|load| load > 0));
+    }
+
+    #[test]
+    fn cpu_load_is_the_time_without_idling() {
+        let before = CpuTimes {
+            idle: 100,
+            total: 1000,
+        };
+        let now = CpuTimes {
+            idle: 175,
+            total: 1100,
+        };
+        assert_eq!(now.load_since(before), Some(25));
+        assert_eq!(now.load_since(now), None);
     }
 
     #[test]

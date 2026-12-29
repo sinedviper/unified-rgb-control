@@ -81,7 +81,7 @@ fn scale(Rgb(channels): Rgb, level: f32) -> Rgb {
     Rgb(channels.map(|c| (f32::from(c) * level).round() as u8))
 }
 
-fn hue(turns: f32) -> Rgb {
+pub fn hue(turns: f32) -> Rgb {
     let h = turns.rem_euclid(1.0) * 6.0;
     let channel = |offset: f32| {
         let k = (offset + h) % 6.0;

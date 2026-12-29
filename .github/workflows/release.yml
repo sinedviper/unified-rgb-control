@@ -1,4 +1,5 @@
 # Builds a version when its tag is pushed, see scripts/release.mjs.
+# The tests are not repeated here: run them before tagging.
 name: Release
 
 on:
@@ -20,8 +21,6 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy
       - run: npm ci
       - run: npm run build
-      - run: cargo test
-        working-directory: src-tauri
       - run: npx tauri build --config src-tauri/tauri.release.conf.json
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

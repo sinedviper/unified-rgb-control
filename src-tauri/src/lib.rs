@@ -25,9 +25,14 @@ use ocypus::{Lcd, OcypusLcdAdapter};
 use panel::Panel;
 use profiles::ProfileStore;
 use rgb::{
-    gigabyte_board::GigabyteBoardAdapter, gigabyte_gpu::GigabyteGpuAdapter,
-    logitech_keyboard::LogitechKeyboardAdapter, msi_board::MsiBoardAdapter,
-    msi_memory::MsiMemoryAdapter, nuphy::NuphyAdapter, openrgb::OpenRgbAdapter,
+    gigabyte_board::GigabyteBoardAdapter,
+    gigabyte_gpu::GigabyteGpuAdapter,
+    icue_memory::{self, IcueMemoryAdapter},
+    logitech_keyboard::LogitechKeyboardAdapter,
+    msi_board::MsiBoardAdapter,
+    msi_memory::MsiMemoryAdapter,
+    nuphy::NuphyAdapter,
+    openrgb::OpenRgbAdapter,
 };
 use updates::Updates;
 
@@ -62,10 +67,14 @@ pub fn run() {
             let lcd = Lcd::start();
             let store = ProfileStore::load(app.path().app_data_dir()?);
             let handle = app.handle().clone();
-            let mouse = Mouse::start(store.mouse(), move || commands::color_late_mouse(&handle));
+            let mouse = Mouse::start(store.mouse(), move || {
+                commands::color_late_device(&handle, mouse::INTEGRATION);
+            });
             let board = MsiBoardAdapter::start(&store.led_counts().unwrap_or_default());
             app.manage(Fans::start(store.fans().kept_curves()));
             app.manage(store);
+            let memory_handle = app.handle().clone();
+            let icue_folder = app.path().app_data_dir()?.join("icue");
             app.manage(AdapterRegistry::new(vec![
                 Box::new(GigabyteGpuAdapter::start()),
                 Box::new(board),
@@ -76,6 +85,9 @@ pub fn run() {
                 Box::new(OpenRgbAdapter::default()),
                 // Can take seconds, so the others go first.
                 Box::new(MsiMemoryAdapter::default()),
+                Box::new(IcueMemoryAdapter::start(icue_folder, move || {
+                    commands::color_late_device(&memory_handle, icue_memory::ID);
+                })),
                 Box::new(OcypusLcdAdapter::new(lcd.clone())),
             ]));
             app.manage(lcd);

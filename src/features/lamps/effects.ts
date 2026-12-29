@@ -36,6 +36,7 @@ export const PATTERNS: Record<string, Pattern> = {
   rainbow: (x, _y, t) => ({ hue: x * 320 - t * 90 }),
   wave: (x, _y, t) => crest(x * 1.4 - t * 0.5),
   verticalWave: (_x, y, t) => crest(y * 1.1 - t * 0.5),
+  centerWave: (x, _y, t) => crest(abs(x - 0.5) * 2 - t * 0.5),
   diagonal: (x, y, t) => crest(x * 1.2 + y * 0.5 - t * 0.5),
   ripple: (x, y, t) =>
     0.08 + exp(-((hypot(...centered(x, y)) - mod(t, 2) * 0.8) ** 2) / 0.02),
