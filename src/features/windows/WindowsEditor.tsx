@@ -373,6 +373,11 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
               'Anything set to “Do not change” stays the way the previous theme left it.',
             )}
           </p>
+          <p className="small muted">
+            {t(
+              'Google Chrome can take on the accent color too: open a new tab, press “Customize Chrome” and turn on “Follow device colors”.',
+            )}
+          </p>
         </div>
       </div>
     </>

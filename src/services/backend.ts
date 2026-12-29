@@ -351,6 +351,21 @@ export async function getDeviceSnapshot(): Promise<DeviceSnapshot> {
   return invoke<DeviceSnapshot>('get_device_snapshot');
 }
 
+export interface DeviceBattery {
+  integrationId: string;
+  /** Percent. Null if the device does not tell. */
+  level: number | null;
+  charging: boolean;
+  /** It has power from a cable, even if it is full. */
+  pluggedIn: boolean;
+}
+
+/** Only devices with a battery whose state is known. */
+export async function getBatteries(): Promise<DeviceBattery[]> {
+  requireTauri();
+  return invoke<DeviceBattery[]>('get_batteries');
+}
+
 export async function applyLighting(
   target: LightingTarget,
   lighting: Lighting,

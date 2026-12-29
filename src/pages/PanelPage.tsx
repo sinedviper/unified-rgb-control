@@ -4,6 +4,8 @@ import { t } from '@/i18n';
 import { ThemesError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { Message } from '@/components/ui/message';
+import { Battery } from '@/features/devices/Battery';
+import { useBatteries } from '@/features/devices/useBatteries';
 import { Lcd } from '@/features/display/Lcd';
 import { themeRig } from '@/features/lamps/rig';
 import { RigStrip } from '@/features/lamps/RigLamps';
@@ -29,6 +31,7 @@ export function PanelPage() {
   const devices = useKnownDevices();
   const readings = useReadings();
   const { view, news } = useUpdate();
+  const batteries = useBatteries();
   const [applying, setApplying] = useState<number | null>(null);
   const [isIncomplete, setIsIncomplete] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -149,6 +152,25 @@ export function PanelPage() {
             </div>
           ))}
         </dl>
+        {batteries.length > 0 && (
+          <dl className="small tn flex flex-wrap justify-between gap-x-3 px-1.5">
+            {batteries.map((battery) => (
+              <div
+                key={battery.integrationId}
+                className="flex items-center gap-1.5"
+              >
+                <dt className="muted">
+                  {battery.integrationId === 'logitech'
+                    ? t('Mouse')
+                    : t('Keyboard')}
+                </dt>
+                <dd>
+                  <Battery battery={battery} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <div className="flex gap-2">
           <Button
             size="sm"

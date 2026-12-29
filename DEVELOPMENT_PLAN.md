@@ -52,6 +52,19 @@ NuPhy Air75 V3 (`src-tauri/src/rgb/nuphy.rs`), over the USB cable (`19F5:1028`).
 - The side lights are a zone of their own (offset 9, no direction byte). Reads ignore
   the offset, so both lights are always read together.
 
+- Battery: no command for the charge is known. NuPhy's web app shows it only for the
+  WH80, not for this keyboard. The app only tells that the cable is connected.
+  The WH80 has other commands (`GetFunc` 5), which must not be sent to this keyboard.
+  Its receivers report the charge by themselves (`FA FB 07 .. status percent`). The Air75
+  dongle sent nothing in 90 s with the keyboard on its cable, nor in 200 s in which the
+  cable was plugged in and out. The HID descriptors of both have no battery.
+  Over Bluetooth, Windows reads the standard battery service.
+- Battery of the Logitech mouse: HID++ feature `0x1004`, function 1 (read only). Read on
+  the hardware: 32%, not charging. On the cable: 43%, charging, external power.
+- On its cable the mouse is another USB device (`046D:C09A`, channel `FF43:0302`, address
+  `FF`) and does not answer through the receiver. The app looks for the cable every 5 s in
+  the device list of Windows and then goes on there with the same features.
+
 ### RAM
 
 **Chosen: through the MSI Center service** (`src-tauri/src/rgb/msi_memory.rs`).
@@ -292,7 +305,7 @@ come from its source code; no code was copied, because it is GPL.
   twice, because OpenRGB also sends the last one it knows.
 - The mouse stores each effect it is sent, as with OpenRGB and G HUB, so nothing is
   streamed to it.
-- Not supported: the mouse on its USB cable, which has another address.
+- On its USB cable the mouse has another address. Only reading was tested there so far.
 - MSI board: a setup report `0x50` with a row for each light, whose last byte is the LED
   count, then a report `0x51` with the colors for each header. Measured: 38 ms for the
   setup, 92 ms per header. Only headers that changed are sent. The controller stores
@@ -307,6 +320,22 @@ come from its source code; no code was copied, because it is GPL.
   detection. Colors and effects use `0x12`. `0x13`, which stores them, is left out, so
   the card shows its stored color again after it lost power.
 - The controller takes at most nine changes per second, so changes are spaced.
+
+### Second PC (written from sources, not tested on the hardware)
+
+- Gigabyte B550M AORUS ELITE AX (`rgb/gigabyte_board.rs`): ITE controller `048D:5702`, 64-byte
+  feature reports, as in OpenRGB. Effects run in the controller. Commands that store something
+  (`33`, `34`, `47`, `5E`) are never sent. Only used if Windows reports exactly this board.
+- Logitech G Pro keyboard (`rgb/logitech_keyboard.rs`): `046D:C339`, HID++ feature `8070`, as in
+  g810-led. Refused if the feature is not at index `0D`. Nothing is stored.
+- Logitech G903 (receiver `046D:C53A`, cable `C086`/`C091`): lighting and battery only, in
+  `mouse/hidpp.rs`. Lighting is `8071`, or `8070` on versions without it. The battery is `1001`
+  (voltage, so the percentage is an estimate). DPI, buttons and host mode are left alone. The
+  effect is stored by the mouse with `8071`, as OpenRGB does it.
+- Gigabyte Control Center, iCUE and G HUB are installed there and may change the same lights.
+- RTX 3080 Ti Founders Edition: OpenRGB lists it with NVIDIA Illumination. Not started.
+- Corsair CMW16GX4M2C3000C15 memory: only over the SMBus, so left out (see R2).
+- The USB list also shows `33C3:7789`, the ID of the Ocypus display.
 
 ### M5: Ocypus LCD (picture implemented)
 

@@ -1,5 +1,32 @@
 [
   {
+    "version": "0.3.5",
+    "date": "2026-12-29",
+    "changes": {
+      "en": [
+        "The battery of the mouse is shown, and whether the mouse or the keyboard is on its cable",
+        "The mouse can also be used by this app while it is on its cable",
+        "The device list only shows devices that have been connected to this PC",
+        "New, not yet tested on real devices: lighting of the Gigabyte B550M AORUS ELITE AX, the Logitech G Pro keyboard and the Logitech G903 mouse",
+        "The Windows page explains how Chrome can follow the color of the theme"
+      ],
+      "uk": [
+        "Показується заряд миші, а також чи підключено мишу або клавіатуру кабелем",
+        "Застосунок працює з мишею і тоді, коли вона підключена кабелем",
+        "У списку пристроїв є лише ті, що підключалися до цього комп’ютера",
+        "Нове, ще не перевірено на справжніх пристроях: підсвітка плати Gigabyte B550M AORUS ELITE AX, клавіатури Logitech G Pro і миші Logitech G903",
+        "На сторінці Windows пояснено, як Chrome може брати колір теми"
+      ],
+      "ru": [
+        "Показывается заряд мыши, а также подключена ли мышь или клавиатура по кабелю",
+        "Приложение работает с мышью и тогда, когда она подключена по кабелю",
+        "В списке устройств есть только те, что подключались к этому компьютеру",
+        "Новое, ещё не проверено на настоящих устройствах: подсветка платы Gigabyte B550M AORUS ELITE AX, клавиатуры Logitech G Pro и мыши Logitech G903",
+        "На странице Windows объяснено, как Chrome может брать цвет темы"
+      ]
+    }
+  },
+  {
     "version": "0.3.4",
     "date": "2026-12-29",
     "changes": {

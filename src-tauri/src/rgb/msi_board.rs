@@ -13,10 +13,10 @@ use std::{
 };
 
 use hidapi::{HidApi, HidDevice};
-use winreg::{RegKey, enums::HKEY_LOCAL_MACHINE};
 
 use super::{
     animation::{self, Settings},
+    board_name,
     openrgb::dim,
 };
 use crate::devices::{
@@ -62,10 +62,7 @@ type Counts = [u32; HEADERS.len()];
 type Lights = [Option<Lighting>; HEADERS.len()];
 
 pub fn is_supported() -> bool {
-    RegKey::predef(HKEY_LOCAL_MACHINE)
-        .open_subkey(r"HARDWARE\DESCRIPTION\System\BIOS")
-        .and_then(|key| key.get_value::<String, _>("BaseBoardProduct"))
-        .is_ok_and(|name| BOARDS.contains(&&*name))
+    board_name().is_some_and(|name| BOARDS.contains(&&*name))
 }
 
 fn setup_report(counts: &Counts) -> [u8; SETUP_SIZE] {

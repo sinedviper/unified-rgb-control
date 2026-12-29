@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use super::{State, hidpp::MODEL, lock};
 use crate::devices::{
-    AdapterSnapshot, Device, DeviceKind, Integration, IntegrationState, Lighting, Rgb,
+    AdapterSnapshot, Battery, Device, DeviceKind, Integration, IntegrationState, Lighting, Rgb,
     adapters::DeviceAdapter,
     effects::{ActiveEffect, Effect, EffectInfo},
 };
@@ -112,7 +112,7 @@ impl DeviceAdapter for LogitechAdapter {
         let devices: Vec<_> = state
             .offered
             .iter()
-            .map(|offered| to_device(offered, state.lighting))
+            .map(|offered| to_device(state.model.unwrap_or(MODEL), offered, state.lighting))
             .collect();
         let (integration, message) = if state.lighting_problem.is_some() {
             (IntegrationState::Error, state.lighting_problem.clone())
@@ -133,6 +133,11 @@ impl DeviceAdapter for LogitechAdapter {
         }
     }
 
+    /// The last known one while the mouse sleeps.
+    fn battery(&self) -> Option<Battery> {
+        lock(&self.state).battery
+    }
+
     /// The thread of the mouse sends it.
     fn apply(
         &self,
@@ -146,7 +151,8 @@ impl DeviceAdapter for LogitechAdapter {
         let mut state = lock(&self.state);
         let offered = state.offered.as_ref().ok_or("The mouse was not found")?;
         if command(offered, lighting).is_none() {
-            return Err(format!("{MODEL} does not have this effect"));
+            let model = state.model.unwrap_or(MODEL);
+            return Err(format!("{model} does not have this effect"));
         }
         state.lighting = Some(lighting);
         state.lighting_changed = true;
@@ -154,7 +160,7 @@ impl DeviceAdapter for LogitechAdapter {
     }
 }
 
-fn to_device(offered: &Offered, lighting: Option<Lighting>) -> Device {
+fn to_device(model: &str, offered: &Offered, lighting: Option<Lighting>) -> Device {
     let effects = effects(offered);
     let (mode, color, brightness, effect) = match lighting {
         None => (None, None, 100, None),
@@ -179,7 +185,7 @@ fn to_device(offered: &Offered, lighting: Option<Lighting>) -> Device {
     Device {
         id: DEVICE_ID.into(),
         integration_id: ID.into(),
-        name: MODEL.into(),
+        name: model.into(),
         vendor: "Logitech".into(),
         kind: DeviceKind::Mouse,
         active_mode: mode.map(Into::into),

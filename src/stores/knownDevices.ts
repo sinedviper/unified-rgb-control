@@ -1,35 +1,57 @@
-import type { Device, DeviceKind } from '@/services/backend';
+import type { Device, DeviceKind, Integration } from '@/services/backend';
 
-const KEY = 'known-devices';
+const DEVICES = 'known-devices';
+const INTEGRATIONS = 'known-integrations';
 
 type Known = Record<string, { kind: DeviceKind; vendor: string }>;
 
-/** Those that are often asleep, before they were seen for the first time. */
-const SLEEPERS: Known = {
-  'PRO 2 LIGHTSPEED': { kind: 'mouse', vendor: 'Logitech' },
-  'Air75 V3': { kind: 'keyboard', vendor: 'NuPhy' },
-};
-
-function read(): Known {
+function read<T>(key: string, empty: T): T {
   try {
-    const seen = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Known;
-    return { ...SLEEPERS, ...seen };
+    return (JSON.parse(localStorage.getItem(key) ?? 'null') as T) ?? empty;
   } catch {
-    return SLEEPERS;
+    return empty;
   }
 }
 
-let known = read();
+let devices = read<Known>(DEVICES, {});
+let integrations = read<string[]>(INTEGRATIONS, []);
 
-/** Themes only know the names of devices, also of those that are asleep. */
-export function rememberDevices(devices: Device[]) {
-  const next = { ...known };
-  for (const { name, kind, vendor } of devices) next[name] = { kind, vendor };
-  if (JSON.stringify(next) === JSON.stringify(known)) return;
-  known = next;
-  localStorage.setItem(KEY, JSON.stringify(next));
+/** What was seen on this PC. Themes can come from another one. */
+export function remember(seen: Device[], connections: Integration[]) {
+  const nextDevices = { ...devices };
+  for (const { name, kind, vendor } of seen) {
+    nextDevices[name] = { kind, vendor };
+  }
+  if (JSON.stringify(nextDevices) !== JSON.stringify(devices)) {
+    devices = nextDevices;
+    localStorage.setItem(DEVICES, JSON.stringify(devices));
+  }
+  const nextIntegrations = new Set([
+    ...integrations,
+    ...connections
+      .filter(({ state }) => state !== 'disconnected')
+      .map(({ id }) => id),
+  ]);
+  if (nextIntegrations.size !== integrations.length) {
+    integrations = [...nextIntegrations];
+    localStorage.setItem(INTEGRATIONS, JSON.stringify(integrations));
+  }
 }
 
+/** Null for a device that was never connected to this PC. */
 export function recallDevice(name: string) {
-  return known[name] ?? null;
+  return devices[name] ?? null;
+}
+
+/** OpenRGB is a program that can be added on every PC. */
+export function belongsHere({ id }: Integration) {
+  return id === 'openrgb' || integrations.includes(id);
+}
+
+/** Without devices that only the PC has where a theme was made. */
+export function ownProblems(problems: string[], lights: string[]) {
+  const foreign = lights
+    .filter((name) => !recallDevice(name))
+    .map((name) => `${name} is not connected`);
+  return problems.filter((problem) => !foreign.includes(problem));
 }

@@ -22,6 +22,8 @@ export interface LampInfo {
 
 export interface RigDevice {
   key: string;
+  /** Null for a missing device. */
+  integrationId: string | null;
   name: string;
   kind: DeviceKind;
   /** Part of the theme, but not connected. */
@@ -101,6 +103,7 @@ function toRigDevice(
   const target = { integrationId: device.integrationId, deviceId: device.id };
   return {
     key: `${device.integrationId}:${device.id}`,
+    integrationId: device.integrationId,
     name: shortName(device),
     kind: device.kind,
     missing: false,
@@ -139,8 +142,9 @@ export function currentRig(devices: Device[]): RigDevice[] {
 }
 
 /**
- * What a theme shows, also on devices that are not connected. Devices are null
- * until they have been read.
+ * What a theme shows, also on devices that are not connected now. Those that
+ * were never seen on this PC are left out. Devices are null until they have been
+ * read.
  */
 export function themeRig(
   lights: ThemeLight[],
@@ -169,7 +173,8 @@ export function themeRig(
 
   const missing = new Map<string, RigDevice>();
   for (const { device, position, zone, lighting } of lights) {
-    if (device === null) continue;
+    const seen = device !== null && recallDevice(device);
+    if (!seen) continue;
     const connected = lit.filter((d) => d.name === device);
     if (position === null ? connected.length > 0 : connected[position]) {
       continue;
@@ -177,8 +182,9 @@ export function themeRig(
     const key = `missing:${device}/${position ?? ''}`;
     const entry = missing.get(key) ?? {
       key,
+      integrationId: null,
       name: device,
-      kind: recallDevice(device)?.kind ?? 'other',
+      kind: seen.kind,
       missing: devices !== null,
       lamps: [],
     };

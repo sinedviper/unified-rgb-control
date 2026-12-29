@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::{gigabyte_gpu, msi_board};
+use super::{gigabyte_board, gigabyte_gpu, msi_board};
 use crate::{
     devices::{
         AdapterSnapshot, Device, DeviceKind, DeviceZone, Integration, IntegrationState, LedCount,
@@ -90,7 +90,9 @@ impl Default for OpenRgbAdapter {
 
 impl OpenRgbAdapter {
     fn new(address: SocketAddr) -> Self {
-        let board = msi_board::is_supported().then_some(msi_board::NAME);
+        let board = msi_board::is_supported()
+            .then_some(msi_board::NAME)
+            .or(gigabyte_board::is_supported().then_some(gigabyte_board::NAME));
         Self {
             address,
             client: Mutex::new(None),

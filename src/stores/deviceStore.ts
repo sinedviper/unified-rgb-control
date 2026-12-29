@@ -9,7 +9,7 @@ import {
   type LightAnswer,
   type LightingTarget,
 } from '@/services/backend';
-import { rememberDevices } from './knownDevices';
+import { remember } from './knownDevices';
 
 interface Change {
   targets: LightingTarget[];
@@ -87,7 +87,7 @@ export const useDeviceStore = create<DeviceState>((set, get) => ({
   refresh: async () => {
     try {
       const { devices, integrations } = await getDeviceSnapshot();
-      rememberDevices(devices);
+      remember(devices, integrations);
       set({ status: 'ready', error: null, devices, integrations });
     } catch (error) {
       set({

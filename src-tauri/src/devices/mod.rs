@@ -3,6 +3,7 @@
 
 pub mod adapters;
 pub mod effects;
+pub mod usb;
 
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +39,25 @@ pub enum DeviceKind {
     Keyboard,
     Mouse,
     Other,
+}
+
+/// The power of a device with a battery.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Battery {
+    /// Percent. `None` if the device does not tell.
+    pub level: Option<u8>,
+    pub charging: bool,
+    /// It has power from a cable, even if it is full.
+    pub plugged_in: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceBattery {
+    pub integration_id: String,
+    #[serde(flatten)]
+    pub battery: Battery,
 }
 
 /// Red, green, blue.
@@ -148,6 +168,19 @@ impl AdapterRegistry {
             snapshot.integrations.push(part.integration);
         }
         snapshot
+    }
+
+    /// Quick, and leaves the lights alone.
+    pub fn batteries(&self) -> Vec<DeviceBattery> {
+        self.adapters
+            .iter()
+            .filter_map(|adapter| {
+                Some(DeviceBattery {
+                    integration_id: adapter.id().into(),
+                    battery: adapter.battery()?,
+                })
+            })
+            .collect()
     }
 
     pub fn apply(

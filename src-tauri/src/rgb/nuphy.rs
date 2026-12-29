@@ -16,9 +16,11 @@ use std::{
 use hidapi::{HidApi, HidDevice};
 
 use crate::devices::{
-    AdapterSnapshot, Device, DeviceKind, DeviceZone, Integration, IntegrationState, Lighting, Rgb,
+    AdapterSnapshot, Battery, Device, DeviceKind, DeviceZone, Integration, IntegrationState,
+    Lighting, Rgb,
     adapters::DeviceAdapter,
     effects::{ActiveEffect, Effect, EffectInfo},
+    usb,
 };
 
 const ID: &str = "nuphy";
@@ -535,6 +537,16 @@ impl DeviceAdapter for NuphyAdapter {
             },
             devices,
         }
+    }
+
+    /// No command for its charge is known. NuPhy's web app does not show it for
+    /// this keyboard either. It is only seen here while the cable is connected.
+    fn battery(&self) -> Option<Battery> {
+        usb::is_plugged_in(VENDOR_ID, KEYBOARD_ID).then_some(Battery {
+            level: None,
+            charging: false,
+            plugged_in: true,
+        })
     }
 
     fn apply(

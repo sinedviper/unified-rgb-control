@@ -7,11 +7,13 @@ import { themeRig } from '@/features/lamps/rig';
 import type { ThemeLight } from '@/services/backend';
 import { deviceKey, useDeviceStore } from '@/stores/deviceStore';
 import { recallDevice } from '@/stores/knownDevices';
+import { useBatteries } from './useBatteries';
 import { DeviceCard, MissingCard } from './DeviceCard';
 
 /** The connected devices, and those the active theme would light. */
 export function DeviceList({ lights }: { lights: ThemeLight[] }) {
   const { status, devices, lampStates, refresh } = useDeviceStore();
+  const batteries = useBatteries();
 
   if (status === 'loading') {
     return (
@@ -52,6 +54,9 @@ export function DeviceList({ lights }: { lights: ThemeLight[] }) {
         <DeviceCard
           key={deviceKey(device)}
           device={device}
+          battery={batteries.find(
+            (b) => b.integrationId === device.integrationId,
+          )}
           states={lampStates}
         />
       ))}

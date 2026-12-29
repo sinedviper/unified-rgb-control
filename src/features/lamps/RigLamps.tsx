@@ -1,6 +1,8 @@
 import { cn } from 'cn';
 import { t, tName } from '@/i18n';
+import { Battery } from '@/features/devices/Battery';
 import { KIND_ICONS } from '@/features/devices/DeviceCard';
+import type { DeviceBattery } from '@/services/backend';
 import { Lamp } from './Lamps';
 import { describeLight, type LampState, type RigDevice } from './rig';
 
@@ -48,9 +50,11 @@ export function RigStrip({
 export function DeviceLine({
   device,
   states,
+  battery,
 }: {
   device: RigDevice;
   states: LampStates;
+  battery: DeviceBattery | undefined;
 }) {
   const Icon = KIND_ICONS[device.kind];
   // Its zones would all say the same.
@@ -60,9 +64,12 @@ export function DeviceLine({
   return (
     <li className="dev">
       <Icon className="ic" aria-hidden />
-      <span className="truncate" title={device.name}>
-        {device.name}
-      </span>
+      <div className="min-w-0">
+        <p className="truncate" title={device.name}>
+          {device.name}
+        </p>
+        <Battery battery={battery} />
+      </div>
       <div className={cn('zones', lamps.length > 2 && 'many')}>
         {lamps.map(({ key, zone, light }) => {
           const state = stateOf(device, key, states);

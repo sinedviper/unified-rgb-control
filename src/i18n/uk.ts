@@ -322,6 +322,14 @@ export const texts: Record<keyof typeof ruTexts, string> = {
   'Cycle DPI': 'Перемикати DPI',
   'Next DPI level': 'Наступний рівень DPI',
   'Previous DPI level': 'Попередній рівень DPI',
+  Keyboard: 'Клавіатура',
+  Battery: 'Заряд',
+  'Battery is low': 'Низький заряд',
+  Charging: 'Заряджається',
+  Charged: 'Заряджено',
+  'On cable': 'Через кабель',
+  'Google Chrome can take on the accent color too: open a new tab, press “Customize Chrome” and turn on “Follow device colors”.':
+    'Google Chrome теж може брати колір акценту: відкрийте нову вкладку, натисніть «Налаштувати Chrome» й увімкніть «Підлаштовуватися до кольорів пристрою».',
   Mouse: 'Миша',
   'Middle click': 'Клік коліщатком',
   'Left click': 'Лівий клік',
@@ -621,6 +629,8 @@ export const names: Record<keyof typeof ruNames, string> = {
   'Side lights': 'Бічні смуги',
   'Gigabyte graphics card': 'Відеокарта Gigabyte',
   'MSI motherboard': 'Материнська плата MSI',
+  'Gigabyte motherboard': 'Материнська плата Gigabyte',
+  'Logitech keyboard': 'Клавіатура Logitech',
   'Memory via MSI Center': 'Пам’ять через MSI Center',
   'NuPhy keyboard': 'Клавіатура NuPhy',
   'Logitech mouse': 'Миша Logitech',
@@ -879,6 +889,14 @@ export const errors: Record<keyof typeof ruErrors, string> = {
   'Enter how many LEDs are connected to the board on the Devices page.':
     'Введіть на сторінці «Пристрої», скільки світлодіодів під’єднано до плати.',
   'This light of the board does not exist': 'Такої підсвітки плати немає',
+  'The light controller of the board was not found':
+    'Контролер підсвітки плати не знайдено',
+  'The keyboard was not found': 'Клавіатуру не знайдено',
+  'The keyboard does not answer': 'Клавіатура не відповідає',
+  'The keyboard refused a setting (error {code})':
+    'Клавіатура відхилила налаштування (помилка {code})',
+  'This version of the keyboard is not supported':
+    'Ця версія клавіатури не підтримується',
   '{name} has no LEDs here. Enter how many there are on the Devices page.':
     '{name}: тут немає світлодіодів. Введіть їхню кількість на сторінці «Пристрої».',
   'This header does not exist': 'Такого роз’єму немає',

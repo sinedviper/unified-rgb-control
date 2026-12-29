@@ -25,8 +25,9 @@ use ocypus::{Lcd, OcypusLcdAdapter};
 use panel::Panel;
 use profiles::ProfileStore;
 use rgb::{
-    gigabyte_gpu::GigabyteGpuAdapter, msi_board::MsiBoardAdapter, msi_memory::MsiMemoryAdapter,
-    nuphy::NuphyAdapter, openrgb::OpenRgbAdapter,
+    gigabyte_board::GigabyteBoardAdapter, gigabyte_gpu::GigabyteGpuAdapter,
+    logitech_keyboard::LogitechKeyboardAdapter, msi_board::MsiBoardAdapter,
+    msi_memory::MsiMemoryAdapter, nuphy::NuphyAdapter, openrgb::OpenRgbAdapter,
 };
 use updates::Updates;
 
@@ -68,6 +69,8 @@ pub fn run() {
             app.manage(AdapterRegistry::new(vec![
                 Box::new(GigabyteGpuAdapter::start()),
                 Box::new(board),
+                Box::new(GigabyteBoardAdapter::start()),
+                Box::new(LogitechKeyboardAdapter::start()),
                 Box::new(mouse.adapter()),
                 Box::new(NuphyAdapter::default()),
                 Box::new(OpenRgbAdapter::default()),
@@ -87,6 +90,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_device_snapshot,
+            commands::get_batteries,
             commands::apply_lighting,
             commands::set_led_count,
             commands::set_memory_access,

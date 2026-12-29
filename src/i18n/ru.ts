@@ -316,6 +316,14 @@ export const texts = {
   'Cycle DPI': 'Переключать DPI',
   'Next DPI level': 'Следующий уровень DPI',
   'Previous DPI level': 'Предыдущий уровень DPI',
+  Keyboard: 'Клавиатура',
+  Battery: 'Заряд',
+  'Battery is low': 'Низкий заряд',
+  Charging: 'Заряжается',
+  Charged: 'Заряжено',
+  'On cable': 'По кабелю',
+  'Google Chrome can take on the accent color too: open a new tab, press “Customize Chrome” and turn on “Follow device colors”.':
+    'Google Chrome тоже может брать цвет акцента: откройте новую вкладку, нажмите «Настроить Chrome» и включите «Использовать настройки цветопередачи устройства».',
   Mouse: 'Мышь',
   'Middle click': 'Клик колёсиком',
   'Left click': 'Левый клик',
@@ -612,6 +620,8 @@ export const names = {
   'Side lights': 'Боковые полосы',
   'Gigabyte graphics card': 'Видеокарта Gigabyte',
   'MSI motherboard': 'Материнская плата MSI',
+  'Gigabyte motherboard': 'Материнская плата Gigabyte',
+  'Logitech keyboard': 'Клавиатура Logitech',
   'Memory via MSI Center': 'Память через MSI Center',
   'NuPhy keyboard': 'Клавиатура NuPhy',
   'Logitech mouse': 'Мышь Logitech',
@@ -870,6 +880,14 @@ export const errors = {
   'Enter how many LEDs are connected to the board on the Devices page.':
     'Введите на странице «Устройства», сколько светодиодов подключено к плате.',
   'This light of the board does not exist': 'Такой подсветки платы нет',
+  'The light controller of the board was not found':
+    'Контроллер подсветки платы не найден',
+  'The keyboard was not found': 'Клавиатура не найдена',
+  'The keyboard does not answer': 'Клавиатура не отвечает',
+  'The keyboard refused a setting (error {code})':
+    'Клавиатура отклонила настройку (ошибка {code})',
+  'This version of the keyboard is not supported':
+    'Эта версия клавиатуры не поддерживается',
   '{name} has no LEDs here. Enter how many there are on the Devices page.':
     '{name}: здесь нет светодиодов. Введите их количество на странице «Устройства».',
   'This header does not exist': 'Такого разъёма нет',

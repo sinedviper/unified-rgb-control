@@ -9,6 +9,7 @@ import {
   needsAttention,
 } from '@/features/integrations/IntegrationList';
 import { useDeviceStore } from '@/stores/deviceStore';
+import { belongsHere } from '@/stores/knownDevices';
 import { useProfileStore } from '@/stores/profileStore';
 
 export function DevicesPage() {
@@ -47,7 +48,9 @@ export function DevicesPage() {
         <DeviceList lights={theme?.lights ?? []} />
         <IntegrationList
           title={t('Connections')}
-          integrations={integrations.filter((i) => !needsAttention(i))}
+          integrations={integrations.filter(
+            (i) => !needsAttention(i) && belongsHere(i),
+          )}
         />
       </div>
     </Page>

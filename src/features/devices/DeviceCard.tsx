@@ -19,7 +19,8 @@ import {
   lampKey,
   type LampState,
 } from '@/features/lamps/rig';
-import type { Device, DeviceKind } from '@/services/backend';
+import type { Device, DeviceBattery, DeviceKind } from '@/services/backend';
+import { Battery } from './Battery';
 import { LedCountInput } from './LedCountInput';
 
 export const KIND_ICONS: Record<DeviceKind, LucideIcon> = {
@@ -35,9 +36,11 @@ export const KIND_ICONS: Record<DeviceKind, LucideIcon> = {
 /** A device and its light now. */
 export function DeviceCard({
   device,
+  battery,
   states,
 }: {
   device: Device;
+  battery: DeviceBattery | undefined;
   states: Record<string, LampState>;
 }) {
   const lamps = currentRig([device])[0]?.lamps ?? [];
@@ -45,7 +48,9 @@ export function DeviceCard({
 
   return (
     <li className="card tile">
-      <Head kind={device.kind} name={device.name} vendor={device.vendor} />
+      <Head kind={device.kind} name={device.name} vendor={device.vendor}>
+        <Battery battery={battery} className="h-6" />
+      </Head>
       {hasCounts ? (
         <div className="flex flex-col gap-2">
           {device.zones.map((zone) => {
@@ -109,7 +114,7 @@ export function DeviceCard({
       ) : (
         <p className="small muted">{t('No lights that can be changed.')}</p>
       )}
-      {device.kind === 'mouse' && <MouseLink />}
+      {device.name === MOUSE_WITH_SETUP && <MouseLink />}
     </li>
   );
 }
@@ -140,7 +145,7 @@ export function MissingCard({
           </p>
         </div>
       </div>
-      {kind === 'mouse' && <MouseLink />}
+      {name === MOUSE_WITH_SETUP && <MouseLink />}
     </li>
   );
 }
@@ -168,6 +173,9 @@ function Head({
     </div>
   );
 }
+
+/** DPI and buttons are only known for this mouse. */
+const MOUSE_WITH_SETUP = 'PRO 2 LIGHTSPEED';
 
 function MouseLink() {
   return (

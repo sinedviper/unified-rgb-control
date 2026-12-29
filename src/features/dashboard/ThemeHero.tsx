@@ -17,6 +17,7 @@ import {
   mainColor,
   themeRig,
 } from '@/features/lamps/rig';
+import { useBatteries } from '@/features/devices/useBatteries';
 import { DeviceLine } from '@/features/lamps/RigLamps';
 import { toHex } from '@/features/lighting/color';
 import type { DisplaySize, Profile, Readings } from '@/services/backend';
@@ -43,6 +44,7 @@ export function ThemeHero({
 }) {
   const lampStates = useDeviceStore((state) => state.lampStates);
   const devices = useKnownDevices();
+  const batteries = useBatteries();
   const [over, setOver] = useState(false);
 
   const wanted = themeRig(theme.lights, devices);
@@ -102,6 +104,9 @@ export function ThemeHero({
               <DeviceLine
                 key={device.key}
                 device={device}
+                battery={batteries.find(
+                  (b) => b.integrationId === device.integrationId,
+                )}
                 states={devices ? lampStates : lampStatesOf(wanted)}
               />
             ))}

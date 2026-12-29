@@ -10,6 +10,7 @@ import {
   type Profiles,
 } from '@/services/backend';
 import { useDeviceStore } from './deviceStore';
+import { ownProblems } from './knownDevices';
 
 interface ProfileState {
   /** Null until loaded. */
@@ -47,6 +48,11 @@ interface ProfileState {
 
 function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
+}
+
+function withoutForeign(problems: string[], theme: Profile | undefined) {
+  const names = theme?.lights.flatMap(({ device }) => device ?? []) ?? [];
+  return ownProblems(problems, names);
 }
 
 /** Marks the lamps that a theme will change. */
@@ -122,7 +128,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
     });
     let problems: string[] = [];
     const worked = await get().run(id, async () => {
-      problems = await applyProfile(id);
+      problems = withoutForeign(await applyProfile(id), theme);
     });
     await showNewLights(worked);
     set({
@@ -144,8 +150,11 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
 
   undoLights: async (id) => {
     if (get().busy !== null) return;
-    waitForLights(get().data?.profiles.find((p) => p.id === id));
-    const worked = await get().run(id, () => restoreProfileLighting(id));
+    const theme = get().data?.profiles.find((p) => p.id === id);
+    waitForLights(theme);
+    const worked = await get().run(id, async () =>
+      withoutForeign(await restoreProfileLighting(id), theme),
+    );
     await showNewLights(worked);
   },
 

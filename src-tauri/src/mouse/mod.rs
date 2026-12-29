@@ -21,7 +21,7 @@ use input::{Media, Shortcut};
 use lights::Offered;
 pub use lights::{ID as INTEGRATION, LogitechAdapter};
 
-use crate::devices::Lighting;
+use crate::devices::{Battery, Lighting};
 
 pub const MAX_LEVELS: usize = 5;
 /// The left, right and middle button come first and cannot be changed, so that
@@ -176,10 +176,12 @@ struct State {
     pressed: [Option<Instant>; CHANGEABLE],
     /// The effects of the mouse, once it was found.
     offered: Option<Offered>,
+    model: Option<&'static str>,
     /// What the lights should show. `None` leaves them alone.
     lighting: Option<Lighting>,
     lighting_changed: bool,
     lighting_problem: Option<String>,
+    battery: Option<Battery>,
 }
 
 /// Runs on a thread of its own.
@@ -255,10 +257,16 @@ fn run(state: &Mutex<State>, found: impl FnOnce() + Send + 'static) {
         if searched.is_none_or(|time| time.elapsed() > SEARCH_INTERVAL) {
             searched = Some(Instant::now());
             if let Some(mouse) = hidpp::Mouse::find() {
-                log::info!("mouse: connected");
+                let way = if mouse.is_on_cable() {
+                    "cable"
+                } else {
+                    "receiver"
+                };
+                log::info!("mouse: connected by {way}");
                 let needs_color = {
                     let mut state = lock(state);
-                    state.offered = Some(mouse.offered.clone());
+                    state.offered = mouse.zones.first().cloned();
+                    state.model = Some(mouse.model);
                     state.lighting.is_none()
                 };
                 if let Some(found) = found.take()
@@ -269,7 +277,9 @@ fn run(state: &Mutex<State>, found: impl FnOnce() + Send + 'static) {
                 if let Err(error) = Session::new(mouse, state).run() {
                     log::info!("mouse: {error}");
                 }
-                lock(state).view.connected = false;
+                let mut state = lock(state);
+                state.view.connected = false;
+                state.battery = None;
             }
         }
         thread::sleep(EVENT_TIMEOUT);
@@ -323,13 +333,18 @@ impl<'a> Session<'a> {
     }
 
     fn serve(&mut self) -> Result<(), String> {
-        let levels = self.mouse.stored_levels()?;
+        let has_setup = self.mouse.has_setup();
+        let levels = if has_setup {
+            self.mouse.stored_levels()?
+        } else {
+            vec![]
+        };
         {
             let mut state = lock(self.state);
             state.changed = false;
-            self.settings = state.settings.clone();
+            self.settings = state.settings.clone().filter(|_| has_setup);
             state.view = View {
-                connected: true,
+                connected: has_setup,
                 min_dpi: self.mouse.ranges.iter().map(|r| r.0).min().unwrap_or(0),
                 max_dpi: self.mouse.ranges.iter().map(|r| r.1).max().unwrap_or(0),
                 stored_levels: levels,
@@ -339,9 +354,11 @@ impl<'a> Session<'a> {
         self.level = self.settings.as_ref().map_or(0, |s| s.level);
         self.apply()?;
         self.read_dpi()?;
+        self.read_battery();
         self.show();
         self.show_again_at = Some(Instant::now() + AFTER_OPENRGB);
         let mut check = Instant::now() + FIRST_CHECK;
+        let mut cable_check = Instant::now() + SEARCH_INTERVAL;
         loop {
             let (stopping, changed, lighting_changed, viewed) = {
                 let mut state = lock(self.state);
@@ -389,17 +406,29 @@ impl<'a> Session<'a> {
                     self.watching = false;
                     self.apply()?;
                     self.read_dpi()?;
+                    self.read_battery();
                     self.show();
                     self.show_again_at = Some(Instant::now() + AFTER_OPENRGB);
-                    lock(self.state).view.connected = true;
+                    lock(self.state).view.connected = has_setup;
                     check = Instant::now() + FIRST_CHECK;
                 }
+                Some(Event::Battery(battery)) => lock(self.state).battery = Some(battery),
                 None => {}
+            }
+            if !self.mouse.is_on_cable() && Instant::now() > cable_check {
+                // The cable alone does not mean that it can be used there.
+                if hidpp::sees_cable() && self.mouse.greet().is_err() {
+                    return Err("does not answer, looking for it on a cable".into());
+                }
+                cable_check = Instant::now() + SEARCH_INTERVAL;
             }
             if Instant::now() > check {
                 // A sleeping mouse does not answer. It reports when it wakes up.
                 let answers = self.check().is_ok();
-                lock(self.state).view.connected = answers;
+                lock(self.state).view.connected = answers && has_setup;
+                if answers {
+                    self.read_battery();
+                }
                 check = Instant::now()
                     + if answers {
                         NEXT_CHECKS
@@ -415,16 +444,21 @@ impl<'a> Session<'a> {
         let Some(lighting) = lock(self.state).lighting else {
             return;
         };
-        let Some(command) = lights::command(&self.mouse.offered, lighting) else {
+        let zones = self.mouse.zones.iter();
+        let commands: Option<Vec<_>> = zones
+            .map(|offered| lights::command(offered, lighting))
+            .collect();
+        let Some(commands) = commands else {
+            log::warn!("mouse: a light does not have this effect");
             return;
         };
-        let mut result = self.mouse.show(&command);
+        let mut result = self.mouse.show(&commands);
         for _ in 1..LIGHT_ATTEMPTS {
             if result.is_ok() {
                 break;
             }
             thread::sleep(LIGHT_RETRY);
-            result = self.mouse.show(&command);
+            result = self.mouse.show(&commands);
         }
         if let Err(error) = &result {
             log::warn!("mouse: lighting: {error}");
@@ -467,6 +501,9 @@ impl<'a> Session<'a> {
     }
 
     fn change(&mut self, settings: Option<Settings>) -> Result<(), String> {
+        if !self.mouse.has_setup() {
+            return Ok(());
+        }
         self.release_keys();
         let had_settings = std::mem::replace(&mut self.settings, settings).is_some();
         if let Some(settings) = &self.settings {
@@ -519,7 +556,18 @@ impl<'a> Session<'a> {
         self.read_dpi()
     }
 
+    /// The mouse works without it, so an error only leaves the old value.
+    fn read_battery(&mut self) {
+        match self.mouse.battery() {
+            Ok(battery) => lock(self.state).battery = battery,
+            Err(error) => log::info!("mouse: battery: {error}"),
+        }
+    }
+
     fn read_dpi(&mut self) -> Result<(), String> {
+        if !self.mouse.has_setup() {
+            return self.mouse.greet();
+        }
         let dpi = self.mouse.dpi()?.value;
         let mut state = lock(self.state);
         state.view.dpi = dpi;
@@ -528,7 +576,7 @@ impl<'a> Session<'a> {
     }
 
     fn watch(&mut self, watch: bool) -> Result<(), String> {
-        if self.watching != watch {
+        if self.watching != watch && self.mouse.has_setup() {
             self.mouse.watch_buttons(watch)?;
             self.watching = watch;
             self.held = 0;
@@ -713,14 +761,14 @@ mod tests {
     #[ignore = "needs the mouse, and changes its color"]
     fn real_mouse_shows_colors() {
         let mut mouse = hidpp::Mouse::find().unwrap();
-        println!("{:x?} {:?}", mouse.offered, mouse.lights_off_after);
+        println!("{:x?} {:?}", mouse.zones, mouse.lights_off_after);
         for color in [[255, 0, 0], [0, 255, 0], [0, 0, 255]] {
             let lighting = Lighting::Static {
                 color: crate::devices::Rgb(color),
                 brightness: 100,
             };
-            let command = lights::command(&mouse.offered, lighting).unwrap();
-            mouse.show(&command).unwrap();
+            let command = lights::command(&mouse.zones[0], lighting).unwrap();
+            mouse.show(&[command]).unwrap();
             assert!(mouse.controls_lights().unwrap());
             thread::sleep(Duration::from_secs(3));
         }

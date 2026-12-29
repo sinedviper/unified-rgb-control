@@ -3,6 +3,8 @@ import { t } from '@/i18n';
 import { Page } from '@/components/Page';
 import { Message, Problems } from '@/components/ui/message';
 import { Switch } from '@/components/ui/switch';
+import { Battery } from '@/features/devices/Battery';
+import { useBatteries } from '@/features/devices/useBatteries';
 import { FACTORY } from '@/features/mouse/actions';
 import { ButtonActions } from '@/features/mouse/ButtonActions';
 import { DpiLevels } from '@/features/mouse/DpiLevels';
@@ -11,6 +13,7 @@ import type { MouseSettings } from '@/services/backend';
 
 export function MousePage() {
   const { view, error, change } = useMouse();
+  const battery = useBatteries().find((b) => b.integrationId === 'logitech');
   // The mouse may have moved on to another level by itself.
   const settings = view?.settings && { ...view.settings, level: view.level };
   const problem = error ?? view?.problem;
@@ -35,12 +38,15 @@ export function MousePage() {
       title="PRO 2 LIGHTSPEED"
       back={{ to: '/devices', label: t('Back to Devices') }}
       actions={
-        isWaiting && (
-          <span className="tag">
-            <Unplug aria-hidden />
-            {t('Not connected')}
-          </span>
-        )
+        <>
+          <Battery battery={battery} />
+          {isWaiting && (
+            <span className="tag">
+              <Unplug aria-hidden />
+              {t('Not connected')}
+            </span>
+          )}
+        </>
       }
     >
       <div className="flex max-w-225 flex-col gap-4">

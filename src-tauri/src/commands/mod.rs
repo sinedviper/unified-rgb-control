@@ -20,7 +20,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::{
     background::{self, Autostart},
     desktop::{self, Desktop, engine, smooth},
-    devices::{AdapterRegistry, DeviceSnapshot, Lighting},
+    devices::{AdapterRegistry, DeviceBattery, DeviceSnapshot, Lighting},
     fans::{self, Fans, FansView, curve::Curves},
     language::{self, BACKUP, LanguageChoice, LanguageView, PICTURES, PICTURES_AND_VIDEOS},
     mouse::{self, Mouse},
@@ -143,6 +143,11 @@ pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn get_device_snapshot(registry: State<'_, AdapterRegistry>) -> DeviceSnapshot {
     registry.snapshot()
+}
+
+#[tauri::command(async)]
+pub fn get_batteries(registry: State<'_, AdapterRegistry>) -> Vec<DeviceBattery> {
+    registry.batteries()
 }
 
 #[tauri::command(async)]
