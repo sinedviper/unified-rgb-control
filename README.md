@@ -1,6 +1,6 @@
 # Unified RGB Control
 
-English | [Русский](README.ru.md)
+English | [Українська](README.uk.md) | [Русский](README.ru.md)
 
 One Windows app for the whole look of a PC: RGB lighting, the LCD of an Ocypus cooler,
 wallpapers, Windows colors and fans. Everything is saved in **themes**, and one click

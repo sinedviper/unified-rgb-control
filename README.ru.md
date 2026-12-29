@@ -1,6 +1,6 @@
 # Unified RGB Control
 
-[English](README.md) | Русский
+[English](README.md) | [Українська](README.uk.md) | Русский
 
 Одно приложение для Windows, которое отвечает за весь вид компьютера: RGB-подсветку,
 дисплей кулера Ocypus, обои, цвета Windows и вентиляторы. Всё сохраняется в **темы**, и
