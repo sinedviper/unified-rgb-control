@@ -727,6 +727,11 @@ export interface MouseView {
   settings: MouseSettings | null;
 }
 
+/** Takes some seconds, and ends when the display is back. */
+export async function restartDisplay(): Promise<void> {
+  return invoke('restart_display');
+}
+
 export async function getMouse(): Promise<MouseView> {
   requireTauri();
   return invoke<MouseView>('get_mouse');

@@ -94,8 +94,16 @@ The alternative, not used, is OpenRGB:
   - `06` returns model, size and firmware as JSON. `11` starts streaming and is
     repeated every 1.5 s. `FF D9 FF D9` ends a stream.
   - Picture: u32 length, JPEG (at most 80 KB, 4:2:0), u16 sum of all bytes before it.
-- **Never implement** `01` restart, `0C` firmware update, `20` region and `23` serial
+- **Never implement** `0C` firmware update, `20` region and `23` serial
   number.
+- `01` restarts the display. It was sent alone once and ignored; right after a stream it
+  works: the display leaves USB two seconds later and comes back. The vendor software
+  does this whenever it quits. It brought back a display that answered and took frames
+  but stayed black, so the Devices page has a button for it, and quitting does it too.
+- `14` with `00 00` is standby, which turns the screen off until the next stream. Used
+  before sleep and shutdown. It has to come some time after `FF D9 FF D9`. `03` sets the
+  brightness, sent after each connection.
+- Do not run Ocypus Display next to this app: it kills the program that holds the port.
 - The driver asks for the model first and refuses anything it does not know.
 - Only one program can hold the port. The COM number can change, so the device is
   found by VID/PID.

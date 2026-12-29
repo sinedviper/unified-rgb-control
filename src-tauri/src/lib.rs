@@ -130,6 +130,7 @@ pub fn run() {
             commands::get_smooth_look,
             commands::set_profile_smooth,
             commands::apply_profile_smooth,
+            commands::restart_display,
             commands::get_mouse,
             commands::set_mouse,
             commands::get_fans,

@@ -4,11 +4,12 @@
 //! "TXW818-NV3052C-3.5inch-hor", firmware 4.6. See "Ocypus LCD" in
 //! DEVELOPMENT_PLAN.md.
 //!
-//! The vendor protocol also has commands that restart the display, replace its
-//! firmware and change its serial number and region. They must not be added.
+//! The vendor protocol also has commands that replace the firmware of the display
+//! and change its serial number and region. They must not be added.
 
 use std::{
     io::{self, Read, Write},
+    thread,
     time::{Duration, Instant},
 };
 
@@ -18,6 +19,14 @@ use serde::Deserialize;
 
 const START_STREAM: u8 = 0x11;
 const GET_INFO: u8 = 0x06;
+const SET_BRIGHTNESS: u8 = 0x03;
+const RESTART: u8 = 0x01;
+/// Goes back to what the display shows by itself.
+const STAND_BY: u8 = 0x14;
+/// Firmware 4.6 ignores a command that arrives together with `END_OF_IMAGE`.
+const PAUSE: Duration = Duration::from_millis(50);
+/// The display only restarts right after it has shown pictures.
+const PAUSE_BEFORE_RESTART: Duration = Duration::from_millis(8);
 /// Ends a JPEG that was cut off, so that the display listens to commands again.
 const END_OF_IMAGE: &[u8] = &[0xff, 0xd9, 0xff, 0xd9];
 const INFO_TIMEOUT: Duration = Duration::from_secs(3);
@@ -115,8 +124,25 @@ pub fn start_stream(port: &mut impl Write) -> io::Result<()> {
     port.write_all(&command(START_STREAM, &[]))
 }
 
+/// In percent. The vendor software sets it after each connection.
+pub fn set_brightness(port: &mut impl Write, brightness: u8) -> io::Result<()> {
+    port.write_all(&command(SET_BRIGHTNESS, &[brightness]))?;
+    thread::sleep(PAUSE);
+    Ok(())
+}
+
 pub fn stop_stream(port: &mut impl Write) -> io::Result<()> {
-    port.write_all(END_OF_IMAGE)
+    port.write_all(END_OF_IMAGE)?;
+    thread::sleep(PAUSE);
+    port.write_all(&command(STAND_BY, &[0, 0]))
+}
+
+/// Ends the stream and restarts the display, as the vendor software does when it
+/// quits. The display leaves USB about two seconds later.
+pub fn restart(port: &mut impl Write) -> io::Result<()> {
+    port.write_all(END_OF_IMAGE)?;
+    thread::sleep(PAUSE_BEFORE_RESTART);
+    port.write_all(&command(RESTART, &[]))
 }
 
 /// The port needs a short read timeout.
@@ -202,6 +228,28 @@ mod tests {
             command(GET_INFO, &[]),
             [0x55, 0xaa, 0x07, 0x00, 0x06, 0x0c, 0x01]
         );
+    }
+
+    #[test]
+    fn a_stream_ends_with_standby() {
+        let mut port = FakePort {
+            replies: vec![],
+            written: vec![],
+        };
+        stop_stream(&mut port).unwrap();
+        let standby = [0x55, 0xaa, 0x09, 0x00, 0x14, 0x00, 0x00, 0x1c, 0x01];
+        assert_eq!(port.written, [END_OF_IMAGE, &standby].concat());
+    }
+
+    #[test]
+    fn restarts_right_after_the_stream() {
+        let mut port = FakePort {
+            replies: vec![],
+            written: vec![],
+        };
+        restart(&mut port).unwrap();
+        let command = [0x55, 0xaa, 0x07, 0x00, 0x01, 0x07, 0x01];
+        assert_eq!(port.written, [END_OF_IMAGE, &command].concat());
     }
 
     #[test]

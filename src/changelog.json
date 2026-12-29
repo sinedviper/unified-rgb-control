@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.3.2",
+    "date": "2026-12-29",
+    "changes": {
+      "en": [
+        "A button on the Devices page restarts the display if it stays black",
+        "The display goes dark with the PC, and hangs less often after sleep and shutdown"
+      ],
+      "uk": [
+        "Кнопка на сторінці «Пристрої» перезапускає дисплей, якщо він лишається чорним",
+        "Дисплей гасне разом із ПК і рідше зависає після сну та вимкнення"
+      ],
+      "ru": [
+        "Кнопка на странице «Устройства» перезапускает дисплей, если он остаётся чёрным",
+        "Дисплей гаснет вместе с ПК и реже зависает после сна и выключения"
+      ]
+    }
+  },
+  {
     "version": "0.3.1",
     "date": "2026-12-28",
     "changes": {

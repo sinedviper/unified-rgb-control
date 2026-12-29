@@ -943,6 +943,12 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
     updates::install(&app).await
 }
 
+/// Answers when the display is back.
+#[tauri::command(async)]
+pub fn restart_display(lcd: State<'_, Lcd>) -> Result<(), String> {
+    lcd.restart()
+}
+
 #[tauri::command(async)]
 pub fn postpone_update(app: AppHandle) {
     updates::postpone(&app);

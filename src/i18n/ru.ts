@@ -107,6 +107,8 @@ export const texts = {
   'Needs permission': 'Нужно разрешение',
   Error: 'Ошибка',
   'Allow memory control': 'Разрешить управлять памятью',
+  'Restart the display': 'Перезапустить дисплей',
+  'Restarting…': 'Перезапускается…',
   'Remove permission': 'Отозвать разрешение',
   Background: 'Фон',
   'Choose file': 'Выбрать файл',
@@ -794,6 +796,7 @@ export const errors = {
   'These mouse settings are not valid': 'Эти настройки мыши неверны',
   'Lost the connection to the display: {error}':
     'Потеряна связь с дисплеем: {error}',
+  'The display did not restart': 'Дисплей не перезапустился',
   'The display was not found on USB.': 'Дисплей не найден на USB.',
   'The Ocypus display was not found on USB.':
     'Дисплей Ocypus не найден на USB.',

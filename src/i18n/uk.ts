@@ -113,6 +113,8 @@ export const texts: Record<keyof typeof ruTexts, string> = {
   'Needs permission': 'Потрібен дозвіл',
   Error: 'Помилка',
   'Allow memory control': 'Дозволити керувати пам’яттю',
+  'Restart the display': 'Перезапустити дисплей',
+  'Restarting…': 'Перезапускається…',
   'Remove permission': 'Скасувати дозвіл',
   Background: 'Тло',
   'Choose file': 'Вибрати файл',
@@ -803,6 +805,7 @@ export const errors: Record<keyof typeof ruErrors, string> = {
   'These mouse settings are not valid': 'Ці налаштування миші неправильні',
   'Lost the connection to the display: {error}':
     'Утрачено зв’язок із дисплеєм: {error}',
+  'The display did not restart': 'Дисплей не перезапустився',
   'The display was not found on USB.': 'Дисплей не знайдено на USB.',
   'The Ocypus display was not found on USB.':
     'Дисплей Ocypus не знайдено на USB.',
