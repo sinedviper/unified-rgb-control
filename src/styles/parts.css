@@ -941,6 +941,11 @@
 .side.l {
   border-right: 1px solid var(--border);
 }
+/* Two buttons fit side by side in all languages. */
+.side.l .btn.sm {
+  gap: 6px;
+  padding: 0 8px;
+}
 .side.r {
   padding: 16px;
   border-left: 1px solid var(--border);
@@ -1375,7 +1380,7 @@
 /* Every cell draws the line before it, and the card cuts off the outer ones. */
 .metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(188px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(204px, 1fr));
   overflow: hidden;
 }
 .metric {

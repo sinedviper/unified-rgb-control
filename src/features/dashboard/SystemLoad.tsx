@@ -20,6 +20,25 @@ function gigabytes(bytes: number) {
   return t('{number} GB', { number: formatNumber(bytes / 1024 ** 3, 1) });
 }
 
+/**
+ * The size of a disk, and a part of it in the same unit if there is one.
+ * Short enough for the narrowest tile.
+ */
+function diskSize(bytes: number, part?: number) {
+  const isTerabytes = bytes >= 1024 ** 4;
+  const unit = isTerabytes ? 1024 ** 4 : 1024 ** 3;
+  const digits = !isTerabytes && bytes >= 100 * unit ? 0 : 1;
+  const number = formatNumber(bytes / unit, digits);
+  const size = isTerabytes
+    ? t('{number} TB', { number })
+    : t('{number} GB', { number });
+  if (part === undefined) return size;
+  return t('{free} of {size}', {
+    free: formatNumber(part / unit, digits),
+    size,
+  });
+}
+
 const FANS = [
   { sensor: 'pump', name: 'Pump' },
   { sensor: 'cpuFan', name: 'CPU Fan 1' },
@@ -150,15 +169,12 @@ function DiskMetric({
       name={disk.name}
       value={full}
       unit="%"
-      caption={t('of {size}', { size: gigabytes(disk.bytes) })}
+      caption={t('of {size}', { size: diskSize(disk.bytes) })}
       meter={full}
       rows={[
         ...disk.volumes.map(({ letter, bytes, usedBytes }): Row => [
           t('{letter}: free', { letter }),
-          t('{free} of {size}', {
-            free: formatNumber((bytes - usedBytes) / 1024 ** 3, 1),
-            size: gigabytes(bytes),
-          }),
+          diskSize(bytes, bytes - usedBytes),
         ]),
         [t('Temperature'), temperature(disk.temperature)],
       ]}
