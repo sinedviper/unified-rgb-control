@@ -22,7 +22,7 @@ import {
   getSavedWallpapers,
   hideEngineWallpaper,
   openInSteam,
-  setEngineLockScreen,
+  setEnginePicture,
   setEngineWallpaper,
   setSavedWallpaper,
   type Desktop,
@@ -53,6 +53,7 @@ export function SavedWallpapers({
   target,
   text,
   type,
+  hasEngine,
   onClear,
   onFind,
 }: {
@@ -60,6 +61,8 @@ export function SavedWallpapers({
   text: string;
   /** One of `TYPES`. */
   type: string;
+  /** Whether Wallpaper Engine is installed. */
+  hasEngine: boolean;
   onClear: () => void;
   onFind: () => void;
 }) {
@@ -110,14 +113,15 @@ export function SavedWallpapers({
 
   async function change(
     action: () => Promise<string[] | void>,
-    done: WindowsScreen | null,
+    done: WindowsScreen | 'moving' | null,
   ) {
     await run(action, done);
     await Promise.all([loadSaved(), loadDesktop()]);
   }
 
   function usedOn(file: string) {
-    const isDesktop = desktop?.wallpaper?.file === file;
+    const isDesktop =
+      desktop?.wallpaper?.file === file || desktop?.moving?.file === file;
     const isLock = desktop?.lockScreen?.file === file;
     if (isDesktop) return isLock ? t('Desktop and lock screen') : t('Desktop');
     return isLock ? t('Lock screen') : undefined;
@@ -233,7 +237,7 @@ export function SavedWallpapers({
               screen="desktop"
               disabled={busy || id === null}
               onClick={() =>
-                void change(() => setEngineWallpaper(id!, file), 'desktop')
+                void change(() => setEngineWallpaper(id!, file), 'moving')
               }
             />
             <ScreenButton
@@ -241,7 +245,7 @@ export function SavedWallpapers({
               disabled={busy || id === null}
               onClick={async () => {
                 setWorking(file);
-                await change(() => setEngineLockScreen(id!, file), 'lock');
+                await change(() => setEnginePicture(id!, 'lock', file), 'lock');
                 setWorking(null);
               }}
             />
@@ -304,15 +308,17 @@ export function SavedWallpapers({
             })}
           </span>
         )}
-        <p className="muted">
-          {engine === null
-            ? t(
-                'Wallpaper Engine is not running, so its wallpapers are not listed.',
-              )
-            : t(
-                'To delete the files of a Wallpaper Engine wallpaper, unsubscribe in Steam.',
-              )}
-        </p>
+        {hasEngine && (
+          <p className="muted">
+            {engine === null
+              ? t(
+                  'Wallpaper Engine is not running, so its wallpapers are not listed.',
+                )
+              : t(
+                  'To delete the files of a Wallpaper Engine wallpaper, unsubscribe in Steam.',
+                )}
+          </p>
+        )}
       </div>
     </>
   );

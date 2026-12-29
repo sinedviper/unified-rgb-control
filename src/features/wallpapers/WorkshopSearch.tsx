@@ -6,7 +6,7 @@ import {
   getWorkshopFiles,
   openInSteam,
   searchWorkshop,
-  setEngineLockScreen,
+  setEnginePicture,
   setEngineWallpaper,
   type SearchSort,
 } from '@/services/backend';
@@ -126,7 +126,7 @@ export function WorkshopSearch({
                     onClick={() =>
                       void run(
                         () => setEngineWallpaper(profile!, file),
-                        'desktop',
+                        'moving',
                       )
                     }
                   />
@@ -136,7 +136,7 @@ export function WorkshopSearch({
                     onClick={async () => {
                       setWorking(id);
                       await run(
-                        () => setEngineLockScreen(profile!, file),
+                        () => setEnginePicture(profile!, 'lock', file),
                         'lock',
                       );
                       setWorking(null);

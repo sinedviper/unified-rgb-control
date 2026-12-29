@@ -1,5 +1,26 @@
 [
   {
+    "version": "0.3.3",
+    "date": "2026-12-29",
+    "changes": {
+      "en": [
+        "A theme can have a desktop picture and a moving wallpaper over it. The picture is seen whenever Wallpaper Engine does not run",
+        "The desktop picture can be taken from the moving wallpaper",
+        "Without Wallpaper Engine on the PC, its settings and the Steam Workshop are hidden"
+      ],
+      "uk": [
+        "У темі можна вибрати зображення робочого стола й окремо рухомі шпалери поверх нього. Зображення видно, коли Wallpaper Engine не запущено",
+        "Зображення робочого стола можна зробити з рухомих шпалер",
+        "Якщо Wallpaper Engine не встановлено, його налаштування та Steam Workshop приховано"
+      ],
+      "ru": [
+        "В теме можно выбрать картинку рабочего стола и отдельно движущиеся обои поверх неё. Картинка видна, когда Wallpaper Engine не запущен",
+        "Картинку рабочего стола можно сделать из движущихся обоев",
+        "Если Wallpaper Engine не установлен, его настройки и Steam Workshop скрыты"
+      ]
+    }
+  },
+  {
     "version": "0.3.2",
     "date": "2026-12-29",
     "changes": {

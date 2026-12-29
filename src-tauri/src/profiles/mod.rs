@@ -17,7 +17,7 @@ use image::{DynamicImage, ImageFormat, RgbImage, codecs::jpeg::JpegEncoder};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    desktop::{self, Desktop, Glass, Mode, Wallpaper, engine, smooth},
+    desktop::{self, Desktop, Glass, Mode, Moving, engine, smooth},
     devices::{AdapterRegistry, Device, LedCount, Lighting, Rgb, effects::ActiveEffect},
     fans::{self, curve::Curves},
     language::LanguageChoice,
@@ -178,6 +178,8 @@ pub enum Screen {
 #[serde(rename_all = "camelCase")]
 pub struct DesktopView {
     wallpaper: Option<WallpaperView>,
+    /// Covers the wallpaper as long as Wallpaper Engine runs.
+    moving: Option<WallpaperView>,
     lock_screen: Option<WallpaperView>,
     #[serde(flatten)]
     colors: WindowsColors,
@@ -568,21 +570,17 @@ impl ProfileStore {
             volume: None,
         };
         Ok(DesktopView {
-            wallpaper: desktop.wallpaper.map(|wallpaper| match wallpaper {
-                Wallpaper::Picture { file } => picture(&file),
-                Wallpaper::Engine { file, volume } => {
-                    let file = engine::locate(&file);
-                    let project = engine::read_project(&file);
-                    WallpaperView {
-                        file: file.to_string_lossy().into_owned(),
-                        preview: project
-                            .as_ref()
-                            .and_then(|p| wallpaper_thumbnail(p.preview.as_deref()?)),
-                        engine_title: Some(
-                            project.map_or("No longer installed".into(), |p| p.title),
-                        ),
-                        volume: Some(volume),
-                    }
+            wallpaper: desktop.picture.as_ref().map(picture),
+            moving: desktop.moving.map(|Moving { file, volume }| {
+                let file = engine::locate(&file);
+                let project = engine::read_project(&file);
+                WallpaperView {
+                    file: file.to_string_lossy().into_owned(),
+                    preview: project
+                        .as_ref()
+                        .and_then(|p| wallpaper_thumbnail(p.preview.as_deref()?)),
+                    engine_title: Some(project.map_or("No longer installed".into(), |p| p.title)),
+                    volume: Some(volume),
                 }
             }),
             lock_screen: desktop.lock_screen.as_ref().map(picture),
@@ -614,31 +612,30 @@ impl ProfileStore {
             return Err("This picture is no longer saved".into());
         }
         self.change_desktop(id, |desktop| match screen {
-            Screen::Desktop => {
-                desktop.wallpaper = file.map(|file| Wallpaper::Picture { file });
-            }
+            Screen::Desktop => desktop.picture = file,
             Screen::Lock => desktop.lock_screen = file,
         })
     }
 
     pub fn use_wallpaper_on_lock_screen(&self, id: u32) -> Result<(), String> {
-        match self.desktop(id)?.wallpaper {
-            Some(Wallpaper::Picture { file }) => self.set_wallpaper(id, Screen::Lock, Some(file)),
-            Some(Wallpaper::Engine { file, .. }) => self.set_engine_lock_screen(id, &file),
-            None => Err("Choose a desktop wallpaper first".into()),
+        let desktop = self.desktop(id)?;
+        match (desktop.picture, desktop.moving) {
+            (Some(file), _) => self.set_wallpaper(id, Screen::Lock, Some(file)),
+            (None, Some(moving)) => self.set_engine_picture(id, Screen::Lock, &moving.file),
+            (None, None) => Err("Choose a desktop wallpaper first".into()),
         }
     }
 
-    /// Windows can only show pictures there, so this takes one of the wallpaper
+    /// Windows itself can only show pictures, so this takes one of the wallpaper
     /// and saves it in the library.
-    pub fn set_engine_lock_screen(&self, id: u32, file: &Path) -> Result<(), String> {
+    pub fn set_engine_picture(&self, id: u32, screen: Screen, file: &Path) -> Result<(), String> {
         check_installed(file)?;
         let mut jpeg = vec![];
         JpegEncoder::new_with_quality(&mut jpeg, STILL_QUALITY)
             .encode_image(&desktop::still(file)?)
             .map_err(|e| format!("Could not save the picture: {e}"))?;
         let picture = self.library().add(&jpeg)?;
-        self.set_wallpaper(id, Screen::Lock, Some(picture))
+        self.set_wallpaper(id, screen, Some(picture))
     }
 
     pub fn library(&self) -> Library {
@@ -673,9 +670,7 @@ impl ProfileStore {
         library.remove(file, shown.as_deref())?;
         self.update(|data| {
             for Profile { desktop, .. } in &mut data.profiles {
-                if matches!(&desktop.wallpaper, Some(Wallpaper::Picture { file: f }) if f == file) {
-                    desktop.wallpaper = None;
-                }
+                desktop.picture.take_if(|f| f == file);
                 desktop.lock_screen.take_if(|f| f == file);
             }
             Ok(())
@@ -715,8 +710,7 @@ impl ProfileStore {
 
     fn profiles_with(&self, file: &str) -> Vec<String> {
         let shows = |desktop: &Desktop| {
-            desktop.lock_screen.as_deref() == Some(file)
-                || matches!(&desktop.wallpaper, Some(Wallpaper::Picture { file: f }) if f == file)
+            desktop.lock_screen.as_deref() == Some(file) || desktop.picture.as_deref() == Some(file)
         };
         self.lock()
             .profiles
@@ -731,12 +725,14 @@ impl ProfileStore {
         Some(data_url(ImageFormat::Jpeg, &jpeg))
     }
 
-    /// `file` has to be one of the installed wallpapers.
-    pub fn set_engine_wallpaper(&self, id: u32, file: PathBuf) -> Result<(), String> {
-        check_installed(&file)?;
-        self.hide_engine_wallpaper(file.clone(), false)?;
+    /// `file` has to be one of the installed wallpapers. `None` removes it.
+    pub fn set_engine_wallpaper(&self, id: u32, file: Option<PathBuf>) -> Result<(), String> {
+        if let Some(file) = &file {
+            check_installed(file)?;
+            self.hide_engine_wallpaper(file.clone(), false)?;
+        }
         self.change_desktop(id, |desktop| {
-            desktop.wallpaper = Some(Wallpaper::Engine { file, volume: 0 });
+            desktop.moving = file.map(|file| Moving { file, volume: 0 });
         })
     }
 
@@ -745,8 +741,8 @@ impl ProfileStore {
             return Err("The volume has to be between 0 and 100%".into());
         }
         self.change_desktop(id, |desktop| {
-            if let Some(Wallpaper::Engine { volume, .. }) = &mut desktop.wallpaper {
-                *volume = percent;
+            if let Some(moving) = &mut desktop.moving {
+                moving.volume = percent;
             }
         })
     }
@@ -755,10 +751,7 @@ impl ProfileStore {
     pub fn engine_volume(&self) -> Option<u8> {
         let data = self.lock();
         let active = data.profiles.iter().find(|p| Some(p.id) == data.active)?;
-        match active.desktop.wallpaper {
-            Some(Wallpaper::Engine { volume, .. }) => Some(volume),
-            _ => None,
-        }
+        Some(active.desktop.moving.as_ref()?.volume)
     }
 
     pub fn set_windows_colors(&self, id: u32, colors: WindowsColors) -> Result<(), String> {
@@ -1417,11 +1410,9 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let store = ProfileStore::load(folder.path().into());
         // As saved before there was a volume.
-        let old = r#"{"type":"engine","file":"project.json"}"#;
-        let wallpaper = serde_json::from_str(old).unwrap();
-        store
-            .change_desktop(1, |desktop| desktop.wallpaper = Some(wallpaper))
-            .unwrap();
+        let old = r#"{"wallpaper":{"type":"engine","file":"project.json"}}"#;
+        let old = serde_json::from_str(old).unwrap();
+        store.change_desktop(1, |desktop| *desktop = old).unwrap();
         assert_eq!(store.engine_volume(), None);
         store.activate(1).unwrap();
         assert_eq!(store.engine_volume(), Some(0));

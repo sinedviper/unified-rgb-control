@@ -531,6 +531,14 @@ export const texts = {
   'Choose a picture file': 'Выбрать файл картинки',
   'Do not change': 'Не менять',
   Sound: 'Звук',
+  'Desktop picture': 'Картинка рабочего стола',
+  'Moving wallpaper': 'Движущиеся обои',
+  'Same as moving wallpaper': 'Как движущиеся обои',
+  'Only the picture is shown': 'Показывается только картинка',
+  'Choose a picture too. It is seen whenever Wallpaper Engine does not run.':
+    'Выберите и картинку: она видна всегда, когда Wallpaper Engine не запущен.',
+  'The moving wallpaper of the theme covers this picture.':
+    'Эту картинку закрывают движущиеся обои темы.',
   'Same as desktop': 'Как на рабочем столе',
   'Windows look': 'Вид Windows',
   'Windows mode': 'Режим Windows',
@@ -731,6 +739,8 @@ export const errors = {
   'Choose a desktop wallpaper first': 'Сначала выберите обои рабочего стола',
   'Could not change the wallpaper: {error}':
     'Не удалось изменить обои: {error}',
+  'Could not change the moving wallpaper: {error}':
+    'Не удалось изменить движущиеся обои: {error}',
   'Could not change the lock screen: {error}':
     'Не удалось изменить экран блокировки: {error}',
   'Could not change the Windows colors: {error}':

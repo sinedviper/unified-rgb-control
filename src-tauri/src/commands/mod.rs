@@ -19,7 +19,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::{
     background::{self, Autostart},
-    desktop::{self, Desktop, Wallpaper, engine, smooth},
+    desktop::{self, Desktop, engine, smooth},
     devices::{AdapterRegistry, DeviceSnapshot, Lighting},
     fans::{self, Fans, FansView, curve::Curves},
     language::{self, BACKUP, LanguageChoice, LanguageView, PICTURES, PICTURES_AND_VIDEOS},
@@ -52,8 +52,8 @@ fn uncover_wallpaper(app: AppHandle, id: u32) {
     thread::spawn(move || {
         let store = app.state::<ProfileStore>();
         let has_picture = || {
-            let wallpaper = store.desktop(id).ok().and_then(|desktop| desktop.wallpaper);
-            store.is_active(id) && matches!(wallpaper, Some(Wallpaper::Picture { .. }))
+            let only_picture = |d: Desktop| d.picture.is_some() && d.moving.is_none();
+            store.is_active(id) && store.desktop(id).is_ok_and(only_picture)
         };
         if has_picture() {
             engine::close_after_start(has_picture);
@@ -519,16 +519,7 @@ pub fn set_saved_wallpaper(
     file: String,
 ) -> Result<(), String> {
     store.set_wallpaper(id, screen, Some(file))?;
-    show_changed_desktop(&store, id, |desktop| match screen {
-        Screen::Desktop => Desktop {
-            wallpaper: desktop.wallpaper,
-            ..Desktop::default()
-        },
-        Screen::Lock => Desktop {
-            lock_screen: desktop.lock_screen,
-            ..Desktop::default()
-        },
-    })
+    show_screen(&store, id, screen)
 }
 
 #[tauri::command(async)]
@@ -572,14 +563,26 @@ pub fn remove_profile_wallpaper(
 #[tauri::command(async)]
 pub fn use_wallpaper_on_lock_screen(store: State<'_, ProfileStore>, id: u32) -> Result<(), String> {
     store.use_wallpaper_on_lock_screen(id)?;
-    show_lock_screen(&store, id)
+    show_screen(&store, id, Screen::Lock)
 }
 
-fn show_lock_screen(store: &ProfileStore, id: u32) -> Result<(), String> {
-    show_changed_desktop(store, id, |desktop| Desktop {
-        lock_screen: desktop.lock_screen,
-        ..Desktop::default()
+fn show_screen(store: &ProfileStore, id: u32, screen: Screen) -> Result<(), String> {
+    show_changed_desktop(store, id, |desktop| match screen {
+        Screen::Desktop => Desktop {
+            picture: desktop.picture,
+            moving: desktop.moving,
+            ..Desktop::default()
+        },
+        Screen::Lock => Desktop {
+            lock_screen: desktop.lock_screen,
+            ..Desktop::default()
+        },
     })
+}
+
+#[tauri::command(async)]
+pub fn has_wallpaper_engine() -> bool {
+    engine::is_available()
 }
 
 /// `None` if Wallpaper Engine is not running.
@@ -597,28 +600,27 @@ pub fn hide_engine_wallpaper(
     store.hide_engine_wallpaper(file, hidden)
 }
 
+/// `None` removes it, which uncovers the picture of the profile.
 #[tauri::command(async)]
 pub fn set_engine_wallpaper(
     store: State<'_, ProfileStore>,
     id: u32,
-    file: PathBuf,
+    file: Option<PathBuf>,
 ) -> Result<(), String> {
     store.set_engine_wallpaper(id, file)?;
-    show_changed_desktop(&store, id, |desktop| Desktop {
-        wallpaper: desktop.wallpaper,
-        ..Desktop::default()
-    })
+    show_screen(&store, id, Screen::Desktop)
 }
 
 /// Uses a picture of the wallpaper. Takes some seconds.
 #[tauri::command(async)]
-pub fn set_engine_lock_screen(
+pub fn set_engine_picture(
     store: State<'_, ProfileStore>,
     id: u32,
+    screen: Screen,
     file: PathBuf,
 ) -> Result<(), String> {
-    store.set_engine_lock_screen(id, &file)?;
-    show_lock_screen(&store, id)
+    store.set_engine_picture(id, screen, &file)?;
+    show_screen(&store, id, screen)
 }
 
 /// Heard within a second if the profile is active, see `keep_wallpaper_volume`.

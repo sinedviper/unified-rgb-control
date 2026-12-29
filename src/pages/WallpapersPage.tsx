@@ -13,8 +13,9 @@ import { PictureSearch } from '@/features/wallpapers/PictureSearch';
 import { SavedWallpapers, TYPES } from '@/features/wallpapers/SavedWallpapers';
 import type { Target } from '@/features/wallpapers/target';
 import { SCREENS } from '@/features/wallpapers/ScreenButton';
+import { useEngine } from '@/features/wallpapers/useEngine';
 import { WorkshopSearch } from '@/features/wallpapers/WorkshopSearch';
-import { addWallpapers } from '@/services/backend';
+import { addWallpapers, getProfileDesktop } from '@/services/backend';
 import { useProfileStore } from '@/stores/profileStore';
 
 const TABS: { value: number; label: Text; search: Text }[] = [
@@ -36,7 +37,12 @@ export function WallpapersPage() {
   }, [load]);
 
   const [params, setParams] = useSearchParams();
-  const [tab, setTab] = useState(params.get('find') === 'pictures' ? 2 : 0);
+  const hasEngine = useEngine();
+  const tabs = TABS.filter(({ value }) => hasEngine || value !== 1);
+  const [chosenTab, setTab] = useState(
+    { workshop: 1, pictures: 2 }[params.get('find') ?? ''] ?? 0,
+  );
+  const tab = tabs.some(({ value }) => value === chosenTab) ? chosenTab : 0;
   const wanted = Number(params.get('theme')) || data?.active;
   const profile =
     data?.profiles.find((p) => p.id === wanted) ?? data?.profiles[0];
@@ -47,16 +53,24 @@ export function WallpapersPage() {
       setDone(null);
       const worked = await run(profile?.id ?? 'new', action);
       if (worked && screen && profile) {
-        setDone(
+        const name = screen === 'moving' ? 'Moving wallpaper' : SCREENS[screen];
+        const covered =
+          screen === 'desktop' &&
+          (await getProfileDesktop(profile.id).catch(() => null))?.moving;
+        const text =
           profile.id === data?.active
             ? t('{screen} changed and saved in {name}.', {
-                screen: t(SCREENS[screen]),
+                screen: t(name),
                 name: profile.name,
               })
             : t('{screen} saved in {name}. Apply the theme to see it.', {
-                screen: t(SCREENS[screen]),
+                screen: t(name),
                 name: profile.name,
-              }),
+              });
+        setDone(
+          covered
+            ? `${text} ${t('The moving wallpaper of the theme covers this picture.')}`
+            : text,
         );
       }
       return worked;
@@ -108,7 +122,7 @@ export function WallpapersPage() {
         <Choice
           legend={t('Where to look')}
           hideLegend
-          options={tOptions(TABS)}
+          options={tOptions(tabs)}
           value={tab}
           onChange={(next) => {
             setTab(next);
@@ -122,12 +136,14 @@ export function WallpapersPage() {
         />
         {tab === 0 && (
           <>
-            <Filter
-              label={t('Type')}
-              options={TYPES}
-              value={type}
-              onChange={setType}
-            />
+            {hasEngine && (
+              <Filter
+                label={t('Type')}
+                options={TYPES}
+                value={type}
+                onChange={setType}
+              />
+            )}
             <Button
               disabled={target.busy}
               onClick={async () => {
@@ -146,7 +162,8 @@ export function WallpapersPage() {
           key={added}
           target={target}
           text={text}
-          type={type}
+          type={hasEngine ? type : ''}
+          hasEngine={hasEngine}
           onClear={() => {
             setText('');
             setType('');

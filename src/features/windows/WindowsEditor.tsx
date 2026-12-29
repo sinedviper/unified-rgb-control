@@ -12,7 +12,7 @@ import {
   copyWallpaperToLockScreen,
   getProfileDesktop,
   removeProfileWallpaper,
-  setEngineLockScreen,
+  setEnginePicture,
   setEngineVolume,
   setEngineWallpaper,
   setProfileWindowsColors,
@@ -25,10 +25,16 @@ import {
   type WindowsScreen,
 } from '@/services/backend';
 import { useProfileStore } from '@/stores/profileStore';
+import { useEngine } from '@/features/wallpapers/useEngine';
 import { Setting } from './Setting';
 import { SmoothSettings } from './SmoothSettings';
 import { useDelayed } from './useDelayed';
-import { WallpaperDialog, type Chosen } from './WallpaperDialog';
+import {
+  PLACES,
+  WallpaperDialog,
+  type Chosen,
+  type Place,
+} from './WallpaperDialog';
 
 const FIRST_ACCENT: Rgb = [0, 120, 212];
 
@@ -52,10 +58,14 @@ const TRANSPARENCY: { value: boolean | null; label: Text }[] = [
 /** Needs a `key` per profile. */
 export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
   const { run, busy } = useProfileStore();
+  const hasEngine = useEngine();
   const [desktop, setDesktop] = useState<Desktop | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [choosing, setChoosing] = useState<WindowsScreen | null>(null);
-  const [takingPicture, setTakingPicture] = useState(false);
+  const [choosing, setChoosing] = useState<Place | null>(null);
+  /** Where the picture of a moving wallpaper goes that is being taken. */
+  const [takingPicture, setTakingPicture] = useState<WindowsScreen | null>(
+    null,
+  );
 
   const load = useCallback(async () => {
     try {
@@ -92,7 +102,7 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
   }
 
   const disabled = busy !== null;
-  const { wallpaper, lockScreen, accent, mode, transparency } = desktop;
+  const { wallpaper, moving, lockScreen, accent, mode, transparency } = desktop;
 
   async function change(action: () => Promise<unknown>) {
     saveColorsNow();
@@ -102,21 +112,24 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
     await load();
   }
 
-  /** Taking a picture for the lock screen is slow. */
-  async function changeLock(engine: boolean, action: () => Promise<unknown>) {
-    setTakingPicture(engine);
+  /** Takes a picture of a moving wallpaper. */
+  async function changeSlowly(
+    screen: WindowsScreen,
+    action: () => Promise<unknown>,
+  ) {
+    setTakingPicture(screen);
     await change(action);
-    setTakingPicture(false);
+    setTakingPicture(null);
   }
 
-  function choose(screen: WindowsScreen, { type, file }: Chosen) {
+  function choose(place: Place, { type, file }: Chosen) {
     setChoosing(null);
-    if (type === 'picture') {
-      void change(() => setSavedWallpaper(id, screen, file));
-    } else if (screen === 'desktop') {
+    if (place === 'moving') {
       void change(() => setEngineWallpaper(id, file));
+    } else if (type === 'picture') {
+      void change(() => setSavedWallpaper(id, place, file));
     } else {
-      void changeLock(true, () => setEngineLockScreen(id, file));
+      void changeSlowly(place, () => setEnginePicture(id, place, file));
     }
   }
 
@@ -130,7 +143,8 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
     <>
       {choosing && (
         <WallpaperDialog
-          screen={choosing}
+          place={choosing}
+          hasEngine={hasEngine}
           onClose={() => setChoosing(null)}
           onChoose={(chosen) => choose(choosing, chosen)}
         />
@@ -138,7 +152,7 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
 
       <div className="split">
         <div className="pictures">
-          <Picture title={t('Desktop')} wallpaper={wallpaper}>
+          <Picture title={t(PLACES.desktop)} wallpaper={wallpaper}>
             <Button
               variant="outline"
               size="sm"
@@ -148,7 +162,9 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
               {t('My wallpapers')}
             </Button>
             <Button variant="outline" size="sm" asChild>
-              <Link to={`/wallpapers?theme=${id}`}>{t('Find more')}</Link>
+              <Link to={`/wallpapers?theme=${id}&find=pictures`}>
+                {t('Find more')}
+              </Link>
             </Button>
             <Button
               variant="outline"
@@ -162,6 +178,20 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
             >
               <FolderOpen />
             </Button>
+            {hasEngine && moving && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                onClick={() =>
+                  void changeSlowly('desktop', () =>
+                    setEnginePicture(id, 'desktop', moving.file),
+                  )
+                }
+              >
+                {t('Same as moving wallpaper')}
+              </Button>
+            )}
             {wallpaper && (
               <Button
                 variant="ghost"
@@ -174,23 +204,70 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
                 {t('Do not change')}
               </Button>
             )}
-            {wallpaper?.volume != null && (
-              <div className="mt-2 w-full">
-                <Slider
-                  label={t('Sound')}
-                  value={wallpaper.volume}
-                  valueText={wallpaper.volume === 0 ? t('Off') : undefined}
-                  onChange={(volume) => {
-                    setDesktop({
-                      ...desktop,
-                      wallpaper: { ...wallpaper, volume },
-                    });
-                    saveVolume(volume);
-                  }}
-                />
-              </div>
+            {moving && !wallpaper && (
+              <p className="small muted w-full">
+                {t(
+                  'Choose a picture too. It is seen whenever Wallpaper Engine does not run.',
+                )}
+              </p>
             )}
+            {takingPicture === 'desktop' && <TakingPicture />}
           </Picture>
+
+          {/* A theme that has one can still get rid of it. */}
+          {(hasEngine || moving) && (
+            <Picture
+              title={t(PLACES.moving)}
+              wallpaper={moving}
+              empty={wallpaper ? t('Only the picture is shown') : undefined}
+            >
+              {hasEngine && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={disabled}
+                    onClick={() => setChoosing('moving')}
+                  >
+                    {t('My wallpapers')}
+                  </Button>
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to={`/wallpapers?theme=${id}&find=workshop`}>
+                      {t('Find more')}
+                    </Link>
+                  </Button>
+                </>
+              )}
+              {moving && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() =>
+                    void change(() => setEngineWallpaper(id, null))
+                  }
+                >
+                  {t('Remove')}
+                </Button>
+              )}
+              {moving?.volume != null && (
+                <div className="mt-2 w-full">
+                  <Slider
+                    label={t('Sound')}
+                    value={moving.volume}
+                    valueText={moving.volume === 0 ? t('Off') : undefined}
+                    onChange={(volume) => {
+                      setDesktop({
+                        ...desktop,
+                        moving: { ...moving, volume },
+                      });
+                      saveVolume(volume);
+                    }}
+                  />
+                </div>
+              )}
+            </Picture>
+          )}
 
           <Picture title={t('Lock screen')} wallpaper={lockScreen}>
             <Button
@@ -218,15 +295,15 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
             >
               <FolderOpen />
             </Button>
-            {wallpaper && (
+            {(wallpaper ?? moving) && (
               <Button
                 variant="outline"
                 size="sm"
                 disabled={disabled}
                 onClick={() =>
-                  void changeLock(wallpaper.engineTitle !== null, () =>
-                    copyWallpaperToLockScreen(id),
-                  )
+                  void (wallpaper
+                    ? change(() => copyWallpaperToLockScreen(id))
+                    : changeSlowly('lock', () => copyWallpaperToLockScreen(id)))
                 }
               >
                 {t('Same as desktop')}
@@ -244,11 +321,7 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
                 {t('Do not change')}
               </Button>
             )}
-            {takingPicture && (
-              <p role="status" className="muted w-full">
-                {t('Taking a picture of the wallpaper…')}
-              </p>
-            )}
+            {takingPicture === 'lock' && <TakingPicture />}
           </Picture>
         </div>
 
@@ -306,13 +379,24 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
   );
 }
 
+function TakingPicture() {
+  return (
+    <p role="status" className="muted w-full">
+      {t('Taking a picture of the wallpaper…')}
+    </p>
+  );
+}
+
 function Picture({
   title,
   wallpaper,
+  empty = t('Not changed by this theme'),
   children,
 }: {
   title: string;
   wallpaper: Wallpaper | null;
+  /** Shown without a wallpaper. */
+  empty?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -327,7 +411,7 @@ function Picture({
         ) : (
           <p className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
             <ImageOff className="size-6" strokeWidth={1.5} aria-hidden />
-            {wallpaper ? t('No preview') : t('Not changed by this theme')}
+            {wallpaper ? t('No preview') : empty}
           </p>
         )}
       </div>

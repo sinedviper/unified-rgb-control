@@ -126,8 +126,8 @@ cargo test
 - The window takes the accent color and the transparency setting of Windows. How
   translucent it is can be changed on the Settings page. Windows
   only blurs what is behind the window while it is in use. The app is always dark.
-- A profile can also change the look of Windows: the desktop picture or a Wallpaper
-  Engine wallpaper, the lock screen picture, the accent color, dark or light mode, and
+- A profile can also change the look of Windows: the desktop picture, a Wallpaper
+  Engine wallpaper that moves over it, the lock screen picture, the accent color, dark or light mode, and
   transparency. Windows offers no official way to set the last three, so they are
   written where its Settings app keeps them.
 - The Wallpapers page keeps a copy of every picture you choose, so the originals can

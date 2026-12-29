@@ -540,6 +540,14 @@ export const texts: Record<keyof typeof ruTexts, string> = {
   'Choose a picture file': 'Вибрати файл зображення',
   'Do not change': 'Не змінювати',
   Sound: 'Звук',
+  'Desktop picture': 'Зображення робочого стола',
+  'Moving wallpaper': 'Рухомі шпалери',
+  'Same as moving wallpaper': 'Як рухомі шпалери',
+  'Only the picture is shown': 'Показується лише зображення',
+  'Choose a picture too. It is seen whenever Wallpaper Engine does not run.':
+    'Виберіть і зображення: його видно щоразу, коли Wallpaper Engine не запущено.',
+  'The moving wallpaper of the theme covers this picture.':
+    'Це зображення закривають рухомі шпалери теми.',
   'Same as desktop': 'Як на робочому столі',
   'Windows look': 'Вигляд Windows',
   'Windows mode': 'Режим Windows',
@@ -741,6 +749,8 @@ export const errors: Record<keyof typeof ruErrors, string> = {
     'Спочатку виберіть шпалери робочого стола',
   'Could not change the wallpaper: {error}':
     'Не вдалося змінити шпалери: {error}',
+  'Could not change the moving wallpaper: {error}':
+    'Не вдалося змінити рухомі шпалери: {error}',
   'Could not change the lock screen: {error}':
     'Не вдалося змінити екран блокування: {error}',
   'Could not change the Windows colors: {error}':

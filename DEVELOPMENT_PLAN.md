@@ -178,7 +178,8 @@ commands/ → devices/AdapterRegistry → DeviceAdapter
 - `desktop` changes the look of Windows: `IDesktopWallpaper`, `LockScreen`, the
   registry for accent color, mode and transparency, the command line of Wallpaper
   Engine, and the settings file of Smooth 0.6.0.
-  Tried on this PC except for the lock screen, which awaits the user.
+  A profile has a picture and a moving wallpaper. The picture is set first, so that it
+  is there whenever Wallpaper Engine is not. Old profiles had one of the two.
 - `mouse` talks HID++ to the Logitech receiver on its own thread, next to OpenRGB.
 - `overlay` draws layers on display frames, `system` reads load and temperature.
 - `rgb/msi_board` sends colors on its own thread. `rgb/animation` draws its effects.

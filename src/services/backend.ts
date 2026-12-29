@@ -194,6 +194,8 @@ export interface SmoothLook {
 /** The look of Windows. Null leaves a setting as it is. */
 export interface Desktop extends WindowsColors {
   wallpaper: Wallpaper | null;
+  /** Covers the wallpaper as long as Wallpaper Engine runs. */
+  moving: Wallpaper | null;
   lockScreen: Wallpaper | null;
   smooth: SmoothLook | null;
 }
@@ -453,6 +455,11 @@ export async function copyWallpaperToLockScreen(id: number): Promise<void> {
   return invoke('use_wallpaper_on_lock_screen', { id });
 }
 
+/** Whether it is installed, running or not. */
+export async function hasWallpaperEngine(): Promise<boolean> {
+  return invoke<boolean>('has_wallpaper_engine');
+}
+
 /** Null if Wallpaper Engine is not running. */
 export async function getEngineWallpapers(): Promise<EngineWallpaper[] | null> {
   return invoke<EngineWallpaper[] | null>('get_engine_wallpapers');
@@ -465,19 +472,21 @@ export async function hideEngineWallpaper(
   return invoke('hide_engine_wallpaper', { file, hidden });
 }
 
+/** Null removes the moving wallpaper. */
 export async function setEngineWallpaper(
   id: number,
-  file: string,
+  file: string | null,
 ): Promise<void> {
   return invoke('set_engine_wallpaper', { id, file });
 }
 
 /** Uses a picture of the wallpaper. Takes some seconds. */
-export async function setEngineLockScreen(
+export async function setEnginePicture(
   id: number,
+  screen: WindowsScreen,
   file: string,
 ): Promise<void> {
-  return invoke('set_engine_lock_screen', { id, file });
+  return invoke('set_engine_picture', { id, screen, file });
 }
 
 export async function setEngineVolume(

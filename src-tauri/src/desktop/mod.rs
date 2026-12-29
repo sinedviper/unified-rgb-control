@@ -51,9 +51,12 @@ const DWM_KEY: &str = r"Software\Microsoft\Windows\DWM";
 
 /// What a profile changes. Whatever is `None` stays as it is.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(from = "SavedDesktop")]
 pub struct Desktop {
-    pub wallpaper: Option<Wallpaper>,
+    /// Name of a file in the pictures folder.
+    pub picture: Option<String>,
+    /// Covers the picture as long as Wallpaper Engine runs.
+    pub moving: Option<Moving>,
     /// Name of a file in the pictures folder.
     pub lock_screen: Option<String>,
     pub accent: Option<Rgb>,
@@ -63,18 +66,54 @@ pub struct Desktop {
     pub smooth: Option<smooth::Look>,
 }
 
+/// A wallpaper of Wallpaper Engine.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Moving {
+    /// Its `project.json`.
+    pub file: PathBuf,
+    /// In percent. Off unless the user wants to hear it.
+    #[serde(default)]
+    pub volume: u8,
+}
+
+/// Until version 0.3.2, a profile had either a picture or a moving wallpaper.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct SavedDesktop {
+    wallpaper: Option<OldWallpaper>,
+    picture: Option<String>,
+    moving: Option<Moving>,
+    lock_screen: Option<String>,
+    accent: Option<Rgb>,
+    mode: Option<Mode>,
+    transparency: Option<bool>,
+    smooth: Option<smooth::Look>,
+}
+
+#[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
-pub enum Wallpaper {
-    /// Name of a file in the pictures folder.
+enum OldWallpaper {
     Picture { file: String },
-    /// The `project.json` of a Wallpaper Engine wallpaper.
-    Engine {
-        file: PathBuf,
-        /// In percent. Off unless the user wants to hear it.
-        #[serde(default)]
-        volume: u8,
-    },
+    Engine(Moving),
+}
+
+impl From<SavedDesktop> for Desktop {
+    fn from(saved: SavedDesktop) -> Self {
+        let (picture, moving) = match saved.wallpaper {
+            Some(OldWallpaper::Picture { file }) => (Some(file), None),
+            Some(OldWallpaper::Engine(moving)) => (None, Some(moving)),
+            None => (None, None),
+        };
+        Self {
+            picture: saved.picture.or(picture),
+            moving: saved.moving.or(moving),
+            lock_screen: saved.lock_screen,
+            accent: saved.accent,
+            mode: saved.mode,
+            transparency: saved.transparency,
+            smooth: saved.smooth,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,14 +132,19 @@ pub fn apply(desktop: &Desktop, pictures: &Path) -> Vec<String> {
             problems.push(format!("Could not change the {what}: {error}"));
         }
     };
-    if let Some(wallpaper) = &desktop.wallpaper {
-        check(
-            "wallpaper",
-            match wallpaper {
-                Wallpaper::Picture { file } => set_wallpaper(&pictures.join(file)),
-                Wallpaper::Engine { file, .. } => engine::open(file),
-            },
-        );
+    if let Some(file) = &desktop.picture {
+        check("wallpaper", set_wallpaper(&pictures.join(file)));
+    }
+    let shown = match &desktop.moving {
+        Some(moving) => engine::open(&moving.file),
+        None => Err(String::new()),
+    };
+    // Otherwise the last moving wallpaper would cover the picture.
+    if shown.is_err() && desktop.picture.is_some() {
+        check("wallpaper", engine::close());
+    }
+    if desktop.moving.is_some() {
+        check("moving wallpaper", shown);
     }
     if let Some(file) = &desktop.lock_screen {
         check("lock screen", set_lock_screen(&pictures.join(file)));
@@ -179,8 +223,6 @@ fn set_wallpaper(path: &Path) -> Result<(), String> {
     if !path.exists() {
         return Err("The picture file is missing".into());
     }
-    // It would cover the picture.
-    engine::close()?;
     let path = HSTRING::from(path);
     with_com(move || {
         // SAFETY: COM is initialized and the string outlives the calls.
@@ -386,9 +428,30 @@ mod tests {
     }
 
     #[test]
+    fn reads_wallpapers_of_old_versions() {
+        let read = |json: &str| serde_json::from_str::<Desktop>(json).unwrap();
+        let old = read(r#"{"wallpaper":{"type":"picture","file":"a"},"lock_screen":"b"}"#);
+        assert_eq!(old.picture.as_deref(), Some("a"));
+        assert_eq!((old.moving, old.lock_screen.as_deref()), (None, Some("b")));
+        let old = read(r#"{"wallpaper":{"type":"engine","file":"p","volume":30}}"#);
+        assert_eq!(old.picture, None);
+        let moving = Some(Moving {
+            file: "p".into(),
+            volume: 30,
+        });
+        assert_eq!(old.moving, moving);
+        let both = Desktop {
+            picture: Some("a".into()),
+            moving,
+            ..Desktop::default()
+        };
+        assert_eq!(read(&serde_json::to_string(&both).unwrap()), both);
+    }
+
+    #[test]
     fn missing_pictures_are_reported() {
         let desktop = Desktop {
-            wallpaper: Some(Wallpaper::Picture { file: "no".into() }),
+            picture: Some("no".into()),
             lock_screen: Some("no".into()),
             ..Desktop::default()
         };
@@ -397,7 +460,7 @@ mod tests {
         assert!(apply(&Desktop::default(), folder.path()).is_empty());
     }
 
-    /// Sets the picture Windows already has. Closes a Wallpaper Engine wallpaper.
+    /// Sets the picture Windows already has.
     #[test]
     #[ignore = "changes Windows settings"]
     fn real_windows_takes_a_wallpaper() {

@@ -13,9 +13,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use super::{Data, PICTURE_EXTENSIONS, ProfileStore, valid_name};
-use crate::{
-    desktop::Wallpaper, devices::LedCount, fans::curve, overlay, wallpapers::library::is_wallpaper,
-};
+use crate::{devices::LedCount, fans::curve, overlay, wallpapers::library::is_wallpaper};
 
 const FORMAT: u32 = 1;
 const INFO: &str = "backup.json";
@@ -219,16 +217,13 @@ fn check(data: &Data) -> Result<(), String> {
         valid_name(&profile.name)?;
         overlay::check(&profile.layers)?;
         let desktop = &profile.desktop;
-        let wallpaper = match &desktop.wallpaper {
-            Some(Wallpaper::Picture { file }) => Some(file),
-            _ => None,
-        };
         let is_valid = ids.insert(profile.id)
             && profile.fans.is_none_or(|choice| data.fans.has(choice))
             && profile.crop.is_none_or(|crop| crop.is_valid())
             && desktop.smooth.as_ref().is_none_or(|look| look.is_valid())
-            && wallpaper
-                .into_iter()
+            && desktop
+                .picture
+                .iter()
                 .chain(&desktop.lock_screen)
                 .all(|file| is_wallpaper(file));
         if !is_valid {

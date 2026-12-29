@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { errorText, t } from '@/i18n';
+import { errorText, t, type Text } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import {
@@ -7,8 +7,16 @@ import {
   getSavedWallpapers,
   type EngineWallpaper,
   type SavedWallpaper,
-  type WindowsScreen,
 } from '@/services/backend';
+
+/** What is chosen. The desktop has a picture and a moving wallpaper over it. */
+export type Place = 'desktop' | 'moving' | 'lock';
+
+export const PLACES: Record<Place, Text> = {
+  desktop: 'Desktop picture',
+  moving: 'Moving wallpaper',
+  lock: 'Lock screen',
+};
 
 export type Chosen = { type: 'picture' | 'engine'; file: string };
 
@@ -20,11 +28,14 @@ interface Found {
 
 /** Lets the user pick one of the wallpapers they already have. */
 export function WallpaperDialog({
-  screen,
+  place,
+  hasEngine,
   onClose,
   onChoose,
 }: {
-  screen: WindowsScreen;
+  place: Place;
+  /** Whether Wallpaper Engine is installed. */
+  hasEngine: boolean;
   onClose: () => void;
   onChoose: (chosen: Chosen) => void;
 }) {
@@ -33,7 +44,10 @@ export function WallpaperDialog({
 
   useEffect(() => {
     let ignore = false;
-    Promise.all([getSavedWallpapers(), getEngineWallpapers()]).then(
+    Promise.all([
+      place === 'moving' ? [] : getSavedWallpapers(),
+      place === 'desktop' || !hasEngine ? [] : getEngineWallpapers(),
+    ]).then(
       ([pictures, engine]) =>
         !ignore &&
         setFound({
@@ -45,12 +59,12 @@ export function WallpaperDialog({
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [place, hasEngine]);
 
   const count = found && found.pictures.length + (found.engine?.length ?? 0);
   return (
     <Dialog
-      title={screen === 'lock' ? t('Lock screen') : t('Desktop')}
+      title={t(PLACES[place])}
       width={832}
       onClose={onClose}
       footer={
@@ -69,13 +83,16 @@ export function WallpaperDialog({
                   ? t(
                       'Wallpaper Engine is not running. Start it and open this list again to see its wallpapers.',
                     )
-                  : screen === 'lock'
-                    ? t(
-                        'The lock screen cannot move, so Wallpaper Engine wallpapers become a still picture. That takes some seconds.',
-                      )
-                    : t(
-                        'Wallpaper Engine has to be running when the theme is applied.',
-                      ),
+                  : place === 'lock' &&
+                    hasEngine &&
+                    t(
+                      'The lock screen cannot move, so Wallpaper Engine wallpapers become a still picture. That takes some seconds.',
+                    ),
+                place === 'moving' &&
+                  found.engine !== null &&
+                  t(
+                    'Wallpaper Engine has to be running when the theme is applied.',
+                  ),
               ]
                 .filter(Boolean)
                 .join(' '))}

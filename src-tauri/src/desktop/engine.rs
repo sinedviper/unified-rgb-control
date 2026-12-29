@@ -15,7 +15,9 @@ use std::{
 use serde::Deserialize;
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CMONITORS};
+use winreg::{RegKey, enums::HKEY_CURRENT_USER};
 
+const KEY: &str = r"Software\WallpaperEngine";
 const PROGRAMS: [&str; 2] = ["wallpaper64.exe", "wallpaper32.exe"];
 /// Folder of the Steam Workshop with its wallpapers.
 const WORKSHOP: &str = r"workshop\content\431960";
@@ -84,6 +86,15 @@ fn program() -> Option<PathBuf> {
             .any(|program| name.eq_ignore_ascii_case(program))
             .then(|| process.exe().map(Into::into))?
     })
+}
+
+/// Whether this PC has Wallpaper Engine, running or not.
+pub fn is_available() -> bool {
+    // It leaves its key behind when it is uninstalled, but not the program.
+    let path = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(KEY)
+        .and_then(|key| key.get_value::<String, _>("installPath"));
+    path.is_ok_and(|path| Path::new(&path).is_file()) || program().is_some()
 }
 
 /// `None` if Wallpaper Engine is not running.
@@ -257,6 +268,7 @@ mod tests {
     #[test]
     #[ignore = "needs Wallpaper Engine"]
     fn real_list() {
+        assert!(is_available());
         for wallpaper in installed().unwrap() {
             println!("{wallpaper:?}");
         }
