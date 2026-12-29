@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react';
+import { Download, RotateCcw } from 'lucide-react';
 import { errorText, t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Message } from '@/components/ui/message';
@@ -47,7 +47,9 @@ export function UpdateMessage({
       </Message>
     );
   }
-  if (postponed) return null;
+  // Nothing to decide until it is downloaded.
+  if (postponed || status.type === 'preparing') return null;
+  const isReady = status.type === 'ready';
   if (status.type === 'failed') {
     return (
       <Message
@@ -68,13 +70,17 @@ export function UpdateMessage({
   return (
     <Message
       kind="info"
-      title={t('Version {version} is available', { version })}
+      title={
+        isReady
+          ? t('Version {version} is downloaded', { version })
+          : t('Version {version} is available', { version })
+      }
       className={className}
       action={
         <>
           <Button size="sm" onClick={install}>
-            <Download />
-            {t('Update now')}
+            {isReady ? <RotateCcw /> : <Download />}
+            {isReady ? t('Restart and update') : t('Update now')}
           </Button>
           <Button
             size="sm"

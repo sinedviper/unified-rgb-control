@@ -10,11 +10,15 @@ import {
   applyProfileSmooth,
   getSmoothLook,
   setProfileSmooth,
+  type Rgb,
   type SmoothLook,
 } from '@/services/backend';
+import { mainColor } from '@/features/lamps/rig';
 import { useProfileStore } from '@/stores/profileStore';
 import { Setting } from './Setting';
 import { useDelayed } from './useDelayed';
+
+const FIRST_ACCENT: Rgb = [120, 210, 255];
 
 const THEMES: { value: SmoothLook['theme']; label: Text }[] = [
   { value: 'windows', label: 'Like Windows' },
@@ -43,13 +47,18 @@ export function SmoothSettings({
   id,
   active,
   saved,
+  accent,
 }: {
   id: number;
   active: boolean;
   saved: SmoothLook | null;
+  /** That the theme gives Windows. */
+  accent: Rgb | null;
 }) {
   const { run, busy, data } = useProfileStore();
-  const name = data?.profiles.find((p) => p.id === id)?.name;
+  const theme = data?.profiles.find((p) => p.id === id);
+  const name = theme?.name;
+  const color = accent ?? mainColor(theme?.lights ?? []) ?? FIRST_ACCENT;
   const [look, setLook] = useState(saved);
   const [current, setCurrent] = useState<SmoothLook | null>(null);
   const [save, saveNow] = useDelayed(
@@ -78,6 +87,15 @@ export function SmoothSettings({
     change({ ...look!, ...changes });
   }
 
+  /** Smooth itself takes the color from the wallpaper unless told otherwise. */
+  function withColorOfTheme(now: SmoothLook): SmoothLook {
+    if (now.accent.type !== 'wallpaper') return now;
+    return {
+      ...now,
+      accent: accent ? { type: 'windows' } : { type: 'color', color },
+    };
+  }
+
   // Smooth keeps its look until it has restarted.
   const waits =
     active && look && JSON.stringify(look) !== JSON.stringify(current);
@@ -95,7 +113,9 @@ export function SmoothSettings({
         <Switch
           label={t('Change Smooth with this theme')}
           checked={look !== null}
-          onChange={(on) => change(on ? current : null)}
+          onChange={(on) =>
+            change(on && current ? withColorOfTheme(current) : null)
+          }
         />
       </div>
 
@@ -118,10 +138,7 @@ export function SmoothSettings({
               value={look.accent.type}
               onChange={(type) =>
                 edit({
-                  accent:
-                    type === 'color'
-                      ? { type, color: [120, 210, 255] }
-                      : { type },
+                  accent: type === 'color' ? { type, color } : { type },
                 })
               }
             />

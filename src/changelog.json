@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.3.7",
+    "date": "2026-12-29",
+    "changes": {
+      "en": [
+        "Videos for the display can also be MP4, MOV and MKV, and the search has a tab for videos",
+        "Fans, fan speeds and the CPU temperature on the Gigabyte B550M AORUS ELITE AX, through Gigabyte Control Center. Allow it once on the Fans page",
+        "New versions can be downloaded in the background. Turn it on in the settings",
+        "The active theme is applied when the app starts, so that the memory gets its color back",
+        "The display has its own card on the Devices page, with buttons to restart it and to send the picture again. If it hangs, the app tries to restart it and says what else helps",
+        "Smooth is also found if its settings were never changed, and takes the color of the theme",
+        "The quick panel no longer shows old temperatures when it opens"
+      ],
+      "uk": [
+        "Відео для дисплея можуть бути й у форматах MP4, MOV і MKV, а в пошуку з’явилася вкладка з відео",
+        "Вентилятори, їхні оберти й температура процесора на платі Gigabyte B550M AORUS ELITE AX через Gigabyte Control Center. Один раз дозвольте це на сторінці «Вентилятори»",
+        "Нові версії можуть завантажуватися у фоні. Це вмикається в налаштуваннях",
+        "Активна тема застосовується під час запуску, тож пам’ять знову отримує свій колір",
+        "Дисплей має власну картку на сторінці «Пристрої» з кнопками перезапуску та повторного надсилання зображення. Якщо він зависає, застосунок пробує його перезапустити й підказує, що ще допоможе",
+        "Smooth знаходиться й тоді, коли його налаштування ще не змінювали, і бере колір теми",
+        "Швидка панель більше не показує старі температури під час відкриття"
+      ],
+      "ru": [
+        "Видео для дисплея могут быть и в форматах MP4, MOV и MKV, а в поиске появилась вкладка с видео",
+        "Вентиляторы, их обороты и температура процессора на плате Gigabyte B550M AORUS ELITE AX через Gigabyte Control Center. Один раз разрешите это на странице «Вентиляторы»",
+        "Новые версии могут загружаться в фоне. Это включается в настройках",
+        "Активная тема применяется при запуске, поэтому память снова получает свой цвет",
+        "У дисплея своя карточка на странице «Устройства» с кнопками перезапуска и повторной отправки картинки. Если он зависает, приложение пробует его перезапустить и подсказывает, что ещё поможет",
+        "Smooth находится и тогда, когда его настройки ещё не меняли, и берёт цвет темы",
+        "Быстрая панель больше не показывает старые температуры при открытии"
+      ]
+    }
+  },
+  {
     "version": "0.3.6",
     "date": "2026-12-29",
     "changes": {

@@ -8,15 +8,6 @@ import type {
   FansView,
 } from '@/services/backend';
 
-/** In the order the backend lists the fans. */
-export const FAN_SENSORS = [
-  'cpuFan',
-  'pump',
-  'sysFan1',
-  'sysFan2',
-  'sysFan3',
-] as const;
-
 export type Limits = Pick<FansView, 'fullSpeedBy' | 'maxTemperature'>;
 
 /** Moves one point as far as the rules of the backend allow. */

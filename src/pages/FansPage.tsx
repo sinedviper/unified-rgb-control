@@ -11,7 +11,7 @@ import { CommitLine } from '@/components/ui/commit-line';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Field } from '@/components/ui/field';
 import { Problems } from '@/components/ui/message';
-import { choiceKey, profileName, FAN_SENSORS } from '@/features/fans/curves';
+import { choiceKey, profileName } from '@/features/fans/curves';
 import { FanEditor } from '@/features/fans/FanEditor';
 import { HelperCard } from '@/features/fans/HelperCard';
 import { Spark } from '@/features/fans/Spark';
@@ -99,7 +99,7 @@ export function FansPage() {
         {view && (
           <EmptyState icon={Fan} title={t('Not available on this PC')}>
             {t(
-              'Fans can only be controlled on the motherboard MSI PRO B850M-A WIFI PZ.',
+              'Fans can only be controlled on the motherboards MSI PRO B850M-A WIFI PZ and Gigabyte B550M AORUS ELITE AX.',
             )}
           </EmptyState>
         )}
@@ -107,7 +107,7 @@ export function FansPage() {
     );
   }
 
-  const { fans, helper } = view;
+  const { fans, helper, program } = view;
   const profiles = view.profiles.map((profile) => ({
     ...profile,
     name: profileName(profile),
@@ -121,8 +121,8 @@ export function FansPage() {
   const key = choiceKey(open.choice);
   const ownId = open.choice.type === 'own' ? open.choice.id : null;
   const curves = draft?.curves ?? open.curves;
-  const usual =
-    profiles.find(({ choice }) => choice.type === 'balanced') ?? open;
+  const usualCurves =
+    profiles.find(({ choice }) => choice.type === 'balanced')?.curves ?? [];
 
   function newName() {
     const names = profiles.map(({ name }) => name);
@@ -136,7 +136,9 @@ export function FansPage() {
       // Only own profiles can be changed. Others give a new one.
       id: draft ? draft.id : ownId,
       name: draft?.name ?? (ownId === null ? newName() : open.name),
-      curves: curves.map((old, i) => (i === fanIndex ? curve : old)),
+      curves: (curves ?? usualCurves).map((old, i) =>
+        i === fanIndex ? curve : old,
+      ),
     });
   }
 
@@ -187,7 +189,11 @@ export function FansPage() {
               variant="ghost"
               disabled={busy}
               onClick={() =>
-                setDraft({ id: null, name: newName(), curves: open.curves })
+                setDraft({
+                  id: null,
+                  name: newName(),
+                  curves: open.curves ?? usualCurves,
+                })
               }
             >
               <Plus />
@@ -241,6 +247,7 @@ export function FansPage() {
           <Problems problems={problems} />
           <HelperCard
             state={helper}
+            program={program}
             busy={busy}
             onInstall={() => void run(() => setFanHelper(true))}
           />
@@ -257,8 +264,8 @@ export function FansPage() {
           </p>
           <fieldset className="card p-1">
             <legend className="sr-only">{t('Fan')}</legend>
-            {fans.map(({ name }, index) => {
-              const turns = readings?.[FAN_SENSORS[index]] ?? null;
+            {fans.map(({ name, sensor }, index) => {
+              const turns = readings?.[sensor] ?? null;
               return (
                 <label key={name} className="fan-row">
                   <input
@@ -272,7 +279,9 @@ export function FansPage() {
                     {name}
                   </span>
                   <span className="spark">
-                    <Spark curve={curves[index]} className="h-7.5" />
+                    {curves && (
+                      <Spark curve={curves[index]} className="h-7.5" />
+                    )}
                   </span>
                   <span className="small muted tn">
                     {turns === 0
@@ -291,7 +300,9 @@ export function FansPage() {
               <Button
                 size="sm"
                 variant="ghost"
-                title={t('The fans go back to the curves of MSI Center')}
+                title={t('The fans go back to the curves of {program}', {
+                  program,
+                })}
                 disabled={busy}
                 onClick={() => setDialog('service')}
               >
@@ -300,15 +311,23 @@ export function FansPage() {
             </div>
           )}
         </div>
-        <FanEditor
-          key={`${key} ${fanIndex} ${revision}`}
-          fan={fan}
-          curve={curves[fanIndex]}
-          usualCurve={usual.curves[fanIndex]}
-          limits={view}
-          temperature={readings?.cpuTemperature ?? null}
-          onChange={changeCurve}
-        />
+        {curves ? (
+          <FanEditor
+            key={`${key} ${fanIndex} ${revision}`}
+            fan={fan}
+            curve={curves[fanIndex]}
+            usualCurve={usualCurves[fanIndex]}
+            limits={view}
+            temperature={readings?.cpuTemperature ?? null}
+            onChange={changeCurve}
+          />
+        ) : (
+          <EmptyState icon={Fan} title={t('Set in {program}', { program })}>
+            {t(
+              'The fans follow the curves you have chosen there. Take another profile, or make your own, to control them here.',
+            )}
+          </EmptyState>
+        )}
       </div>
 
       {draft && (
@@ -348,7 +367,9 @@ export function FansPage() {
           name={open.name}
           onClose={() => setDialog(null)}
           onConfirm={async (name) => {
-            await run(() => saveFanProfile(ownId, name, open.curves));
+            await run(() =>
+              saveFanProfile(ownId, name, open.curves ?? usualCurves),
+            );
           }}
         />
       )}
@@ -374,7 +395,8 @@ export function FansPage() {
           onClose={() => setDialog(null)}
         >
           {t(
-            'The fans go back to the curves of MSI Center. Your profiles stay, and you can allow the service again later. Windows asks you to confirm.',
+            'The fans go back to the curves of {program}. Your profiles stay, and you can allow the service again later. Windows asks you to confirm.',
+            { program },
           )}
         </ConfirmDialog>
       )}

@@ -18,6 +18,7 @@ import {
   themeRig,
 } from '@/features/lamps/rig';
 import { useBatteries } from '@/features/devices/useBatteries';
+import { useFans } from '@/features/fans/useFans';
 import { DeviceLine } from '@/features/lamps/RigLamps';
 import { toHex } from '@/features/lighting/color';
 import type { DisplaySize, Profile, Readings } from '@/services/backend';
@@ -45,6 +46,7 @@ export function ThemeHero({
   const lampStates = useDeviceStore((state) => state.lampStates);
   const devices = useKnownDevices();
   const batteries = useBatteries();
+  const hasFans = useFans();
   const [over, setOver] = useState(false);
 
   const wanted = themeRig(theme.lights, devices);
@@ -120,14 +122,16 @@ export function ThemeHero({
           </p>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
-          {PARTS.map(({ tab, label, icon: Icon }) => (
-            <Button key={tab} asChild variant="outline">
-              <Link to={`/themes/${theme.id}/${tab}`} draggable={false}>
-                <Icon />
-                {t(label)}
-              </Link>
-            </Button>
-          ))}
+          {PARTS.filter(({ tab }) => hasFans || tab !== 'fans').map(
+            ({ tab, label, icon: Icon }) => (
+              <Button key={tab} asChild variant="outline">
+                <Link to={`/themes/${theme.id}/${tab}`} draggable={false}>
+                  <Icon />
+                  {t(label)}
+                </Link>
+              </Button>
+            ),
+          )}
         </div>
       </div>
     </section>

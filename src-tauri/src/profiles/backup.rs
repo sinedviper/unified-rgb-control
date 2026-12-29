@@ -207,7 +207,7 @@ fn check(data: &Data) -> Result<(), String> {
     let mut fan_profiles = HashSet::new();
     for profile in &data.fans.own {
         valid_name(&profile.name)?;
-        curve::check(&profile.curves)?;
+        curve::check_shape(&profile.curves)?;
         if !fan_profiles.insert(profile.id) {
             return Err(format!("the fan profile {} is not valid", profile.name));
         }

@@ -109,6 +109,14 @@ export const texts = {
   Error: 'Ошибка',
   'Allow memory control': 'Разрешить управлять памятью',
   'Restart the display': 'Перезапустить дисплей',
+  'Display of the cooler': 'Дисплей кулера',
+  'Windows does not see the display. Check its USB cable, or switch the PC off at the power supply for 30 seconds.':
+    'Windows не видит дисплей. Проверьте его USB-кабель или выключите ПК и его блок питания на 30 секунд.',
+  'The display does not tell when it stays black. Then restart it. If that does not help, switch the PC off at the power supply for 30 seconds.':
+    'Дисплей не сообщает, что остался чёрным. В таком случае перезапустите его. Если не поможет, выключите ПК и его блок питания на 30 секунд.',
+  'Send again': 'Отправить снова',
+  'If the display shows its own picture instead of this one':
+    'Если дисплей показывает свою заставку вместо этой картинки',
   'Restarting…': 'Перезапускается…',
   'Remove permission': 'Отозвать разрешение',
   Background: 'Фон',
@@ -118,8 +126,8 @@ export const texts = {
   'Choose the visible area': 'Выберите видимую область',
   'Use this area': 'Использовать эту область',
   'Remove picture': 'Убрать картинку',
-  'PNG, JPEG, BMP, WebP, GIF, or a WebM video of up to a minute. Sound is left out.':
-    'PNG, JPEG, BMP, WebP, GIF или видео WebM до одной минуты. Без звука.',
+  'PNG, JPEG, BMP, WebP, GIF, or an MP4, MOV or WebM video of up to a minute. Sound is left out.':
+    'PNG, JPEG, BMP, WebP, GIF или видео MP4, MOV, WebM до одной минуты. Без звука.',
   '{name}. Move it with the arrow keys.':
     '{name}. Перемещайте клавишами со стрелками.',
   'The video is long, so only the first minute is used.':
@@ -137,10 +145,22 @@ export const texts = {
   'The cooler shows this now.': 'Кулер показывает это сейчас.',
   'The cooler shows it when you apply this theme.':
     'Кулер покажет это, когда вы примените тему.',
-  'Search GIFs and pictures': 'Поиск GIF и картинок',
+  'Search videos, GIFs and pictures': 'Поиск видео, GIF и картинок',
   GIFs: 'GIF',
   Pictures: 'Картинки',
   Kind: 'Вид',
+  Videos: 'Видео',
+  'Find online': 'Найти в интернете',
+  'On this PC': 'На этом компьютере',
+  'No video wallpapers yet. Get some below.':
+    'Видеообоев пока нет. Их можно найти ниже.',
+  'More in the Steam Workshop': 'Ещё в мастерской Steam',
+  'Search videos': 'Искать видео',
+  'Choose a video and subscribe to it in Steam. When Steam has downloaded it, it appears above in full quality.':
+    'Выберите видео и подпишитесь на него в Steam. Когда Steam его скачает, оно появится выше в полном качестве.',
+  'Get in Steam: {title}': 'Получить в Steam: {title}',
+  'Windows cannot play this video. Save it as MP4 with H.264.':
+    'Windows не может воспроизвести это видео. Сохраните его как MP4 с кодеком H.264.',
   'Search GIFs': 'Искать GIF',
   Genre: 'Жанр',
   'Sort by': 'Сортировка',
@@ -150,8 +170,8 @@ export const texts = {
   Resolution: 'Разрешение',
   Size: 'Размер',
   Shape: 'Формат',
-  'Small animated previews from the Steam Workshop. They are enlarged to fill the display, so they look softer than pictures.':
-    'Маленькие анимированные эскизы из мастерской Steam. Они увеличены на весь дисплей, поэтому менее чёткие, чем картинки.',
+  'Small animated previews from the Steam Workshop, at most 256 pixels wide. They look soft on the display. Videos and pictures are sharp.':
+    'Маленькие анимированные превью из мастерской Steam, не больше 256 точек в ширину. На дисплее они нечёткие. Видео и картинки чёткие.',
   'The Steam Workshop': 'Мастерская Steam',
   'Pictures from wallhaven.cc. English words find the most.':
     'Картинки с wallhaven.cc. Больше всего находят английские слова.',
@@ -221,9 +241,10 @@ export const texts = {
   'To protect the processor, this one never runs below {minSpeed}% and always reaches 100% by {fullSpeedBy} °C.':
     'Чтобы защитить процессор, этот вентилятор никогда не опускается ниже {minSpeed}% и всегда выходит на 100% к {fullSpeedBy} °C.',
   'Runs at {minSpeed}% or more.': 'Работает на {minSpeed}% или быстрее.',
+  'Allow on the Fans page': 'Разрешить на странице «Вентиляторы»',
   'Allow fan control': 'Разрешить управление вентиляторами',
-  'MSI Center only lets administrators change the fans and read their speeds. The app installs a small Windows service for this, which accepts nothing but safe fan curves. Windows asks for your permission once.':
-    'MSI Center разрешает менять вентиляторы и читать их скорость только администраторам. Для этого приложение установит небольшую службу Windows, которая принимает только безопасные кривые. Windows один раз спросит вашего разрешения.',
+  '{program} only lets administrators change the fans and read their speeds. The app installs a small Windows service for this, which accepts nothing but safe fan curves. Windows asks for your permission once.':
+    '{program} разрешает менять вентиляторы и читать их скорость только администраторам. Для этого приложение установит небольшую службу Windows, которая принимает только безопасные кривые. Windows один раз спросит вашего разрешения.',
   'The fan service does not answer': 'Служба вентиляторов не отвечает',
   'Installing it again usually helps. Windows asks for your permission.':
     'Обычно помогает повторная установка. Windows спросит вашего разрешения.',
@@ -233,15 +254,15 @@ export const texts = {
     'Скорость вентиляторов и температура процессора появятся только после этого. Windows спросит вашего разрешения.',
   Update: 'Обновить',
   'Working…': 'Выполняется…',
-  'Fans can only be controlled on the motherboard MSI PRO B850M-A WIFI PZ.':
-    'Управлять вентиляторами можно только на материнской плате MSI PRO B850M-A WIFI PZ.',
+  'Fans can only be controlled on the motherboards MSI PRO B850M-A WIFI PZ and Gigabyte B550M AORUS ELITE AX.':
+    'Управлять вентиляторами можно только на материнских платах MSI PRO B850M-A WIFI PZ и Gigabyte B550M AORUS ELITE AX.',
   'Do not change the fans': 'Не менять вентиляторы',
   'Choose the fan profile that {name} turns on when you apply it.':
     'Выберите профиль вентиляторов, который включает тема «{name}», когда вы её применяете.',
   'Fan profile of this theme': 'Профиль вентиляторов этой темы',
   'The profile in use stays.': 'Остаётся текущий профиль.',
-  'The five lines are {names}. Change the curves on the {page}.':
-    'Пять линий: {names}. Изменить кривые можно на {page}.',
+  'The lines are {names}. Change the curves on the {page}.':
+    'Линии: {names}. Изменить кривые можно на {page}.',
   'Fans page': 'странице «Вентиляторы»',
   'Not available on this PC': 'Недоступно на этом ПК',
   'My fans': 'Мои вентиляторы',
@@ -259,8 +280,12 @@ export const texts = {
   'processor now': 'процессор сейчас',
   Fan: 'Вентилятор',
   'Fan service is ready': 'Служба вентиляторов готова',
-  'The fans go back to the curves of MSI Center':
-    'Вентиляторы вернутся к кривым MSI Center',
+  'Set in {program}': 'Задано в {program}',
+  'The fans follow the curves you have chosen there. Take another profile, or make your own, to control them here.':
+    'Вентиляторы следуют кривым, которые вы выбрали там. Чтобы управлять ими здесь, возьмите другой профиль или создайте свой.',
+  'The curves set in {program}.': 'Кривые, заданные в {program}.',
+  'The fans go back to the curves of {program}':
+    'Вентиляторы вернутся к кривым {program}',
   'Profile name': 'Название профиля',
   Discard: 'Отменить изменения',
   'Save and use': 'Сохранить и включить',
@@ -268,8 +293,8 @@ export const texts = {
     'Темы с этим профилем больше не будут менять вентиляторы. Это действие нельзя отменить.',
   'Remove the fan service?': 'Удалить службу вентиляторов?',
   'Remove service': 'Удалить службу',
-  'The fans go back to the curves of MSI Center. Your profiles stay, and you can allow the service again later. Windows asks you to confirm.':
-    'Вентиляторы вернутся к кривым MSI Center. Ваши профили останутся, а службу можно будет разрешить снова. Windows попросит подтверждения.',
+  'The fans go back to the curves of {program}. Your profiles stay, and you can allow the service again later. Windows asks you to confirm.':
+    'Вентиляторы вернутся к кривым {program}. Ваши профили останутся, а службу можно будет разрешить снова. Windows попросит подтверждения.',
   Off: 'Выключено',
   On: 'Включено',
   'Turn on': 'Включить',
@@ -428,6 +453,11 @@ export const texts = {
     'Не удалось установить версию {version}',
   'Version {version} is available': 'Доступна версия {version}',
   'Version {version} is available.': 'Доступна версия {version}.',
+  'Download updates in the background': 'Скачивать обновления в фоне',
+  'The app only asks to restart once a new version is downloaded.':
+    'Приложение попросит только перезапуск, когда новая версия уже скачана.',
+  'Version {version} is downloaded': 'Версия {version} скачана',
+  'Restart and update': 'Перезапустить и обновить',
   'Update now': 'Обновить сейчас',
   Later: 'Позже',
   'Looking for a new version…': 'Поиск новой версии…',
@@ -804,6 +834,23 @@ export const errors = {
   'MSI Center refused to change {name}': 'MSI Center отказался изменить {name}',
   'MSI Center did not answer': 'MSI Center не ответил',
   'The service of MSI Center is not running': 'Служба MSI Center не запущена',
+  'Gigabyte Control Center could not be reached: {error}':
+    'Не удалось связаться с Gigabyte Control Center: {error}',
+  'Gigabyte Control Center did not answer':
+    'Gigabyte Control Center не ответил',
+  'Gigabyte Control Center lists other fans than expected':
+    'Gigabyte Control Center показывает другие вентиляторы, чем ожидалось',
+  'Gigabyte Control Center does not know the temperature of the processor':
+    'Gigabyte Control Center не знает температуру процессора',
+  'Gigabyte Control Center uses an unknown fan curve':
+    'В Gigabyte Control Center стоит неизвестная кривая вентилятора',
+  'Gigabyte Control Center did not take the fan curves':
+    'Gigabyte Control Center не принял кривые вентиляторов',
+  'The fan curves of Gigabyte could not be stored: {error}':
+    'Не удалось сохранить кривые Gigabyte: {error}',
+  'This fan profile was made for another motherboard':
+    'Этот профиль вентиляторов создан для другой материнской платы',
+  'The fan curves are not valid': 'Кривые вентиляторов неверны',
   'MSI Center could not be reached: {error}':
     'Не удалось связаться с MSI Center: {error}',
   'The sensors of MSI Center could not be read: {error}':
@@ -818,6 +865,8 @@ export const errors = {
   'This mouse light does not exist': 'Такой подсветки мыши нет',
   'The mouse was not found': 'Мышь не найдена',
   'These mouse settings are not valid': 'Эти настройки мыши неверны',
+  'The display hangs. Quit the app, shut the PC down and switch off its power supply for 30 seconds.':
+    'Дисплей завис. Выйдите из приложения, выключите ПК и его блок питания на 30 секунд.',
   'Lost the connection to the display: {error}':
     'Потеряна связь с дисплеем: {error}',
   'The display did not restart': 'Дисплей не перезапустился',

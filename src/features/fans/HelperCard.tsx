@@ -9,7 +9,7 @@ const TEXTS: Record<
 > = {
   missing: {
     title: 'Allow fan control',
-    text: 'MSI Center only lets administrators change the fans and read their speeds. The app installs a small Windows service for this, which accepts nothing but safe fan curves. Windows asks for your permission once.',
+    text: '{program} only lets administrators change the fans and read their speeds. The app installs a small Windows service for this, which accepts nothing but safe fan curves. Windows asks for your permission once.',
     action: 'Allow fan control',
   },
   stopped: {
@@ -26,10 +26,12 @@ const TEXTS: Record<
 
 export function HelperCard({
   state,
+  program,
   busy,
   onInstall,
 }: {
   state: FansView['helper'];
+  program: string;
   busy: boolean;
   onInstall: () => void;
 }) {
@@ -45,7 +47,7 @@ export function HelperCard({
         </Button>
       }
     >
-      {t(text)}
+      {t(text, { program })}
     </Message>
   );
 }

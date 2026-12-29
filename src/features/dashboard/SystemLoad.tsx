@@ -6,10 +6,12 @@ import {
   MemoryStick,
   type LucideIcon,
 } from 'lucide-react';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { formatNumber, t, tName } from '@/i18n';
 import {
   getDisks,
+  getFans,
   getSystemInfo,
   type Disk,
   type Readings,
@@ -49,12 +51,26 @@ const FANS = [
 
 export function SystemLoad({ readings }: { readings: Readings | null }) {
   const [info, setInfo] = useState<SystemInfo | null>(null);
+  const hasFans = useFans();
+  /** The temperature needs a permission that was not given yet. */
+  const [needsHelper, setNeedsHelper] = useState(false);
   const [disks, setDisks] = useState<Disk[]>([]);
 
   useEffect(() => {
     let ignore = false;
     getSystemInfo().then(
       (loaded) => !ignore && setInfo(loaded),
+      (reason: unknown) => console.error(reason),
+    );
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let ignore = false;
+    getFans().then(
+      ({ helper }) => !ignore && setNeedsHelper(helper === 'missing'),
       (reason: unknown) => console.error(reason),
     );
     return () => {
@@ -76,6 +92,9 @@ export function SystemLoad({ readings }: { readings: Readings | null }) {
 
   const temperature = (value: number | null | undefined) =>
     value == null ? null : `${value} °C`;
+  // Both come from the same program, so without it there is no temperature.
+  const noTemperature =
+    (!hasFans || needsHelper) && readings?.cpuTemperature == null;
   const percent = (value: number | null | undefined) =>
     value == null ? null : `${value}%`;
 
@@ -85,10 +104,26 @@ export function SystemLoad({ readings }: { readings: Readings | null }) {
         icon={Cpu}
         title={t('Processor')}
         name={info?.cpu}
-        value={readings?.cpuTemperature ?? null}
-        unit="°C"
+        value={
+          (noTemperature ? readings?.cpuLoad : readings?.cpuTemperature) ?? null
+        }
+        unit={noTemperature ? '%' : '°C'}
+        caption={noTemperature ? t('in use') : undefined}
         meter={readings?.cpuLoad}
-        rows={[[t('Load'), percent(readings?.cpuLoad)]]}
+        rows={
+          !noTemperature
+            ? [[t('Load'), percent(readings?.cpuLoad)]]
+            : needsHelper
+              ? [
+                  [
+                    t('Temperature'),
+                    <Link key="allow" to="/fans" className="underline">
+                      {t('Allow on the Fans page')}
+                    </Link>,
+                  ],
+                ]
+              : []
+        }
       />
       <Metric
         icon={Gpu}
@@ -183,7 +218,7 @@ function DiskMetric({
 }
 
 /** A name and what is known about it. */
-type Row = [string, string | null];
+type Row = [string, ReactNode];
 
 function Metric({
   icon: Icon,
@@ -240,3 +275,4 @@ function Metric({
     </div>
   );
 }
+import { useFans } from '@/features/fans/useFans';

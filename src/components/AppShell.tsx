@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { t } from '@/i18n';
+import { useFans } from '@/features/fans/useFans';
 import { ApplyMessage } from '@/features/profiles/ApplyMessage';
 import { UnsavedLights } from '@/features/profiles/UnsavedLights';
 import { Updates } from '@/features/updates/Updates';
@@ -25,13 +26,16 @@ const NAV_ITEMS = [
 
 export function AppShell() {
   const { pathname } = useLocation();
+  const hasFans = useFans();
   return (
     <div className="app">
       <TitleBar />
       <nav aria-label={t('Pages')} className="rail">
-        {NAV_ITEMS.map(({ label, ...item }) => (
-          <NavItem key={item.to} label={t(label)} {...item} />
-        ))}
+        {NAV_ITEMS.filter(({ to }) => hasFans || to !== '/fans').map(
+          ({ label, ...item }) => (
+            <NavItem key={item.to} label={t(label)} {...item} />
+          ),
+        )}
         <span className="flex-1" />
         <NavItem to="/settings" label={t('Settings')} icon={Settings} />
       </nav>

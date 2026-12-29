@@ -1,6 +1,7 @@
 //! Ocypus Sigma L24 Pro LCD, a serial device that shows a stream of pictures.
 
 mod protocol;
+mod readings;
 mod sleep;
 
 use std::{
@@ -11,7 +12,10 @@ use std::{
 
 use serde::Serialize;
 use serialport::{ClearBuffer, SerialPort, SerialPortType};
-use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN};
+use windows::Win32::{
+    Foundation::ERROR_SEM_TIMEOUT,
+    UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN},
+};
 
 use protocol::DisplayInfo;
 
@@ -32,6 +36,14 @@ const RESEND_INTERVAL: Duration = Duration::from_millis(100);
 const KEEP_ALIVE_INTERVAL: Duration = Duration::from_millis(1500);
 /// How often system readings on the display are updated.
 const READING_INTERVAL: Duration = Duration::from_secs(1);
+/// After a longer break the display may not listen any more.
+const MAX_BREAK: Duration = Duration::from_secs(1);
+/// A display that has just come back on USB answers before it takes pictures.
+const AFTER_ARRIVAL: Duration = Duration::from_secs(4);
+/// The vendor software waits this long after every picture.
+const AFTER_PICTURE: Duration = Duration::from_millis(33);
+/// Pictures of an animation that may be left out to keep up its speed.
+const MAX_SKIPPED: usize = 3;
 const RETRY_INTERVAL: Duration = Duration::from_secs(3);
 /// The display may take this long to accept a frame.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(3);
@@ -39,6 +51,9 @@ const WRITE_TIMEOUT: Duration = Duration::from_secs(3);
 const STOP_TIMEOUT: Duration = Duration::from_secs(4);
 /// Windows does not wait longer before it sleeps.
 const PAUSE_TIMEOUT: Duration = Duration::from_millis(1800);
+const HANGS: &str = "The display hangs. Quit the app, shut the PC down and switch off its power supply for 30 seconds.";
+/// A display that took pictures for so long did not hang.
+const WORKS_AFTER: Duration = Duration::from_secs(60);
 const BRIGHTNESS: u8 = 100;
 /// Pictures shown before a restart, because the display ignores it otherwise.
 const BEFORE_RESTART: Duration = Duration::from_secs(4);
@@ -85,6 +100,10 @@ struct State {
     paused: bool,
     quitting: bool,
     restart: Restart,
+    /// Connect again, although nothing seems wrong.
+    reconnect: bool,
+    /// The display was not on USB at the last attempt.
+    was_missing: bool,
     error: Option<String>,
 }
 
@@ -185,6 +204,16 @@ impl Lcd {
         }
     }
 
+    /// For a display that shows its own content although pictures are sent. It
+    /// does not tell, so only the user can notice.
+    pub fn reconnect(&self) {
+        let mut state = self.shared.lock();
+        state.reconnect = true;
+        state.error = None;
+        state.revision += 1;
+        self.shared.changed.notify_all();
+    }
+
     /// Ends the pictures before the PC sleeps, and keeps what to show afterwards.
     fn pause(&self) {
         self.set_paused(true);
@@ -243,6 +272,8 @@ impl Lcd {
 }
 
 fn run(shared: &Shared) {
+    // Whether a hanging display was restarted since it last worked.
+    let mut tried = false;
     loop {
         let revision = {
             let mut state = shared
@@ -253,6 +284,7 @@ fn run(shared: &Shared) {
                 .unwrap_or_else(|e| e.into_inner());
             state.streaming = true;
             state.doing = "connecting";
+            state.reconnect = false;
             state.revision
         };
         if shared.lock().wants_restart() {
@@ -267,7 +299,19 @@ fn run(shared: &Shared) {
             shared.changed.notify_all();
             continue;
         }
-        let result = stream(shared);
+        let start = Instant::now();
+        let mut result = stream(shared);
+        if start.elapsed() > WORKS_AFTER {
+            tried = false;
+        }
+        if !tried && result.as_ref().is_err_and(|message| message == HANGS) {
+            tried = true;
+            log::info!("display: hangs, restarting it");
+            match restart(shared) {
+                Ok(()) => result = Ok(()),
+                Err(message) => log::warn!("display: no restart: {message}"),
+            }
+        }
         shared.lock().streaming = false;
         shared.changed.notify_all();
         if let Err(message) = result {
@@ -348,7 +392,7 @@ impl Playback {
             if overlay::need_msi_center(layers) {
                 live::want();
             }
-            let readings = system::readings();
+            let readings = readings::latest();
             if readings != overlay.readings {
                 overlay.readings = readings;
                 overlay.frame = None;
@@ -379,11 +423,25 @@ impl Playback {
 }
 
 fn lost(error: std::io::Error) -> String {
+    // It is on USB, but takes no data any more. Only cutting its power helped.
+    if error.raw_os_error() == Some(ERROR_SEM_TIMEOUT.0 as i32) {
+        log::warn!("display: {error}");
+        return HANGS.into();
+    }
     format!("Lost the connection to the display: {error}")
 }
 
 /// Opens the display and checks that it is a supported model.
 fn connect(shared: &Shared) -> Result<(Box<dyn SerialPort>, DisplayInfo), String> {
+    if find_port().is_none() {
+        shared.lock().was_missing = true;
+    } else if std::mem::take(&mut shared.lock().was_missing) {
+        log::info!("display: has just arrived, waiting");
+        // Not longer than there is something to show.
+        let _ = shared
+            .changed
+            .wait_timeout_while(shared.lock(), AFTER_ARRIVAL, |s| s.wanted().is_some());
+    }
     let mut port = open()?;
     thread::sleep(Duration::from_millis(500));
     protocol::reset(&mut port).map_err(lost)?;
@@ -406,27 +464,41 @@ fn restart(shared: &Shared) -> Result<(), String> {
     let (mut port, info) = connect(shared)?;
     shared.lock().doing = "restarting";
     protocol::set_brightness(&mut port, BRIGHTNESS).map_err(lost)?;
-    let black = image::RgbImage::new(info.width, info.height);
-    let frame = protocol::encode_frame(&black).map_err(|e| e.to_string())?;
-    let start = Instant::now();
-    let mut started: Option<Instant> = None;
-    while start.elapsed() < BEFORE_RESTART {
-        if started.is_none_or(|time| time.elapsed() >= KEEP_ALIVE_INTERVAL) {
-            protocol::start_stream(&mut port).map_err(lost)?;
-            started = Some(Instant::now());
-        }
-        std::io::Write::write_all(&mut port, &frame).map_err(lost)?;
-        thread::sleep(RESEND_INTERVAL);
+    if let Err(message) = show_black(&mut port, &info) {
+        // A hanging display takes no pictures, but maybe still short commands.
+        log::warn!("display: restarting without a picture: {message}");
+        drop(port);
+        (port, _) = connect(shared)?;
+        protocol::start_stream(&mut port).map_err(lost)?;
+        thread::sleep(protocol::PAUSE);
     }
     protocol::restart(&mut port).map_err(lost)?;
     // The display cannot leave USB properly while the port is open.
     thread::sleep(RESEND_INTERVAL);
     drop(port);
     if wait_for_port(false) && wait_for_port(true) {
+        shared.lock().was_missing = true;
         Ok(())
     } else {
         Err("The display did not restart".into())
     }
+}
+
+/// The display ignores a restart unless it has just shown pictures.
+fn show_black(port: &mut Box<dyn SerialPort>, info: &DisplayInfo) -> Result<(), String> {
+    let black = image::RgbImage::new(info.width, info.height);
+    let frame = protocol::encode_frame(&black).map_err(|e| e.to_string())?;
+    let start = Instant::now();
+    let mut started: Option<Instant> = None;
+    while start.elapsed() < BEFORE_RESTART {
+        if started.is_none_or(|time| time.elapsed() >= KEEP_ALIVE_INTERVAL) {
+            protocol::start_stream(port).map_err(lost)?;
+            started = Some(Instant::now());
+        }
+        std::io::Write::write_all(port, &frame).map_err(lost)?;
+        thread::sleep(RESEND_INTERVAL);
+    }
+    Ok(())
 }
 
 /// Whether the display was found, or was gone, in time.
@@ -455,10 +527,16 @@ fn stream(shared: &Shared) -> Result<(), String> {
     let mut playing: Option<(u64, Playback)> = None;
     let mut next_frame = Instant::now();
     let mut started: Option<Instant> = None;
+    let mut sent: Option<Instant> = None;
     loop {
         let (picture, layers, revision) = {
             let mut state = shared.lock();
             state.doing = "preparing a picture";
+            if state.reconnect {
+                log::info!("display: connecting again");
+                drop(state);
+                return protocol::reset(&mut port).map_err(lost);
+            }
             (
                 state.wanted().cloned(),
                 state.layers.clone(),
@@ -467,7 +545,8 @@ fn stream(shared: &Shared) -> Result<(), String> {
         };
         let Some(picture) = picture else {
             let quitting = {
-                let state = shared.lock();
+                let mut state = shared.lock();
+                state.doing = "ending the pictures";
                 if state.wants_restart() {
                     return Ok(());
                 }
@@ -489,9 +568,14 @@ fn stream(shared: &Shared) -> Result<(), String> {
             continue;
         };
         if next_frame <= Instant::now() {
-            // Slows down instead of rushing when the display cannot keep up.
-            next_frame =
-                (next_frame + playback.advance(info.width, info.height)?).max(Instant::now());
+            for _ in 0..=MAX_SKIPPED {
+                next_frame += playback.advance(info.width, info.height)?;
+                if next_frame > Instant::now() {
+                    break;
+                }
+            }
+            // Slows down instead of rushing when that is not enough.
+            next_frame = next_frame.max(Instant::now());
         }
         playback.update_overlay(&layers);
         let frame = playback.frame()?;
@@ -503,14 +587,21 @@ fn stream(shared: &Shared) -> Result<(), String> {
             }
             state.doing = "sending a picture";
         }
+        if let Some(time) = sent.filter(|time| time.elapsed() > MAX_BREAK) {
+            log::info!("display: no picture for {:?}", time.elapsed());
+            protocol::reset(&mut port).map_err(lost)?;
+            thread::sleep(protocol::PAUSE);
+            started = None;
+        }
         if started.is_none_or(|time| time.elapsed() >= KEEP_ALIVE_INTERVAL) {
             protocol::start_stream(&mut port).map_err(lost)?;
             started = Some(Instant::now());
         }
         std::io::Write::write_all(&mut port, frame).map_err(lost)?;
+        sent = Some(Instant::now());
         shared.lock().error = None;
         let until_next = next_frame.saturating_duration_since(Instant::now());
-        shared.wait(revision, until_next.min(RESEND_INTERVAL));
+        shared.wait(revision, until_next.clamp(AFTER_PICTURE, RESEND_INTERVAL));
     }
 }
 
@@ -604,6 +695,21 @@ mod tests {
         assert!(!lcd.shared.lock().streaming);
         assert!(start.elapsed() < STOP_TIMEOUT);
         worker.join().unwrap();
+    }
+
+    #[test]
+    fn reconnecting_keeps_the_picture() {
+        let lcd = Lcd {
+            shared: Arc::default(),
+        };
+        lcd.show(Some(Content {
+            picture: Picture::Still(image::RgbImage::new(64, 48)),
+            crop: None,
+            layers: vec![],
+        }));
+        lcd.reconnect();
+        let state = lcd.shared.lock();
+        assert!(state.reconnect && state.wanted().is_some());
     }
 
     #[test]
@@ -769,5 +875,32 @@ mod tests {
         lcd.stop();
         assert!(!lcd.shared.lock().streaming);
         assert!(wait_for_port(false) && wait_for_port(true));
+    }
+
+    /// Quits and starts again at once, as an update does. Every round has its own
+    /// color, and the display must not show its own content for long.
+    #[test]
+    #[ignore = "needs the display"]
+    fn real_display_survives_quick_starts() {
+        for (name, color) in [
+            ("red", [255, 0, 0]),
+            ("green", [0, 255, 0]),
+            ("blue", [0, 0, 255]),
+        ] {
+            let lcd = Lcd::start();
+            lcd.show(Some(Content {
+                picture: Picture::Still(image::RgbImage::from_pixel(640, 480, image::Rgb(color))),
+                crop: None,
+                layers: vec![],
+            }));
+            for _ in 0..20 {
+                thread::sleep(Duration::from_secs(1));
+                let state = lcd.shared.lock();
+                println!("{name}: {} {:?}", state.doing, state.error);
+            }
+            let start = Instant::now();
+            lcd.stop();
+            println!("{name}: quit after {:?}", start.elapsed());
+        }
     }
 }

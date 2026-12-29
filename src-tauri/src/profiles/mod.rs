@@ -72,7 +72,12 @@ struct Profile {
 struct Data {
     profiles: Vec<Profile>,
     active: Option<u32>,
+    #[serde(default)]
     apply_on_start: bool,
+    /// Whether `apply_on_start` was turned on for a file from before 0.3.7. Older
+    /// versions need all the fields they know, so none may be renamed.
+    #[serde(default)]
+    start_turned_on: bool,
     /// Wallpaper Engine wallpapers the user does not want to see in lists.
     #[serde(default)]
     hidden_wallpapers: BTreeSet<PathBuf>,
@@ -88,6 +93,18 @@ struct Data {
     glass: Glass,
     #[serde(default)]
     language: LanguageChoice,
+    #[serde(default)]
+    background_updates: bool,
+}
+
+impl Data {
+    /// The memory and the display lose what they show when the app ends, so it
+    /// was wrong that this used to be off. Turned on once for everyone.
+    fn turn_start_on(mut self) -> Self {
+        self.apply_on_start |= !self.start_turned_on;
+        self.start_turned_on = true;
+        self
+    }
 }
 
 impl Default for Data {
@@ -118,13 +135,15 @@ impl Default for Data {
                 theme(4, "Minimal White", [255, 255, 255], 35),
             ],
             active: None,
-            apply_on_start: false,
+            apply_on_start: true,
+            start_turned_on: true,
             hidden_wallpapers: BTreeSet::new(),
             mouse: None,
             led_counts: None,
             fans: fans::Settings::default(),
             glass: Glass::default(),
             language: LanguageChoice::default(),
+            background_updates: false,
         }
     }
 }
@@ -241,13 +260,15 @@ impl ProfileStore {
     pub fn load(folder: PathBuf) -> Self {
         let file = folder.join("profiles.json");
         let data = match fs::read(&file) {
-            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|error| {
-                log::error!("profiles.json is damaged, using defaults: {error}");
-                if let Err(error) = fs::rename(&file, folder.join("profiles.damaged.json")) {
-                    log::error!("could not keep the damaged file: {error}");
-                }
-                Data::default()
-            }),
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map(Data::turn_start_on)
+                .unwrap_or_else(|error| {
+                    log::error!("profiles.json is damaged, using defaults: {error}");
+                    if let Err(error) = fs::rename(&file, folder.join("profiles.damaged.json")) {
+                        log::error!("could not keep the damaged file: {error}");
+                    }
+                    Data::default()
+                }),
             Err(_) => Data::default(),
         };
         Self {
@@ -378,6 +399,17 @@ impl ProfileStore {
         })
     }
 
+    pub fn background_updates(&self) -> bool {
+        self.lock().background_updates
+    }
+
+    pub fn set_background_updates(&self, enabled: bool) -> Result<(), String> {
+        self.update(|data| {
+            data.background_updates = enabled;
+            Ok(())
+        })
+    }
+
     pub fn glass(&self) -> Glass {
         self.lock().glass
     }
@@ -411,7 +443,7 @@ impl ProfileStore {
         curves: Curves,
     ) -> Result<u32, String> {
         let name = valid_name(name)?;
-        fans::curve::check(&curves)?;
+        fans::curve::check_shape(&curves)?;
         self.update(|data| {
             let own = &mut data.fans.own;
             let id = match id {
@@ -1111,7 +1143,7 @@ fn thumbnail(
     jpeg_url(&image).ok()
 }
 
-fn wallpaper_thumbnail(path: &Path) -> Option<String> {
+pub fn wallpaper_thumbnail(path: &Path) -> Option<String> {
     Some(data_url(ImageFormat::Jpeg, &picture::thumbnail(path)?))
 }
 
@@ -1518,5 +1550,21 @@ mod tests {
         let store = ProfileStore::load(folder.path().into());
         assert_eq!(store.view(DISPLAY, &Readings::default()).profiles.len(), 4);
         assert!(folder.path().join("profiles.damaged.json").exists());
+    }
+
+    #[test]
+    fn older_versions_can_read_the_file_and_the_start_is_turned_on_once() {
+        let json = serde_json::to_string(&Data::default()).unwrap();
+        assert!(json.contains(r#""apply_on_start":true"#));
+        let old = json
+            .replace(r#""apply_on_start":true"#, r#""apply_on_start":false"#)
+            .replace(r#""start_turned_on":true"#, r#""start_turned_on":false"#);
+        let data = serde_json::from_str::<Data>(&old).unwrap().turn_start_on();
+        assert!(data.apply_on_start);
+        let off = Data {
+            apply_on_start: false,
+            ..data
+        };
+        assert!(!off.turn_start_on().apply_on_start);
     }
 }

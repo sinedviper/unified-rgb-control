@@ -15,6 +15,7 @@ use tauri_plugin_autostart::ManagerExt;
 use crate::{
     desktop::{self, WindowLook},
     devices::AdapterRegistry,
+    fans::live,
     language::{self, Shown},
     mouse::Mouse,
     ocypus::Lcd,
@@ -83,15 +84,16 @@ pub fn set_up(app: &App) -> tauri::Result<()> {
             "quit" => app.exit(0),
             _ => {}
         })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
+        .on_tray_icon_event(|tray, event| match event {
+            // The sensors need a moment to start, so that they are ready when
+            // the panel opens.
+            TrayIconEvent::Enter { .. } => live::want(),
+            TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
                 ..
-            } = event
-            {
-                panel::toggle(tray.app_handle());
-            }
+            } => panel::toggle(tray.app_handle()),
+            _ => {}
         });
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());

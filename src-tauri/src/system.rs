@@ -1,6 +1,6 @@
 //! Load and temperature of the PC, as far as Windows and the NVIDIA driver tell
 //! them without administrator rights. The temperature of the CPU and the fan
-//! speeds come from MSI Center, see `fans::live`.
+//! speeds come from the program of the motherboard, see `fans::live`.
 
 mod disks;
 mod smbios;
@@ -15,7 +15,10 @@ use serde::Serialize;
 use sysinfo::{MINIMUM_CPU_UPDATE_INTERVAL, System};
 use windows::Win32::{Foundation::FILETIME, System::Threading::GetSystemTimes};
 
-use crate::fans::live;
+use crate::fans::{
+    board::{FanSensor, board},
+    live,
+};
 pub use disks::Disk;
 use smbios::Hardware;
 
@@ -156,14 +159,17 @@ impl Monitor {
         if let Some(sensors) = live::sensors() {
             let readings = &mut self.readings;
             readings.cpu_temperature = sensors.cpu_temperature;
-            // In the order of `fans::curve::HEADERS`.
-            [
-                readings.cpu_fan,
-                readings.pump,
-                readings.sys_fan_1,
-                readings.sys_fan_2,
-                readings.sys_fan_3,
-            ] = sensors.speeds.map(Some);
+            let headers = board().map_or(&[][..], |board| board.headers);
+            for (header, speed) in headers.iter().zip(sensors.speeds) {
+                let reading = match header.sensor {
+                    FanSensor::CpuFan => &mut readings.cpu_fan,
+                    FanSensor::Pump => &mut readings.pump,
+                    FanSensor::SysFan1 => &mut readings.sys_fan_1,
+                    FanSensor::SysFan2 => &mut readings.sys_fan_2,
+                    FanSensor::SysFan3 => &mut readings.sys_fan_3,
+                };
+                *reading = Some(speed);
+            }
         }
         self.read_at = Instant::now();
     }

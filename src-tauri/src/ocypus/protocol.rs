@@ -24,7 +24,7 @@ const RESTART: u8 = 0x01;
 /// Goes back to what the display shows by itself.
 const STAND_BY: u8 = 0x14;
 /// Firmware 4.6 ignores a command that arrives together with `END_OF_IMAGE`.
-const PAUSE: Duration = Duration::from_millis(50);
+pub const PAUSE: Duration = Duration::from_millis(50);
 /// The display only restarts right after it has shown pictures.
 const PAUSE_BEFORE_RESTART: Duration = Duration::from_millis(8);
 /// Ends a JPEG that was cut off, so that the display listens to commands again.

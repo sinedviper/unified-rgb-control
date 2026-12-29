@@ -267,7 +267,7 @@ export interface FoundPicture {
 /** Percent, degrees Celsius and turns per minute. Null if it cannot be read on this PC. */
 export interface Readings {
   cpuLoad: number | null;
-  /** This and the fans come from MSI Center, some seconds later. */
+  /** This and the fans come from the program of the motherboard, some seconds later. */
   cpuTemperature: number | null;
   memoryLoad: number | null;
   gpuLoad: number | null;
@@ -608,6 +608,23 @@ export async function readChosenVideo(): Promise<ArrayBuffer> {
   return invoke('read_chosen_video');
 }
 
+/** A video of Wallpaper Engine that is on this PC. */
+export interface EngineVideo {
+  id: string;
+  title: string;
+  preview: string | null;
+  workshopId: string | null;
+}
+
+export async function getEngineVideos(): Promise<EngineVideo[]> {
+  return invoke<EngineVideo[]>('get_engine_videos');
+}
+
+/** `readChosenVideo` reads it then. */
+export async function chooseEngineVideo(id: string): Promise<void> {
+  return invoke('choose_engine_video', { id });
+}
+
 /** Takes the video as an animated WebP picture. */
 export async function setProfileVideo(
   id: number,
@@ -751,6 +768,11 @@ export interface MouseView {
   settings: MouseSettings | null;
 }
 
+/** For a display that shows its own content instead of the picture. */
+export async function reconnectDisplay(): Promise<void> {
+  return invoke('reconnect_display');
+}
+
 /** Takes some seconds, and ends when the display is back. */
 export async function restartDisplay(): Promise<void> {
   return invoke('restart_display');
@@ -766,7 +788,7 @@ export async function setMouse(settings: MouseSettings | null): Promise<void> {
 }
 
 export type FanChoice =
-  /** The curves that were set in MSI Center. */
+  /** "msi" stands for the curves that were set in the program of the maker, whichever it is. */
   | { type: 'msi' | 'silent' | 'balanced' | 'performance' }
   | { type: 'own'; id: number };
 
@@ -785,17 +807,21 @@ export interface Fan {
   minSpeed: number;
   /** Cools the processor, so it has to reach full speed in time. */
   isCritical: boolean;
+  /** Where its speed is. */
+  sensor: 'cpuFan' | 'pump' | 'sysFan1' | 'sysFan2' | 'sysFan3';
 }
 
 export interface FanProfile {
   choice: FanChoice;
   name: string;
-  /** One for each fan. */
-  curves: FanCurve[];
+  /** One for each fan. Null if the program of the maker keeps them to itself. */
+  curves: FanCurve[] | null;
 }
 
 export interface FansView {
   helper: 'unsupported' | 'missing' | 'stopped' | 'outdated' | 'ready';
+  /** Of the maker of the motherboard, such as MSI Center. */
+  program: string;
   fans: Fan[];
   profiles: FanProfile[];
   selected: FanChoice | null;
@@ -883,7 +909,10 @@ export async function onWindowLook(
 }
 
 export type UpdateStatus =
-  | { type: 'unknown' | 'checking' | 'newest' | 'available' }
+  | {
+      type:
+        'unknown' | 'checking' | 'newest' | 'available' | 'preparing' | 'ready';
+    }
   | { type: 'installing' }
   | { type: 'downloading'; percent: number | null }
   | { type: 'failed'; message: string };
@@ -918,6 +947,17 @@ export async function checkUpdate(): Promise<void> {
 export async function installUpdate(): Promise<void> {
   requireTauri();
   await invoke('install_update');
+}
+
+/** Whether new versions are downloaded without asking. */
+export async function getBackgroundUpdates(): Promise<boolean> {
+  requireTauri();
+  return invoke<boolean>('get_background_updates');
+}
+
+export async function setBackgroundUpdates(enabled: boolean): Promise<void> {
+  requireTauri();
+  await invoke('set_background_updates', { enabled });
 }
 
 export async function postponeUpdate(): Promise<void> {

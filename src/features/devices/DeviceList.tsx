@@ -6,13 +6,15 @@ import { Button } from '@/components/ui/button';
 import { themeRig } from '@/features/lamps/rig';
 import type { ThemeLight } from '@/services/backend';
 import { deviceKey, useDeviceStore } from '@/stores/deviceStore';
-import { recallDevice } from '@/stores/knownDevices';
+import { belongsHere, recallDevice } from '@/stores/knownDevices';
 import { useBatteries } from './useBatteries';
 import { DeviceCard, MissingCard } from './DeviceCard';
+import { DISPLAY, DisplayCard } from './DisplayCard';
 
 /** The connected devices, and those the active theme would light. */
 export function DeviceList({ lights }: { lights: ThemeLight[] }) {
-  const { status, devices, lampStates, refresh } = useDeviceStore();
+  const { status, devices, integrations, lampStates, refresh } =
+    useDeviceStore();
   const batteries = useBatteries();
 
   if (status === 'loading') {
@@ -32,7 +34,8 @@ export function DeviceList({ lights }: { lights: ThemeLight[] }) {
   if (status === 'error') return <DevicesError />;
 
   const missing = themeRig(lights, devices).filter((device) => device.missing);
-  if (devices.length + missing.length === 0) {
+  const display = integrations.find((i) => i.id === DISPLAY && belongsHere(i));
+  if (devices.length + missing.length === 0 && !display) {
     return (
       <EmptyState icon={Unplug} title={t('No devices found')} action={again}>
         {t(
@@ -60,6 +63,7 @@ export function DeviceList({ lights }: { lights: ThemeLight[] }) {
           states={lampStates}
         />
       ))}
+      {display && <DisplayCard integration={display} />}
       {missing.map(({ key, name, kind }) => (
         <MissingCard
           key={key}

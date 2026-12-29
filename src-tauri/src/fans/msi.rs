@@ -23,24 +23,21 @@ use winreg::{
     enums::{HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY},
 };
 
-use super::curve::{self, Curve, Curves, HEADERS, Point};
+use super::{
+    board::MSI_B850M,
+    curve::{self, Curve, Curves, Point},
+};
 
 const PIPE: &str = r"\\.\pipe\MSI_CC_Engine";
 const SETTINGS: &str = r"SOFTWARE\MSI\MSI Center\Component\Engine\CW_Data";
-const BOARDS: [&str; 1] = ["PRO B850M-A WIFI PZ (MS-7E78)"];
+/// What its settings call the board.
+const MODEL: &str = "PRO B850M-A WIFI PZ";
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
 
-pub fn is_supported() -> bool {
-    RegKey::predef(HKEY_LOCAL_MACHINE)
-        .open_subkey(r"HARDWARE\DESCRIPTION\System\BIOS")
-        .and_then(|key| key.get_value::<String, _>("BaseBoardProduct"))
-        .is_ok_and(|name| BOARDS.contains(&&*name))
-}
-
 /// Needs administrator rights. The caller has checked the curves.
-pub fn set(curves: &Curves) -> Result<(), String> {
-    for (header, curve) in HEADERS.iter().zip(curves) {
+pub fn set(curves: &[Curve]) -> Result<(), String> {
+    for (header, curve) in MSI_B850M.headers.iter().zip(curves) {
         let answer = ask(command(header.id, curve))?;
         if answer != "Success" {
             return Err(format!("MSI Center refused to change {}", header.name));
@@ -144,13 +141,11 @@ pub fn stored_curves() -> Option<Curves> {
 
 fn parse(json: &str) -> Option<Curves> {
     let boards: Vec<Board> = serde_json::from_str(json).ok()?;
-    let board = boards
-        .into_iter()
-        .find(|board| BOARDS.iter().any(|name| name.starts_with(&board.model)))?;
+    let board = boards.into_iter().find(|board| board.model == MODEL)?;
     let fans = &board.content.get(board.profile)?.fans;
-    let curves: Vec<Curve> = fans.iter().take(HEADERS.len()).map_while(levels).collect();
-    let curves = curves.try_into().ok()?;
-    curve::check(&curves).ok().map(|()| curves)
+    let headers = MSI_B850M.headers;
+    let curves: Curves = fans.iter().take(headers.len()).map_while(levels).collect();
+    curve::check(headers, &curves).ok().map(|()| curves)
 }
 
 fn levels(levels: &Levels) -> Option<Curve> {
@@ -194,7 +189,7 @@ mod tests {
                 r#"[{{"Model":"{model}","Profile":{profile},"Content":[{{"CurMode":[2],"SmartFAN_Info":[{fans}]}}]}}]"#
             )
         };
-        assert_eq!(parse(&json("PRO B850M-A WIFI PZ", 0)), Some(USERS));
+        assert_eq!(parse(&json("PRO B850M-A WIFI PZ", 0)), Some(USERS.to_vec()));
         assert_eq!(parse(&json("PRO B850M-A WIFI PZ", 1)), None);
         assert_eq!(parse(&json("Another board", 0)), None);
         assert_eq!(parse("[]"), None);

@@ -302,17 +302,22 @@ pub fn choose_profile_picture(
         .file()
         .add_filter(
             language::word(&app, PICTURES_AND_VIDEOS),
-            &["png", "jpg", "jpeg", "webp", "gif", "bmp", "webm"],
+            &[
+                &["png", "jpg", "jpeg", "webp", "gif", "bmp"][..],
+                &engine::VIDEO_EXTENSIONS,
+            ]
+            .concat(),
         )
         .blocking_pick_file()
     else {
         return Ok(Choice::Cancelled);
     };
     let path = file.into_path().map_err(|e| e.to_string())?;
-    if path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("webm"))
-    {
+    if path.extension().is_some_and(|extension| {
+        engine::VIDEO_EXTENSIONS
+            .iter()
+            .any(|known| extension.eq_ignore_ascii_case(known))
+    }) {
         *video.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
         return Ok(Choice::Video);
     }
@@ -321,6 +326,45 @@ pub fn choose_profile_picture(
         show_active_picture(&store, &lcd)?;
     }
     Ok(Choice::Picture)
+}
+
+/// A video of Wallpaper Engine for the display.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineVideo {
+    /// Its `project.json`.
+    id: PathBuf,
+    title: String,
+    preview: Option<String>,
+    workshop_id: Option<String>,
+}
+
+#[tauri::command(async)]
+pub fn get_engine_videos() -> Vec<EngineVideo> {
+    engine::videos()
+        .into_iter()
+        .map(|video| EngineVideo {
+            preview: video
+                .preview
+                .as_deref()
+                .and_then(profiles::wallpaper_thumbnail),
+            workshop_id: video.workshop_id().map(Into::into),
+            title: video.title,
+            id: video.file,
+        })
+        .collect()
+}
+
+/// Lets the frontend read a video from `get_engine_videos`.
+#[tauri::command(async)]
+pub fn choose_engine_video(video: State<'_, ChosenVideo>, id: PathBuf) -> Result<(), String> {
+    let path = engine::videos()
+        .into_iter()
+        .find(|installed| installed.file == id)
+        .and_then(|installed| installed.video)
+        .ok_or("This Wallpaper Engine wallpaper is no longer installed")?;
+    *video.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -809,8 +853,7 @@ pub fn import_backup(
 
 /// Only stored if it could be sent, so that the page shows what is true.
 fn use_fans(store: &ProfileStore, fans: &Fans, choice: fans::Choice) -> Result<(), String> {
-    let curves = store.fans().curves(choice)?;
-    fans.apply(curves, choice != fans::Choice::Msi)?;
+    fans.apply(&store.fans(), choice)?;
     store.select_fans(Some(choice))
 }
 
@@ -837,6 +880,7 @@ pub fn save_fan_profile(
     name: String,
     curves: Curves,
 ) -> Result<u32, String> {
+    fans::check(&curves)?;
     let id = store.save_fan_profile(id, &name, curves)?;
     let choice = fans::Choice::Own { id };
     if store.fans().selected == Some(choice) {
@@ -860,7 +904,7 @@ pub fn set_profile_fans(
 }
 
 /// Shows the administrator prompt of Windows. Without the helper, the fans go
-/// back to the curves of MSI Center.
+/// back to the curves of the program of the motherboard.
 #[tauri::command(async)]
 pub fn set_fan_helper(
     store: State<'_, ProfileStore>,
@@ -869,7 +913,7 @@ pub fn set_fan_helper(
 ) -> Result<(), String> {
     if !install
         && store.fans().kept_curves().is_some()
-        && let Err(problem) = use_fans(&store, &fans, fans::Choice::Msi)
+        && let Err(problem) = use_fans(&store, &fans, fans::Choice::Maker)
     {
         // A broken helper has to be removable too.
         log::warn!("fans: {problem}");
@@ -955,6 +999,31 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn restart_display(lcd: State<'_, Lcd>) -> Result<(), String> {
     lcd.restart()
+}
+
+/// Sends the picture again, on a new connection.
+#[tauri::command(async)]
+pub fn reconnect_display(lcd: State<'_, Lcd>) {
+    lcd.reconnect();
+}
+
+#[tauri::command(async)]
+pub fn get_background_updates(store: State<'_, ProfileStore>) -> bool {
+    store.background_updates()
+}
+
+/// A version that is already known is downloaded at once.
+#[tauri::command(async)]
+pub fn set_background_updates(
+    app: AppHandle,
+    store: State<'_, ProfileStore>,
+    enabled: bool,
+) -> Result<(), String> {
+    store.set_background_updates(enabled)?;
+    if enabled {
+        updates::prepare(&app, false);
+    }
+    Ok(())
 }
 
 #[tauri::command(async)]

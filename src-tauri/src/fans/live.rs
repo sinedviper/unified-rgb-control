@@ -1,4 +1,4 @@
-//! The sensors of MSI Center for the app, asked for in the background so that
+//! The sensors of the motherboard for the app, asked for in the background so that
 //! nothing has to wait for them.
 
 use std::{
@@ -8,7 +8,8 @@ use std::{
 };
 
 use super::{
-    helper, msi,
+    board::board,
+    helper,
     pipe::{self, Request},
     sensors::Sensors,
 };
@@ -38,7 +39,7 @@ pub fn want() {
     static STARTED: Once = Once::new();
     live().wanted = Some(Instant::now());
     STARTED.call_once(|| {
-        if msi::is_supported() {
+        if board().is_some() {
             thread::spawn(poll);
         }
     });
@@ -46,8 +47,9 @@ pub fn want() {
 
 /// `None` if they are not known, or nobody wants them.
 pub fn sensors() -> Option<Sensors> {
-    let (time, sensors) = live().latest?;
-    (time.elapsed() < MAX_AGE).then_some(sensors)
+    let live = live();
+    let (time, sensors) = live.latest.as_ref()?;
+    (time.elapsed() < MAX_AGE).then(|| sensors.clone())
 }
 
 fn poll() {
@@ -68,13 +70,15 @@ fn poll() {
                     live().latest = Some((Instant::now(), sensors));
                 }
             }
-            // An older helper does not answer this.
+            // Values that are just being written can be cut off, so it is tried
+            // again at once. An older helper never answers this.
             Err(error) => {
-                if problem.as_ref() != Some(&error) {
+                if problem.is_some() {
+                    thread::sleep(RETRY);
+                } else {
                     log::warn!("fans: no sensors: {error}");
-                    problem = Some(error);
                 }
-                thread::sleep(RETRY);
+                problem = Some(error);
             }
         }
     }

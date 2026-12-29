@@ -27,7 +27,7 @@ export function BackgroundSettings({
       </Button>
       <Button variant="outline" disabled={disabled} onClick={onSearch}>
         <Search />
-        {t('Search pictures')}
+        {t('Find online')}
       </Button>
       {hasPicture && (
         <>
@@ -43,7 +43,7 @@ export function BackgroundSettings({
       )}
       <p className="small muted">
         {t(
-          'PNG, JPEG, BMP, WebP, GIF, or a WebM video of up to a minute. Sound is left out.',
+          'PNG, JPEG, BMP, WebP, GIF, or an MP4, MOV or WebM video of up to a minute. Sound is left out.',
         )}
       </p>
     </>

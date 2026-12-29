@@ -4,6 +4,7 @@ import { t } from '@/i18n';
 import { Page } from '@/components/Page';
 import { Button } from '@/components/ui/button';
 import { DeviceList } from '@/features/devices/DeviceList';
+import { DISPLAY } from '@/features/devices/DisplayCard';
 import {
   IntegrationList,
   needsAttention,
@@ -49,7 +50,7 @@ export function DevicesPage() {
         <IntegrationList
           title={t('Connections')}
           integrations={integrations.filter(
-            (i) => !needsAttention(i) && belongsHere(i),
+            (i) => !needsAttention(i) && belongsHere(i) && i.id !== DISPLAY,
           )}
         />
       </div>

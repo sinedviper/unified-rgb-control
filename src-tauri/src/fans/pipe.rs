@@ -37,7 +37,8 @@ use windows::{
 use super::{curve::Curves, sensors::Sensors};
 
 pub const NAME: &str = r"\\.\pipe\unified-rgb-control-fans";
-/// Raised when the helper changes, so that the app can ask to update it.
+/// Raised when the helper changes, so that the app can ask to update it. Not
+/// for Gigabyte's part, as nothing changed for those who already have a helper.
 pub const VERSION: u32 = 2;
 /// The system and administrators may do everything. Users of this PC may only
 /// read and write, not add pipes of the same name.
@@ -52,7 +53,11 @@ const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Request {
     Status,
-    Set { curves: Curves },
+    Set {
+        curves: Curves,
+    },
+    /// Back to the curves of Gigabyte. The app knows those of MSI itself.
+    Restore,
     Sensors,
 }
 
@@ -236,10 +241,12 @@ fn open(name: &str) -> io::Result<File> {
 mod tests {
     use super::{super::curve::tests::USERS, *};
 
-    const SENSORS: Sensors = Sensors {
-        cpu_temperature: Some(50),
-        speeds: [0, 3108, 857, 0, 854],
-    };
+    fn sensors() -> Sensors {
+        Sensors {
+            cpu_temperature: Some(50),
+            speeds: vec![0, 3108, 857, 0, 854],
+        }
+    }
 
     #[test]
     fn app_and_helper_understand_each_other() {
@@ -248,8 +255,8 @@ mod tests {
         let served = name.clone();
         thread::spawn(move || {
             serve(&served, "D:P(A;;GA;;;WD)", |request| match request {
-                Request::Status => Ok(None),
-                Request::Sensors => Ok(Some(SENSORS)),
+                Request::Status | Request::Restore => Ok(None),
+                Request::Sensors => Ok(Some(sensors())),
                 Request::Set { curves } if curves == USERS => Err("as expected".into()),
                 Request::Set { .. } => Err("other curves arrived".into()),
             })
@@ -263,10 +270,16 @@ mod tests {
             let answer = ask(&name, Request::Status).unwrap();
             assert_eq!((answer.version, answer.error), (VERSION, None));
         }
-        let answer = ask(&name, Request::Set { curves: USERS }).unwrap();
+        let answer = ask(
+            &name,
+            Request::Set {
+                curves: USERS.to_vec(),
+            },
+        )
+        .unwrap();
         assert_eq!(answer.error.as_deref(), Some("as expected"));
         let answer = ask(&name, Request::Sensors).unwrap();
-        assert_eq!(answer.sensors, Some(SENSORS));
+        assert_eq!(answer.sensors, Some(sensors()));
         // Nonsense only ends that connection.
         let mut pipe = open(&name).unwrap();
         pipe.write_all(b"nonsense\n").unwrap();

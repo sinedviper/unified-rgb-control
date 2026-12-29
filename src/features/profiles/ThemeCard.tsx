@@ -11,6 +11,7 @@ import {
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { t } from '@/i18n';
+import { useFans } from '@/features/fans/useFans';
 import { Button } from '@/components/ui/button';
 import { Menu } from '@/components/ui/menu';
 import { Lcd } from '@/features/display/Lcd';
@@ -42,6 +43,7 @@ export function ThemeCard({
 }) {
   const { apply, busy, applying } = useProfileStore();
   const devices = useKnownDevices();
+  const hasFans = useFans();
   const [over, setOver] = useState(false);
   const [dialog, setDialog] = useState<'rename' | 'replace' | 'delete' | null>(
     null,
@@ -95,9 +97,10 @@ export function ThemeCard({
         </div>
         <p className="small muted">
           {effectsOf(theme.lights)}.{' '}
-          {theme.fans === null
-            ? t('Fans stay as they are.')
-            : fans && t('Fans: {fans}.', { fans })}
+          {hasFans &&
+            (theme.fans === null
+              ? t('Fans stay as they are.')
+              : fans && t('Fans: {fans}.', { fans }))}
         </p>
         <div className="mt-auto flex items-center gap-2">
           {!active && (

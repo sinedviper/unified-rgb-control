@@ -366,7 +366,12 @@ export function WindowsEditor({ id, active }: { id: number; active: boolean }) {
             </Setting>
           </section>
 
-          <SmoothSettings id={id} active={active} saved={desktop.smooth} />
+          <SmoothSettings
+            id={id}
+            active={active}
+            saved={desktop.smooth}
+            accent={accent}
+          />
 
           <p className="small muted">
             {t(

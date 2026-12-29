@@ -1,4 +1,4 @@
-//! A small Windows service, because MSI Center only listens to administrators.
+//! A small Windows service, because the programs of the makers only listen to administrators.
 //!
 //! It is this program again, started with another argument, from a folder only
 //! administrators can change. It takes nothing but curves that pass
@@ -30,7 +30,7 @@ use windows::{
             WindowsAndMessaging::SW_HIDE,
         },
     },
-    core::{HSTRING, PCWSTR, w},
+    core::{GUID, HSTRING, PCWSTR, w},
 };
 use windows_service::{
     define_windows_service,
@@ -45,14 +45,16 @@ use windows_service::{
 use winreg::{RegKey, enums::HKEY_LOCAL_MACHINE};
 
 use super::{
-    curve, msi,
+    board::{Maker, board},
+    curve, gigabyte, msi,
     pipe::{self, Request},
     sensors::{self, Sensors},
 };
 
 const SERVICE: &str = "UnifiedRgbFanHelper";
 const DISPLAY_NAME: &str = "Unified RGB Control Fan Helper";
-const DESCRIPTION: &str = "Passes fan curves from Unified RGB Control on to MSI Center.";
+const DESCRIPTION: &str =
+    "Passes fan curves from Unified RGB Control on to the program of the motherboard.";
 const FOLDER: &str = "Unified RGB Control Fan Helper";
 const FILE: &str = "fan-helper.exe";
 
@@ -83,7 +85,11 @@ fn service_main(_: Vec<OsString>) {
             // The fans keep their curves.
             thread::spawn(|| {
                 thread::sleep(Duration::from_millis(100));
-                sensors::stop();
+                match board().map(|board| board.maker) {
+                    Some(Maker::Msi) => sensors::stop(),
+                    Some(Maker::Gigabyte) => gigabyte::stop(),
+                    None => {}
+                }
                 process::exit(0);
             });
             ServiceControlHandlerResult::NoError
@@ -105,7 +111,11 @@ fn service_main(_: Vec<OsString>) {
         });
     };
     report(ServiceState::Running, 0);
-    thread::spawn(sensors::watch);
+    match board().map(|board| board.maker) {
+        Some(Maker::Msi) => drop(thread::spawn(sensors::watch)),
+        Some(Maker::Gigabyte) => drop(thread::spawn(gigabyte::watch)),
+        None => {}
+    }
     let one_at_a_time = Mutex::new(());
     let result = pipe::serve(pipe::NAME, pipe::ACCESS, move |request| {
         let _guard = one_at_a_time.lock().unwrap_or_else(|e| e.into_inner());
@@ -116,31 +126,41 @@ fn service_main(_: Vec<OsString>) {
 }
 
 fn handle(request: Request) -> Result<Option<Sensors>, String> {
-    if !msi::is_supported() {
-        return Err("The fans of this motherboard are not supported".into());
-    }
-    match request {
-        Request::Status => Ok(None),
-        Request::Sensors => sensors::read(),
-        Request::Set { curves } => {
-            curve::check(&curves)?;
-            msi::set(&curves).map(|()| None)
+    let board = board().ok_or("The fans of this motherboard are not supported")?;
+    match (request, board.maker) {
+        (Request::Status, _) => Ok(None),
+        (Request::Sensors, Maker::Msi) => sensors::read(),
+        (Request::Sensors, Maker::Gigabyte) => gigabyte::sensors().map(Some),
+        (Request::Set { curves }, maker) => {
+            curve::check(board.headers, &curves)?;
+            match maker {
+                Maker::Msi => msi::set(&curves),
+                Maker::Gigabyte => gigabyte::set(&curves),
+            }
+            .map(|()| None)
         }
+        (Request::Restore, Maker::Msi) => Err("Not needed for this motherboard".into()),
+        (Request::Restore, Maker::Gigabyte) => gigabyte::restore().map(|()| None),
     }
 }
 
 type Result2<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 /// Not from the environment, which other programs of the user can change.
-fn folder() -> Result2<PathBuf> {
+pub fn known_folder(id: &GUID) -> Result2<PathBuf> {
     // SAFETY: the text is copied before it is freed.
-    let programs = unsafe {
-        let path = SHGetKnownFolderPath(&FOLDERID_ProgramFiles, KF_FLAG_DEFAULT, None)?;
+    let folder = unsafe {
+        let path = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None)?;
         let text = path.to_string();
         CoTaskMemFree(Some(path.0.cast()));
         text?
     };
-    Ok(Path::new(&programs).join(FOLDER))
+    Ok(folder.into())
+}
+
+/// Only administrators can change what is in it.
+pub fn folder() -> Result2<PathBuf> {
+    Ok(known_folder(&FOLDERID_ProgramFiles)?.join(FOLDER))
 }
 
 /// Also updates an older helper. Needs administrator rights.
@@ -161,6 +181,9 @@ fn install() -> Result2 {
     }
     fs::create_dir_all(&folder)?;
     copy(&env::current_exe()?, &file)?;
+    if board().is_some_and(|board| board.maker == Maker::Gigabyte) {
+        fs::write(folder.join(gigabyte::SCRIPT_FILE), gigabyte::SCRIPT)?;
+    }
     let info = ServiceInfo {
         name: SERVICE.into(),
         display_name: DISPLAY_NAME.into(),

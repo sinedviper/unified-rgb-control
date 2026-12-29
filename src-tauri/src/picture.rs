@@ -307,4 +307,13 @@ pub mod tests {
         let normal = Duration::from_millis(20);
         assert_eq!(playback_delay(normal), normal);
     }
+
+    #[test]
+    #[ignore = "needs a file in the variable PICTURE"]
+    fn real_file_is_accepted() {
+        let data = std::fs::read(std::env::var("PICTURE").unwrap()).unwrap();
+        let picture = Picture::from_data(data).unwrap();
+        println!("{} frames", picture.frames().unwrap().count());
+        picture.check().unwrap();
+    }
 }

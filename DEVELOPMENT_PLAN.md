@@ -339,7 +339,11 @@ come from its source code; no code was copied, because it is GPL.
   user who is signed in over SSH. Corsair's license forbids passing the library on, so the app
   downloads it from Corsair and checks its SHA-256. No access to the SMBus (see R2).
 - CPU load comes from `GetSystemTimes`, because the performance counters failed there. The
-  temperature of the Ryzen needs a kernel driver, so it is not shown.
+  temperature of the Ryzen comes from Gigabyte Control Center, see Fans.
+- iCUE keeps nothing: the colors of the app lie above its own and vanish when the app ends.
+  So the active theme is applied at every start.
+- Fields of `profiles.json` must never be renamed: an older version could not read the file
+  and put it aside as `profiles.damaged.json`, which looked like lost themes.
 - RTX 3080 Ti Founders Edition: OpenRGB lists it with NVIDIA Illumination. Not started.
 - The USB list also shows `33C3:7789`, the ID of the Ocypus display.
 - Gigabyte Control Center, iCUE and G HUB are installed there and may change the same lights.
@@ -371,6 +375,24 @@ come from its source code; no code was copied, because it is GPL.
   is read first.
 - Open: temperatures of the CPU, the memory and the motherboard, which need a kernel
   driver.
+
+- MP4, MOV and MKV videos are taken apart by `mediabunny` and go the same way as WebM.
+- Second display (firmware 2.9): it hung with error 121 while it was in use. The restart command
+  could not be sent anymore either, so only cutting the power is known to help. The app
+  tries one restart, then says so. Since then it waits 33 ms after every picture like the
+  vendor software; whether that prevents it is not known.
+
+### Fans on the Gigabyte B550M (through Gigabyte Control Center)
+
+- Its service is reached with .NET Remoting (`ipc://GigabyteEngine/...`), only by
+  administrators. The helper runs `fans/gigabyte.ps1`, which loads the libraries that are
+  installed with it; nothing of Gigabyte is passed on.
+- It writes an empty configuration if a curve has less than 3 points or does not end at
+  full speed, so 8 points are always sent and read back. The curves from before are kept in
+  `gigabyte-curves.json` next to the helper and can be restored.
+- Verified there: temperature and speeds; SYS Fan 1 went from 852 to about 1610 rpm, and the
+  curve was restored unchanged. The CPU header is limited to at least 50% because of the
+  water cooling.
 
 ### Fans (through MSI Center)
 

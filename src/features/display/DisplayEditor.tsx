@@ -1,4 +1,4 @@
-import { Gauge, Type } from 'lucide-react';
+import { Gauge, Type, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { t, tName } from '@/i18n';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,9 @@ import {
   chooseProfilePicture,
   getCropSource,
   getProfileLayers,
+  chooseEngineVideo,
   readChosenVideo,
+  reconnectDisplay,
   removeProfilePicture,
   setProfileLayers,
   setProfileVideo,
@@ -128,10 +130,13 @@ export function DisplayEditor({
     if (layerId === selected) setSelected(null);
   }
 
-  async function choosePicture() {
+  /** `choose` lets the user or the search decide what to show. */
+  async function choosePicture(
+    choose: () => ReturnType<typeof chooseProfilePicture>,
+  ) {
     let chosen = false;
     const worked = await run(id, async () => {
-      const choice = await chooseProfilePicture(id);
+      const choice = await choose();
       chosen = choice === 'picture';
       if (choice !== 'video') return;
       const controller = new AbortController();
@@ -179,6 +184,13 @@ export function DisplayEditor({
           id={id}
           display={display}
           onChanged={showNewPicture}
+          onVideo={(video) => {
+            setSearching(false);
+            void choosePicture(async () => {
+              await chooseEngineVideo(video);
+              return 'video';
+            });
+          }}
           onClose={() => setSearching(false)}
         />
       )}
@@ -270,6 +282,24 @@ export function DisplayEditor({
             {active
               ? t('The cooler shows this now.')
               : t('The cooler shows it when you apply this theme.')}
+            {active && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-2"
+                title={t(
+                  'If the display shows its own picture instead of this one',
+                )}
+                onClick={() => {
+                  reconnectDisplay().catch((reason: unknown) =>
+                    setError(String(reason)),
+                  );
+                }}
+              >
+                <RefreshCw />
+                {t('Send again')}
+              </Button>
+            )}
           </p>
         )}
       </div>
@@ -288,7 +318,7 @@ export function DisplayEditor({
           <BackgroundSettings
             hasPicture={hasPicture}
             disabled={busy !== null}
-            onChoose={() => void choosePicture()}
+            onChoose={() => void choosePicture(() => chooseProfilePicture(id))}
             onSearch={() => setSearching(true)}
             onCrop={() => setCropping(true)}
             onRemove={() => void run(id, () => removeProfilePicture(id))}

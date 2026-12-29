@@ -16,6 +16,7 @@ import { CommitLine } from '@/components/ui/commit-line';
 import { Problems } from '@/components/ui/message';
 import { DisplayEditor } from '@/features/display/DisplayEditor';
 import { ThemeFans } from '@/features/fans/ThemeFans';
+import { useFans } from '@/features/fans/useFans';
 import { Lighting } from '@/features/lighting/Lighting';
 import { ThemeSelect } from '@/features/profiles/ThemeSelect';
 import { WindowsEditor } from '@/features/windows/WindowsEditor';
@@ -29,10 +30,12 @@ const TABS: { tab: string; label: Text; icon: LucideIcon }[] = [
   { tab: 'fans', label: 'Fans', icon: Fan },
 ];
 
-/** The four parts of one theme. */
+/** The parts of one theme. */
 export function ThemePage() {
   const { id, tab } = useParams();
   const navigate = useNavigate();
+  const hasFans = useFans();
+  const tabs = TABS.filter((part) => hasFans || part.tab !== 'fans');
   const { data, problems, busy, applying, load, apply } = useProfileStore();
   const displayProblem = useDeviceStore(
     (state) =>
@@ -52,7 +55,7 @@ export function ThemePage() {
   }
   const theme = data.profiles.find((p) => p.id === Number(id));
   if (!theme) return <Navigate to="/themes" replace />;
-  if (!TABS.some((part) => part.tab === tab)) {
+  if (!tabs.some((part) => part.tab === tab)) {
     return <Navigate to={`/themes/${theme.id}/lighting`} replace />;
   }
 
@@ -84,7 +87,7 @@ export function ThemePage() {
         {!active && tab !== 'lighting' && applyButton(t('Apply'))}
       </header>
       <nav aria-label={t('Parts of the theme')} className="tabs">
-        {TABS.map(({ tab: value, label, icon: Icon }) => (
+        {tabs.map(({ tab: value, label, icon: Icon }) => (
           <NavLink
             key={value}
             to={`/themes/${theme.id}/${value}`}

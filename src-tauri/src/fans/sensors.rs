@@ -1,6 +1,6 @@
-//! Temperature and fan speeds as measured by MSI Center.
+//! Temperature and fan speeds as measured by the program of the motherboard.
 //!
-//! Its service writes them to shared memory that only administrators can read,
+//! The service of MSI Center writes them to shared memory that only administrators can read,
 //! once a second, but only between `DC_Launch` and `DC_Close`, which its window
 //! sends too. So this runs in the helper and starts it when the app asks.
 
@@ -25,7 +25,7 @@ use windows::{
     core::w,
 };
 
-use super::{curve::HEADERS, msi};
+use super::{board::MSI_B850M, msi};
 
 const MAX_BYTES: usize = 1024 * 1024;
 /// The values are written every second.
@@ -40,12 +40,12 @@ const WINDOW: &str = "DCv2.exe";
 /// The number MSI Center has for the sensor of the processor.
 const PROCESSOR: u32 = 1;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sensors {
     /// Degrees Celsius.
     pub cpu_temperature: Option<u8>,
-    /// Turns per minute, for each of `HEADERS`.
-    pub speeds: [u16; HEADERS.len()],
+    /// Turns per minute, for each header of the board.
+    pub speeds: Vec<u16>,
 }
 
 struct Measuring {
@@ -180,7 +180,11 @@ fn parse(json: &str) -> Result<(Duration, Sensors), String> {
         .filter(|value| (1.0..=150.0).contains(value));
     let sensors = Sensors {
         cpu_temperature: cpu_temperature.map(|value| value.round() as u8),
-        speeds: HEADERS.map(|header| speed(header.id).unwrap_or(0.0).round() as u16),
+        speeds: MSI_B850M
+            .headers
+            .iter()
+            .map(|header| speed(header.id).unwrap_or(0.0).round() as u16)
+            .collect(),
     };
     Ok((Duration::from_millis(values.current_tick), sensors))
 }

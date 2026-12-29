@@ -14,7 +14,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-use crate::{background, panel};
+use crate::{background, panel, profiles::ProfileStore};
 
 const CHANGED: &str = "update-changed";
 const TIMEOUT: Duration = Duration::from_secs(20);
@@ -34,6 +34,10 @@ pub enum Status {
     Checking,
     Newest,
     Available,
+    /// Being downloaded in the background.
+    Preparing,
+    /// Downloaded, only the installation is left.
+    Ready,
     Downloading {
         percent: Option<u8>,
     },
@@ -46,6 +50,8 @@ pub enum Status {
 #[derive(Default)]
 struct State {
     update: Option<Update>,
+    /// The downloaded installer and its version.
+    installer: Option<(String, Vec<u8>)>,
     status: Status,
     /// The user does not want this version before the next start.
     postponed: bool,
@@ -66,6 +72,25 @@ pub struct UpdateView {
     notes: Option<String>,
     postponed: bool,
     updated_from: Option<String>,
+}
+
+impl State {
+    fn is_busy(&self) -> bool {
+        matches!(
+            self.status,
+            Status::Checking | Status::Preparing | Status::Downloading { .. } | Status::Installing
+        )
+    }
+
+    /// While nothing is going on.
+    fn rest(&mut self) {
+        let version = self.update.as_ref().map(|update| &update.version);
+        self.status = match (version, &self.installer) {
+            (Some(version), Some((ready, _))) if version == ready => Status::Ready,
+            (Some(_), _) => Status::Available,
+            (None, _) => Status::Unknown,
+        };
+    }
 }
 
 impl Updates {
@@ -154,10 +179,10 @@ pub async fn check(app: &AppHandle) -> Result<(), String> {
     let before = {
         let updates = app.state::<Updates>();
         let state = updates.lock();
-        match state.status {
-            Status::Checking | Status::Downloading { .. } | Status::Installing => return Ok(()),
-            _ => state.update.as_ref().map(|u| u.version.clone()),
+        if state.is_busy() {
+            return Ok(());
         }
+        state.update.as_ref().map(|u| u.version.clone())
     };
     change(app, |state| state.status = Status::Checking);
     let handle = app.clone();
@@ -175,48 +200,86 @@ pub async fn check(app: &AppHandle) -> Result<(), String> {
             let version = update.as_ref().map(|u| u.version.clone());
             let is_news = version.is_some() && version != before;
             change(app, |state| {
-                state.status = match update {
-                    Some(_) => Status::Available,
-                    None => Status::Newest,
-                };
                 state.postponed &= !is_news;
                 // The time limit is for looking only.
                 state.update = update.map(|mut update| {
                     update.timeout = None;
                     update
                 });
+                state.rest();
+                if state.update.is_none() {
+                    state.status = Status::Newest;
+                }
             });
-            if is_news && !background::is_window_visible(app) {
-                panel::offer_update(app);
+            if app.state::<ProfileStore>().background_updates() {
+                prepare(app, is_news);
+            } else if is_news {
+                offer(app);
             }
             Ok(())
         }
         Err(error) => {
-            change(app, |state| {
-                state.status = match state.update {
-                    Some(_) => Status::Available,
-                    None => Status::Unknown,
-                }
-            });
+            change(app, State::rest);
             Err(error.to_string())
         }
     }
 }
 
-/// Ends the app if it works. The installer starts the new version.
-pub async fn install(app: &AppHandle) -> Result<(), String> {
+fn offer(app: &AppHandle) {
+    if !background::is_window_visible(app) {
+        panel::offer_update(app);
+    }
+}
+
+/// Downloads a new version in the background, so that only a restart is left.
+/// That one is up to the user, because the lights and the display stop for it.
+pub fn prepare(app: &AppHandle, is_news: bool) {
     let update = {
         let updates = app.state::<Updates>();
         let mut state = updates.lock();
-        if matches!(
-            state.status,
-            Status::Downloading { .. } | Status::Installing
-        ) {
+        let Some(update) = state.update.clone() else {
+            return;
+        };
+        if state.is_busy() || state.status == Status::Ready {
+            return;
+        }
+        state.status = Status::Preparing;
+        update
+    };
+    change(app, |_| {});
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let result = update.download(|_, _| {}, || {}).await;
+        change(&app, |state| {
+            match result {
+                Ok(installer) => {
+                    log::info!("version {} was downloaded", update.version);
+                    state.installer = Some((update.version.clone(), installer));
+                }
+                // It is offered as without this setting.
+                Err(error) => log::warn!("could not download the update: {error}"),
+            }
+            state.rest();
+        });
+        if is_news {
+            offer(&app);
+        }
+    });
+}
+
+/// Ends the app if it works. The installer starts the new version.
+pub async fn install(app: &AppHandle) -> Result<(), String> {
+    let (update, ready) = {
+        let updates = app.state::<Updates>();
+        let mut state = updates.lock();
+        if state.is_busy() {
             return Ok(());
         }
         let update = state.update.clone().ok_or("There is no new version")?;
+        let installer = state.installer.take();
+        let ready = installer.filter(|(version, _)| *version == update.version);
         state.status = Status::Downloading { percent: None };
-        update
+        (update, ready.map(|(_, installer)| installer))
     };
     change(app, |_| {});
     let (mut received, mut shown) = (0, None);
@@ -230,7 +293,11 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
             change(app, |state| state.status = Status::Downloading { percent });
         }
     };
-    let result = match update.download(progress, || {}).await {
+    let downloaded = match ready {
+        Some(installer) => Ok(installer),
+        None => update.download(progress, || {}).await,
+    };
+    let result = match downloaded {
         Ok(installer) => {
             change(app, |state| state.status = Status::Installing);
             update.install(installer)
@@ -253,8 +320,8 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
 pub fn postpone(app: &AppHandle) {
     change(app, |state| {
         state.postponed = true;
-        if state.update.is_some() {
-            state.status = Status::Available;
+        if !state.is_busy() && state.update.is_some() {
+            state.rest();
         }
     });
 }

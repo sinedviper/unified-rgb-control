@@ -49,17 +49,23 @@ export function ThemeFans({ theme }: { theme: Profile }) {
     return (
       <p className="muted">
         {t(
-          'Fans can only be controlled on the motherboard MSI PRO B850M-A WIFI PZ.',
+          'Fans can only be controlled on the motherboards MSI PRO B850M-A WIFI PZ and Gigabyte B550M AORUS ELITE AX.',
         )}
       </p>
     );
   }
 
   const options = [
-    { choice: null, name: t('Do not change the fans'), curves: null },
+    {
+      choice: null,
+      name: t('Do not change the fans'),
+      curves: null,
+      note: t('The profile in use stays.'),
+    },
     ...view.profiles.map((profile) => ({
       ...profile,
       name: profileName(profile),
+      note: t('The curves set in {program}.', { program: view.program }),
     })),
   ];
   return (
@@ -74,7 +80,7 @@ export function ThemeFans({ theme }: { theme: Profile }) {
         aria-label={t('Fan profile of this theme')}
         className="card rows"
       >
-        {options.map(({ choice, name, curves }) => {
+        {options.map(({ choice, name, curves, note }) => {
           const chosen = choiceKey(choice) === choiceKey(theme.fans);
           return (
             <button
@@ -93,22 +99,25 @@ export function ThemeFans({ theme }: { theme: Profile }) {
                 {name}
               </span>
               {curves ? (
-                <span className="grid grid-cols-5 gap-3">
+                <span
+                  className="grid gap-3"
+                  style={{
+                    gridTemplateColumns: `repeat(${curves.length}, minmax(0, 1fr))`,
+                  }}
+                >
                   {curves.map((curve, index) => (
                     <Spark key={index} curve={curve} />
                   ))}
                 </span>
               ) : (
-                <span className="small muted">
-                  {t('The profile in use stays.')}
-                </span>
+                <span className="small muted">{note}</span>
               )}
             </button>
           );
         })}
       </div>
       <p className="small muted">
-        {rich('The five lines are {names}. Change the curves on the {page}.', {
+        {rich('The lines are {names}. Change the curves on the {page}.', {
           names: view.fans.map(({ name }) => name).join(', '),
           page: (
             <Link key="page" to="/fans" className="text-foreground underline">

@@ -166,15 +166,20 @@ fn running() -> Option<Running> {
     })
 }
 
+/// Smooth only writes this file when a setting is changed for the first time. It
+/// may be missing, but then Smooth has to be running.
 fn settings_file() -> Option<PathBuf> {
     let file = PathBuf::from(env::var_os("LOCALAPPDATA")?).join(r"Smooth\config.toml");
-    file.exists().then_some(file)
+    (file.exists() || running().is_some()).then_some(file)
 }
 
+/// Empty if there is no file yet, which means Smooth's defaults.
 fn read_settings(file: &Path) -> Result<DocumentMut, String> {
-    fs::read_to_string(file)
-        .map_err(|e| e.to_string())?
-        .parse()
+    let text = match fs::read_to_string(file) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+        text => text.map_err(|e| e.to_string())?,
+    };
+    text.parse()
         .map_err(|e| format!("its settings are damaged: {e}"))
 }
 
@@ -254,6 +259,9 @@ fn start(smooth: &Running) -> Result<(), String> {
 }
 
 fn save(file: &Path, text: &str) -> io::Result<()> {
+    if let Some(folder) = file.parent() {
+        fs::create_dir_all(folder)?;
+    }
     let temporary = file.with_extension("unified-rgb-control.tmp");
     fs::write(&temporary, text)?;
     fs::rename(temporary, file)
@@ -292,6 +300,19 @@ mod tests {
         assert_eq!(Look::read(&changed.parse().unwrap()), look);
         before.write(&mut settings);
         assert_eq!(settings.to_string(), SETTINGS);
+    }
+
+    #[test]
+    fn works_before_smooth_has_saved_anything() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("Smooth").join("config.toml");
+        let mut settings = read_settings(&file).unwrap();
+        let mut look = Look::read(&settings);
+        assert_eq!((look.theme, look.tint), (Theme::Dark, 62));
+        look.theme = Theme::Light;
+        look.write(&mut settings);
+        save(&file, &settings.to_string()).unwrap();
+        assert_eq!(Look::read(&read_settings(&file).unwrap()), look);
     }
 
     #[test]

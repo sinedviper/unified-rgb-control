@@ -115,6 +115,14 @@ export const texts: Record<keyof typeof ruTexts, string> = {
   Error: 'Помилка',
   'Allow memory control': 'Дозволити керувати пам’яттю',
   'Restart the display': 'Перезапустити дисплей',
+  'Display of the cooler': 'Дисплей кулера',
+  'Windows does not see the display. Check its USB cable, or switch the PC off at the power supply for 30 seconds.':
+    'Windows не бачить дисплей. Перевірте його USB-кабель або вимкніть ПК і його блок живлення на 30 секунд.',
+  'The display does not tell when it stays black. Then restart it. If that does not help, switch the PC off at the power supply for 30 seconds.':
+    'Дисплей не повідомляє, що залишився чорним. У такому разі перезапустіть його. Якщо не допоможе, вимкніть ПК і його блок живлення на 30 секунд.',
+  'Send again': 'Надіслати знову',
+  'If the display shows its own picture instead of this one':
+    'Якщо дисплей показує свою заставку замість цього зображення',
   'Restarting…': 'Перезапускається…',
   'Remove permission': 'Скасувати дозвіл',
   Background: 'Тло',
@@ -124,8 +132,8 @@ export const texts: Record<keyof typeof ruTexts, string> = {
   'Choose the visible area': 'Виберіть видиму ділянку',
   'Use this area': 'Використати цю ділянку',
   'Remove picture': 'Прибрати зображення',
-  'PNG, JPEG, BMP, WebP, GIF, or a WebM video of up to a minute. Sound is left out.':
-    'PNG, JPEG, BMP, WebP, GIF або відео WebM до однієї хвилини. Без звуку.',
+  'PNG, JPEG, BMP, WebP, GIF, or an MP4, MOV or WebM video of up to a minute. Sound is left out.':
+    'PNG, JPEG, BMP, WebP, GIF або відео MP4, MOV, WebM до однієї хвилини. Без звуку.',
   '{name}. Move it with the arrow keys.':
     '{name}. Переміщуйте клавішами зі стрілками.',
   'The video is long, so only the first minute is used.':
@@ -143,10 +151,22 @@ export const texts: Record<keyof typeof ruTexts, string> = {
   'The cooler shows this now.': 'Кулер показує це зараз.',
   'The cooler shows it when you apply this theme.':
     'Кулер покаже це, коли ви застосуєте тему.',
-  'Search GIFs and pictures': 'Пошук GIF і зображень',
+  'Search videos, GIFs and pictures': 'Пошук відео, GIF і зображень',
   GIFs: 'GIF',
   Pictures: 'Зображення',
   Kind: 'Вид',
+  Videos: 'Відео',
+  'Find online': 'Знайти в інтернеті',
+  'On this PC': 'На цьому комп’ютері',
+  'No video wallpapers yet. Get some below.':
+    'Відеошпалер поки немає. Їх можна знайти нижче.',
+  'More in the Steam Workshop': 'Ще в майстерні Steam',
+  'Search videos': 'Шукати відео',
+  'Choose a video and subscribe to it in Steam. When Steam has downloaded it, it appears above in full quality.':
+    'Виберіть відео й підпишіться на нього в Steam. Коли Steam його завантажить, воно з’явиться вище в повній якості.',
+  'Get in Steam: {title}': 'Отримати в Steam: {title}',
+  'Windows cannot play this video. Save it as MP4 with H.264.':
+    'Windows не може відтворити це відео. Збережіть його як MP4 з кодеком H.264.',
   'Search GIFs': 'Шукати GIF',
   Genre: 'Жанр',
   'Sort by': 'Сортування',
@@ -156,8 +176,8 @@ export const texts: Record<keyof typeof ruTexts, string> = {
   Resolution: 'Роздільна здатність',
   Size: 'Розмір',
   Shape: 'Формат',
-  'Small animated previews from the Steam Workshop. They are enlarged to fill the display, so they look softer than pictures.':
-    'Маленькі анімовані ескізи з майстерні Steam. Їх збільшено на весь дисплей, тому вони менш чіткі, ніж зображення.',
+  'Small animated previews from the Steam Workshop, at most 256 pixels wide. They look soft on the display. Videos and pictures are sharp.':
+    'Маленькі анімовані прев’ю з майстерні Steam, не більше 256 точок завширшки. На дисплеї вони нечіткі. Відео та зображення чіткі.',
   'The Steam Workshop': 'Майстерня Steam',
   'Pictures from wallhaven.cc. English words find the most.':
     'Зображення з wallhaven.cc. Найбільше знаходять англійські слова.',
@@ -227,9 +247,10 @@ export const texts: Record<keyof typeof ruTexts, string> = {
   'To protect the processor, this one never runs below {minSpeed}% and always reaches 100% by {fullSpeedBy} °C.':
     'Щоб захистити процесор, цей вентилятор ніколи не опускається нижче {minSpeed}% і завжди досягає 100% до {fullSpeedBy} °C.',
   'Runs at {minSpeed}% or more.': 'Працює на {minSpeed}% або швидше.',
+  'Allow on the Fans page': 'Дозволити на сторінці «Вентилятори»',
   'Allow fan control': 'Дозволити керування вентиляторами',
-  'MSI Center only lets administrators change the fans and read their speeds. The app installs a small Windows service for this, which accepts nothing but safe fan curves. Windows asks for your permission once.':
-    'MSI Center дозволяє змінювати вентилятори й читати їхню швидкість лише адміністраторам. Для цього застосунок установить невелику службу Windows, яка приймає тільки безпечні криві. Windows один раз попросить вашого дозволу.',
+  '{program} only lets administrators change the fans and read their speeds. The app installs a small Windows service for this, which accepts nothing but safe fan curves. Windows asks for your permission once.':
+    '{program} дозволяє змінювати вентилятори й читати їхню швидкість лише адміністраторам. Для цього застосунок установить невелику службу Windows, яка приймає тільки безпечні криві. Windows один раз попросить вашого дозволу.',
   'The fan service does not answer': 'Служба вентиляторів не відповідає',
   'Installing it again usually helps. Windows asks for your permission.':
     'Зазвичай допомагає повторне встановлення. Windows попросить вашого дозволу.',
@@ -239,15 +260,15 @@ export const texts: Record<keyof typeof ruTexts, string> = {
     'Швидкість вентиляторів і температура процесора з’являться лише після цього. Windows попросить вашого дозволу.',
   Update: 'Оновити',
   'Working…': 'Виконується…',
-  'Fans can only be controlled on the motherboard MSI PRO B850M-A WIFI PZ.':
-    'Керувати вентиляторами можна лише на материнській платі MSI PRO B850M-A WIFI PZ.',
+  'Fans can only be controlled on the motherboards MSI PRO B850M-A WIFI PZ and Gigabyte B550M AORUS ELITE AX.':
+    'Керувати вентиляторами можна лише на материнських платах MSI PRO B850M-A WIFI PZ і Gigabyte B550M AORUS ELITE AX.',
   'Do not change the fans': 'Не змінювати вентилятори',
   'Choose the fan profile that {name} turns on when you apply it.':
     'Виберіть профіль вентиляторів, який вмикає тема «{name}», коли ви її застосовуєте.',
   'Fan profile of this theme': 'Профіль вентиляторів цієї теми',
   'The profile in use stays.': 'Залишається поточний профіль.',
-  'The five lines are {names}. Change the curves on the {page}.':
-    'П’ять ліній: {names}. Змінити криві можна на {page}.',
+  'The lines are {names}. Change the curves on the {page}.':
+    'Лінії: {names}. Змінити криві можна на {page}.',
   'Fans page': 'сторінці «Вентилятори»',
   'Not available on this PC': 'Недоступно на цьому ПК',
   'My fans': 'Мої вентилятори',
@@ -265,8 +286,12 @@ export const texts: Record<keyof typeof ruTexts, string> = {
   'processor now': 'процесор зараз',
   Fan: 'Вентилятор',
   'Fan service is ready': 'Служба вентиляторів готова',
-  'The fans go back to the curves of MSI Center':
-    'Вентилятори повернуться до кривих MSI Center',
+  'Set in {program}': 'Задано в {program}',
+  'The fans follow the curves you have chosen there. Take another profile, or make your own, to control them here.':
+    'Вентилятори слідують кривим, які ви вибрали там. Щоб керувати ними тут, візьміть інший профіль або створіть свій.',
+  'The curves set in {program}.': 'Криві, задані в {program}.',
+  'The fans go back to the curves of {program}':
+    'Вентилятори повернуться до кривих {program}',
   'Profile name': 'Назва профілю',
   Discard: 'Відкинути',
   'Save and use': 'Зберегти й увімкнути',
@@ -274,8 +299,8 @@ export const texts: Record<keyof typeof ruTexts, string> = {
     'Теми з цим профілем більше не змінюватимуть вентилятори. Цю дію не можна скасувати.',
   'Remove the fan service?': 'Видалити службу вентиляторів?',
   'Remove service': 'Видалити службу',
-  'The fans go back to the curves of MSI Center. Your profiles stay, and you can allow the service again later. Windows asks you to confirm.':
-    'Вентилятори повернуться до кривих MSI Center. Ваші профілі залишаться, а службу можна буде дозволити знову. Windows попросить підтвердження.',
+  'The fans go back to the curves of {program}. Your profiles stay, and you can allow the service again later. Windows asks you to confirm.':
+    'Вентилятори повернуться до кривих {program}. Ваші профілі залишаться, а службу можна буде дозволити знову. Windows попросить підтвердження.',
   Off: 'Вимкнено',
   On: 'Увімкнено',
   'Turn on': 'Увімкнути',
@@ -435,6 +460,11 @@ export const texts: Record<keyof typeof ruTexts, string> = {
     'Не вдалося встановити версію {version}',
   'Version {version} is available': 'Доступна версія {version}',
   'Version {version} is available.': 'Доступна версія {version}.',
+  'Download updates in the background': 'Завантажувати оновлення у фоні',
+  'The app only asks to restart once a new version is downloaded.':
+    'Застосунок попросить лише перезапуск, коли нову версію вже завантажено.',
+  'Version {version} is downloaded': 'Версію {version} завантажено',
+  'Restart and update': 'Перезапустити й оновити',
   'Update now': 'Оновити зараз',
   Later: 'Пізніше',
   'Looking for a new version…': 'Пошук нової версії…',
@@ -813,6 +843,23 @@ export const errors: Record<keyof typeof ruErrors, string> = {
   'MSI Center refused to change {name}': 'MSI Center відмовився змінити {name}',
   'MSI Center did not answer': 'MSI Center не відповів',
   'The service of MSI Center is not running': 'Службу MSI Center не запущено',
+  'Gigabyte Control Center could not be reached: {error}':
+    'Не вдалося зв’язатися з Gigabyte Control Center: {error}',
+  'Gigabyte Control Center did not answer':
+    'Gigabyte Control Center не відповів',
+  'Gigabyte Control Center lists other fans than expected':
+    'Gigabyte Control Center показує інші вентилятори, ніж очікувалося',
+  'Gigabyte Control Center does not know the temperature of the processor':
+    'Gigabyte Control Center не знає температуру процесора',
+  'Gigabyte Control Center uses an unknown fan curve':
+    'У Gigabyte Control Center стоїть невідома крива вентилятора',
+  'Gigabyte Control Center did not take the fan curves':
+    'Gigabyte Control Center не прийняв криві вентиляторів',
+  'The fan curves of Gigabyte could not be stored: {error}':
+    'Не вдалося зберегти криві Gigabyte: {error}',
+  'This fan profile was made for another motherboard':
+    'Цей профіль вентиляторів створено для іншої материнської плати',
+  'The fan curves are not valid': 'Криві вентиляторів неправильні',
   'MSI Center could not be reached: {error}':
     'Не вдалося зв’язатися з MSI Center: {error}',
   'The sensors of MSI Center could not be read: {error}':
@@ -827,6 +874,8 @@ export const errors: Record<keyof typeof ruErrors, string> = {
   'This mouse light does not exist': 'Такої підсвітки миші немає',
   'The mouse was not found': 'Мишу не знайдено',
   'These mouse settings are not valid': 'Ці налаштування миші неправильні',
+  'The display hangs. Quit the app, shut the PC down and switch off its power supply for 30 seconds.':
+    'Дисплей завис. Вийдіть із застосунку, вимкніть ПК і його блок живлення на 30 секунд.',
   'Lost the connection to the display: {error}':
     'Утрачено зв’язок із дисплеєм: {error}',
   'The display did not restart': 'Дисплей не перезапустився',

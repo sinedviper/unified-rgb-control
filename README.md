@@ -36,8 +36,8 @@ graphics card, memory, disks, and the speed of the fans and the pump.
 ### Themes
 
 A theme holds the lights, the display picture, the look of Windows and a fan profile.
-Each part is optional: what a theme does not set stays as it is. The last theme can be
-applied by itself when the app starts.
+Each part is optional: what a theme does not set stays as it is. The last theme is
+applied by itself when the app starts, which can be turned off.
 
 ![The Themes page with four themes](docs/screenshots/themes.png)
 
@@ -54,9 +54,9 @@ them to the theme. Your favorite colors stay in a palette.
 
 An editor for the 640 × 480 display of the cooler:
 
-- PNG, JPEG, BMP and WebP pictures, animated GIF and WebP, and WebM videos of up to a
-  minute
-- A search for GIFs and pictures
+- PNG, JPEG, BMP and WebP pictures, animated GIF and WebP, and MP4, MOV,
+  MKV and WebM videos of up to a minute
+- A search for GIFs, videos and pictures
 - The visible part of the picture can be chosen
 - Up to 20 layers with your own text or live readings, such as temperatures, load, and
   the speed of the fans and the pump
@@ -85,8 +85,8 @@ wallhaven.cc. Without Wallpaper Engine on the PC, everything about it is hidden.
 
 ### Fans
 
-Ready profiles (Silent, Balanced, Performance), the curves set in MSI Center, and your own
-profiles. Each fan runs at a fixed speed or follows the temperature of the processor. The
+Ready profiles (Silent, Balanced, Performance), the curves set in MSI Center or Gigabyte
+Control Center, and your own profiles. Each fan runs at a fixed speed or follows the temperature of the processor. The
 processor fan and the pump have a lowest speed and always reach 100% by 95 °C.
 
 ![The Fans page with the curve of the processor fan](docs/screenshots/fans.png)
@@ -127,7 +127,8 @@ switch the theme and see the temperatures. Quit the app there or from the icon's
 | Cooler display | Ocypus Sigma L24 Pro LCD | Pictures, animations, text and readings | |
 | Motherboard | MSI PRO B850M-A WIFI PZ | Light of the three JARGB headers | |
 | Motherboard | Gigabyte B550M AORUS ELITE AX | Its five light headers | |
-| Fans and pump | on the same board | Speed, curves | MSI Center |
+| Fans and pump | on the MSI board | Speed, curves, CPU temperature | MSI Center |
+| Fans | on the Gigabyte board | Speed, curves, CPU temperature | Gigabyte Control Center |
 | Memory | Modules that MSI Center can light, tried with G.Skill | Color, effects | MSI Center |
 | Memory | Corsair Vengeance RGB Pro | Color, effects | iCUE, with its SDK turned on |
 | Graphics card | Gigabyte RTX 5070 Ti Eagle OC ICE | Color, effects | |
@@ -146,7 +147,8 @@ Optional: Wallpaper Engine for moving wallpapers, Smooth for the look of the tas
    and run it. Windows warns about an unknown publisher, because the installer has no paid
    certificate.
 2. Quit other programs that control the same devices: Ocypus Display including its tray
-   icon, and Logitech G HUB. Keep MSI Center installed for memory and fans.
+   icon, and Logitech G HUB. Keep MSI Center or Gigabyte Control
+   Center installed for memory and fans.
 3. Open **Devices** and check what was found. Enter the number of LEDs for each header of
    the board.
 4. For memory lighting and fans, allow the access once. Windows asks for administrator
@@ -154,7 +156,7 @@ Optional: Wallpaper Engine for moving wallpapers, Smooth for the look of the tas
 5. Set your lights under **Themes** and save them as a theme.
 
 The app looks for new versions by itself and installs them after a click on **Update now**.
-Before uninstalling it, remove the fan service on the Fans page.
+The settings can let it download them in the background. Before uninstalling it, remove the fan service on the Fans page.
 
 ## Good to know
 
@@ -164,9 +166,11 @@ Before uninstalling it, remove the fan service on the Fans page.
   the display** on the Devices page.
 - **Animations** can have up to 900 frames and 64 MB. Videos are shown without sound at 15
   to 30 frames per second. GIFs from the search are small previews, so they look soft.
+- **Corsair memory:** iCUE shows its own colors again when this app quits. Keep the app in
+  the tray, or set the same color in iCUE.
 - **Motherboard:** effects are drawn by this app and end with it.
 - **Fans:** a small Windows service (`UnifiedRgbFanHelper`) passes the settings on to MSI
-  Center, which only listens to administrators. The temperature of the processor and the
+  Center or Gigabyte Control Center, which only listen to administrators. The temperature of the processor and the
   fan speeds come the same way, some seconds late.
 - **Keyboard:** the light can only be changed on the USB cable. The keyboard keeps it
   afterwards, also on its wireless dongle. Bluetooth and the dongle offer no control.
@@ -242,7 +246,7 @@ cargo test
 | `src-tauri/src/profiles` | Profile storage |
 | `src-tauri/src/desktop` | Wallpaper, lock screen and colors of Windows |
 | `src-tauri/src/wallpapers` | Saved wallpapers, Steam Workshop and Wallhaven search |
-| `src-tauri/src/fans` | Fan curves, and the Windows service that passes them on to MSI Center |
+| `src-tauri/src/fans` | Fan curves, and the Windows service that passes them on to the program of the board |
 | `src-tauri/src/overlay.rs`, `src-tauri/src/system.rs` | Text on the display, system readings |
 
 ### Languages

@@ -21,6 +21,8 @@ const KEY: &str = r"Software\WallpaperEngine";
 const PROGRAMS: [&str; 2] = ["wallpaper64.exe", "wallpaper32.exe"];
 /// Folder of the Steam Workshop with its wallpapers.
 const WORKSHOP: &str = r"workshop\content\431960";
+/// Videos the frontend can convert for the display.
+pub const VIDEO_EXTENSIONS: [&str; 4] = ["mp4", "m4v", "mov", "webm"];
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -35,6 +37,8 @@ pub struct Installed {
     pub preview: Option<PathBuf>,
     /// "video", "scene" or "web".
     pub kind: String,
+    /// The file it plays, if it is a video.
+    pub video: Option<PathBuf>,
 }
 
 impl Installed {
@@ -69,6 +73,7 @@ struct Project {
     preview: Option<String>,
     #[serde(rename = "type")]
     kind: Option<String>,
+    file: Option<String>,
 }
 
 /// The running program. It has to run to accept commands.
@@ -90,16 +95,43 @@ fn program() -> Option<PathBuf> {
 
 /// Whether this PC has Wallpaper Engine, running or not.
 pub fn is_available() -> bool {
+    installed_program().is_some()
+}
+
+fn installed_program() -> Option<PathBuf> {
     // It leaves its key behind when it is uninstalled, but not the program.
-    let path = RegKey::predef(HKEY_CURRENT_USER)
+    RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey(KEY)
-        .and_then(|key| key.get_value::<String, _>("installPath"));
-    path.is_ok_and(|path| Path::new(&path).is_file()) || program().is_some()
+        .and_then(|key| key.get_value::<String, _>("installPath"))
+        .ok()
+        .map(PathBuf::from)
+        .filter(|path| path.is_file())
+        .or_else(program)
 }
 
 /// `None` if Wallpaper Engine is not running.
 pub fn installed() -> Option<Vec<Installed>> {
-    let program = program()?;
+    installed_next_to(&program()?)
+}
+
+/// The installed wallpapers that are videos the app can read. Wallpaper Engine
+/// does not have to run for this.
+pub fn videos() -> Vec<Installed> {
+    let mut videos = installed_program()
+        .and_then(|program| installed_next_to(&program))
+        .unwrap_or_default();
+    videos.retain(|wallpaper| {
+        let extension = wallpaper.video.as_deref().and_then(Path::extension);
+        extension.is_some_and(|extension| {
+            VIDEO_EXTENSIONS
+                .iter()
+                .any(|known| extension.eq_ignore_ascii_case(known))
+        })
+    });
+    videos
+}
+
+fn installed_next_to(program: &Path) -> Option<Vec<Installed>> {
     let folder = program.parent()?;
     let mut sources = vec![
         folder.join(r"projects\myprojects"),
@@ -146,13 +178,15 @@ pub fn read_project(file: &Path) -> Option<Installed> {
     if !["video", "scene", "web"].contains(&kind.as_str()) {
         return None;
     }
+    // Only a file next to the project.
+    let neighbor = |name: Option<String>| {
+        name.filter(|name| Path::new(name).file_name() == Some(OsStr::new(name)))
+            .and_then(|name| Some(file.parent()?.join(name)))
+    };
     Some(Installed {
         title: project.title?,
-        preview: project
-            .preview
-            // Only a file next to the project.
-            .filter(|name| Path::new(name).file_name() == Some(OsStr::new(name)))
-            .and_then(|name| Some(file.parent()?.join(name))),
+        preview: neighbor(project.preview),
+        video: neighbor(project.file).filter(|_| kind == "video"),
         file: file.into(),
         kind,
     })
@@ -271,6 +305,33 @@ mod tests {
         assert!(is_available());
         for wallpaper in installed().unwrap() {
             println!("{wallpaper:?}");
+        }
+    }
+
+    #[test]
+    fn finds_the_file_of_a_video() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("project.json");
+        let read = |json: &str| {
+            fs::write(&file, json).unwrap();
+            read_project(&file).unwrap().video
+        };
+        let video = read(r#"{"title":"A","type":"Video","file":"a.mp4"}"#);
+        assert_eq!(video, Some(folder.path().join("a.mp4")));
+        // Never a file somewhere else.
+        let outside = read(r#"{"title":"A","type":"video","file":"../a.mp4"}"#);
+        assert_eq!(outside, None);
+        assert_eq!(
+            read(r#"{"title":"A","type":"scene","file":"a.json"}"#),
+            None
+        );
+    }
+
+    #[test]
+    #[ignore = "needs Wallpaper Engine"]
+    fn real_videos() {
+        for wallpaper in videos() {
+            println!("{:?}", wallpaper.video);
         }
     }
 }

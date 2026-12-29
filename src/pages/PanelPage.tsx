@@ -29,7 +29,8 @@ export function PanelPage() {
   const { data, load } = useProfileStore();
   const refresh = useDeviceStore((state) => state.refresh);
   const devices = useKnownDevices();
-  const readings = useReadings();
+  const [opened, setOpened] = useState(0);
+  const readings = useReadings(opened);
   const { view, news } = useUpdate();
   const batteries = useBatteries();
   const [applying, setApplying] = useState<number | null>(null);
@@ -44,6 +45,7 @@ export function PanelPage() {
     void reload();
     const listening = [
       onPanelOpened(() => {
+        setOpened((count) => count + 1);
         setIsIncomplete(false);
         void reload();
       }),
@@ -75,7 +77,10 @@ export function PanelPage() {
   const readingsText = [
     ['CPU', readings?.cpuTemperature, '°C'],
     ['GPU', readings?.gpuTemperature, '°C'],
-    [t('Pump'), readings?.pump, 'rpm'],
+    // Not every motherboard has a pump. That is known with the temperature.
+    ...(readings?.cpuTemperature != null && readings.pump == null
+      ? []
+      : [[t('Pump'), readings?.pump, 'rpm'] as const]),
   ] as const;
 
   return (

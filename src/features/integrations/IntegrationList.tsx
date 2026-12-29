@@ -10,7 +10,6 @@ import { useState } from 'react';
 import { errorText, t, tName, type Text } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import {
-  restartDisplay,
   setMemoryAccess,
   type Integration,
   type IntegrationState,
@@ -59,7 +58,6 @@ function Row({
   const { label, icon: Icon } = STATES[state];
   const allow = state === 'needsAccess';
   const isMemory = id === 'msi-memory';
-  const isDisplay = id === 'ocypus-lcd' && state !== 'disconnected';
 
   async function run(action?: () => Promise<void>) {
     setWaiting(true);
@@ -92,16 +90,6 @@ function Row({
           onClick={() => void run(() => setMemoryAccess(allow))}
         >
           {allow ? t('Allow memory control') : t('Remove permission')}
-        </Button>
-      )}
-      {isDisplay && (
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={waiting}
-          onClick={() => void run(restartDisplay)}
-        >
-          {waiting ? t('Restarting…') : t('Restart the display')}
         </Button>
       )}
       {state === 'error' && (
